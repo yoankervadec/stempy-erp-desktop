@@ -297,8 +297,14 @@ interface TypedInput {
 export interface MetaField extends TypedInput {
   unique: boolean
   format?: FieldFormat
-  /** With format "money": the row's field holding the currency id. Else the company's currency. */
+  /**
+   * With format "money": a path to the currency id. "currencyId" is on the row itself;
+   * "invoice.currencyId" is on the parent (a document's lines in their header's currency).
+   * Absent: the company's currency.
+   */
   currencyField?: string
+  /** Money that is a real amount (a total): at most its currency's decimals (TOO_MANY_DECIMALS). */
+  rounded?: boolean
   filterable: boolean
   sortable: boolean
   /** Only on filterable fields. */

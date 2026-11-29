@@ -46,12 +46,13 @@ import {
   canEditCollection,
   canEditField,
   createBody,
-  formPath,
   inlineCollections,
   isNew,
   patchBody,
+  placeErrors,
   sectionFields,
   toFormValues,
+  toWire,
   type FormValues
 } from './values'
 
@@ -183,16 +184,8 @@ function RecordEditor({
       setError(e)
       return
     }
-    const unplaced: FieldError[] = []
-    for (const fe of errors) {
-      const path = formPath(fe.field)
-      const top = path.split('.')[0]
-      const onForm =
-        headerFields.some((f) => f.name === path) ||
-        (inline.some((c) => c.name === top) && path.includes('.'))
-      if (onForm) form.setError(path, { type: fe.code, message: fe.message })
-      else unplaced.push(fe)
-    }
+    const { byPath, unplaced } = placeErrors(resource, errors)
+    for (const [path, fe] of byPath) form.setError(path, { type: fe.code, message: fe.message })
     setGeneralErrors(unplaced)
     if (unplaced.length > 0) setError(e)
   }
@@ -275,21 +268,32 @@ function RecordEditor({
   // Documents: live totals from the server while the user edits (nothing saved).
   // Only documents with editable lines are calculated. Worked out inside the memo, from
   // its own inputs: a flag from outside makes the React Compiler give up on this component.
+  // A stored draft is calculated as it stands too (its body is just the version): the
+  // server reports warnings only there, so a saved draft without taxes still says why.
   const draft = useMemo(() => {
     const lines = inlineCollections(resource)
     if (!lines.some((c) => canEditCollection(base, c))) return null
     return creating ? createBody(resource, base, values) : patchBody(resource, base, values).body
   }, [creating, resource, base, values])
+  const calcOn = draft != null && (dirty || !creating)
   const [debouncedDraft] = useDebouncedValue(draft, 400)
   const calc = useQuery<CalculateResponse>({
     queryKey: ['calculate', resource.key, id ?? 'new', debouncedDraft],
     queryFn: () => calculateRecord(resource, id, debouncedDraft!),
-    enabled: debouncedDraft != null && dirty,
+    enabled: debouncedDraft != null && calcOn,
     placeholderData: (prev) => prev,
     retry: false,
     staleTime: Infinity
   })
-  const computed = (dirty && calc.data?.document) || base
+  // The previous answer stays while the next is computed, never once calculating stops
+  // (a posted document, a cancelled new one).
+  const calcData = calcOn ? calc.data : undefined
+  const computed = (dirty && calcData?.document) || base
+  // What a save would refuse now: on the inputs and cells, the rest in a list.
+  const calcErrors = useMemo(
+    () => placeErrors(resource, calcData?.errors ?? []),
+    [resource, calcData]
+  )
   // What read-only fields show: the server's values (recalculated while editing a document).
   const shown = useMemo(() => toFormValues(resource, computed), [resource, computed])
 
@@ -305,7 +309,7 @@ function RecordEditor({
 
   const meta = !creating && base._meta && !isNewRecordMeta(base._meta) ? base._meta : null
   const fieldError = (path: string): string | undefined =>
-    form.getFieldState(path, form.formState).error?.message
+    form.getFieldState(path, form.formState).error?.message ?? calcErrors.byPath.get(path)?.message
 
   const titleText = creating ? '' : recordTitle(resource, base, language)
   const title = titleText ? `${resource.labelOne} ${titleText}` : resource.labelOne
@@ -419,8 +423,15 @@ function RecordEditor({
                             onChange={field.onChange}
                             onBlur={field.onBlur}
                             readOnly={!editableField}
-                            error={fieldState.error?.message}
+                            error={
+                              fieldState.error?.message ?? calcErrors.byPath.get(f.name)?.message
+                            }
                             row={computed}
+                            filled={
+                              editableField && dirty && toWire(f, field.value) === null
+                                ? formatValue(f, computed[f.name], computed, language) || undefined
+                                : undefined
+                            }
                           />
                         )}
                       />
@@ -439,11 +450,12 @@ function RecordEditor({
               collection={c}
               control={form.control}
               row={base}
-              calculated={dirty ? (calc.data?.document[c.name] as Row[] | undefined) : undefined}
+              parent={computed}
+              calculated={dirty ? (calcData?.document[c.name] as Row[] | undefined) : undefined}
               errorAt={fieldError}
             />
           ) : creating ? null : (
-            <ChildList key={c.name} collection={c} parentId={id!} />
+            <ChildList key={c.name} collection={c} parentId={id!} parent={base} />
           )
         )}
 
@@ -460,10 +472,20 @@ function RecordEditor({
           </Group>
         )}
 
-        {dirty && calc.data && calc.data.warnings.length > 0 && (
+        {calcErrors.unplaced.length > 0 && (
+          <Alert color="red" title={t('toFix')}>
+            <List size="sm">
+              {calcErrors.unplaced.map((e) => (
+                <List.Item key={`${e.field}:${e.code}`}>{e.message}</List.Item>
+              ))}
+            </List>
+          </Alert>
+        )}
+
+        {calcData && calcData.warnings.length > 0 && (
           <Alert color="yellow" title={t('warnings')}>
             <List size="sm">
-              {calc.data.warnings.map((w) => (
+              {calcData.warnings.map((w) => (
                 <List.Item key={`${w.field}:${w.code}`}>{w.message}</List.Item>
               ))}
             </List>
@@ -536,9 +558,16 @@ function RecordEditor({
         <ActionDialog
           action={action.action}
           recordId={id}
+          version={
+            resource.versionField ? (base[resource.versionField] as number | undefined) : undefined
+          }
           confirmText={action.confirm}
           onClose={() => setAction(null)}
           onDone={actionDone}
+          onConflict={(current) => {
+            setAction(null)
+            setConflict(current)
+          }}
         />
       )}
     </>

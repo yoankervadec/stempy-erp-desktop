@@ -3,7 +3,7 @@ import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { ApiError } from '../api/client'
 import { runAction } from '../api/records'
-import type { Id, MetaAction } from '../api/types'
+import type { Id, MetaAction, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { useText } from '../platform/useText'
 import { toInput, toWire } from '../record/values'
@@ -21,12 +21,18 @@ export interface ActionResult {
 export function ActionDialog({
   action,
   recordId,
+  version,
   confirmText,
   onClose,
-  onDone
+  onDone,
+  onConflict
 }: {
   action: MetaAction
   recordId: Id | null
+  /** The record's version as last read (record actions). */
+  version?: number
+  /** The record changed since it was read: `current` is the row as it is now. */
+  onConflict?: (current: Row) => void
   /** From the record's _meta.actions: already in the user's language, with its values. */
   confirmText: string | null
   onClose: () => void
@@ -50,9 +56,16 @@ export function ActionDialog({
       if (w !== null) body[p.name] = w
     }
     try {
-      onDone(await runAction(action, recordId, body))
+      onDone(await runAction(action, recordId, body, version))
     } catch (e) {
-      if (e instanceof ApiError && e.problem.errors?.length) {
+      if (
+        e instanceof ApiError &&
+        e.code === 'VERSION_CONFLICT' &&
+        e.problem.current &&
+        onConflict
+      ) {
+        onConflict(e.problem.current)
+      } else if (e instanceof ApiError && e.problem.errors?.length) {
         const known = new Set(action.params.map((p) => p.name))
         const mine = e.problem.errors.filter((x) => known.has(x.field))
         setFieldErrors(Object.fromEntries(mine.map((x) => [x.field, x.message])))

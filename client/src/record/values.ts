@@ -1,4 +1,5 @@
 import type {
+  FieldError,
   LayoutCollection,
   MetaField,
   MetaParam,
@@ -256,6 +257,30 @@ export function patchBody(
 /** "lines[2].quantity" (the server's path) as a form path: "lines.2.quantity". */
 export function formPath(serverPath: string): string {
   return serverPath.replace(/\[(\d+)\]/g, '.$1')
+}
+
+/**
+ * Field errors sorted by where they show: on a header input or a line cell (by
+ * form path), or with no input to show them on (NO_LINES, a field the form lacks).
+ */
+export function placeErrors(
+  resource: MetaResource,
+  errors: FieldError[]
+): { byPath: Map<string, FieldError>; unplaced: FieldError[] } {
+  const headerFields = sectionFields(resource)
+  const inline = inlineCollections(resource)
+  const byPath = new Map<string, FieldError>()
+  const unplaced: FieldError[] = []
+  for (const fe of errors) {
+    const path = formPath(fe.field)
+    const top = path.split('.')[0]
+    const onForm =
+      headerFields.some((f) => f.name === path) ||
+      (inline.some((c) => c.name === top) && path.includes('.'))
+    if (onForm && !byPath.has(path)) byPath.set(path, fe)
+    else if (!onForm) unplaced.push(fe)
+  }
+  return { byPath, unplaced }
 }
 
 /**

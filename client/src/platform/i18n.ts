@@ -155,6 +155,8 @@ const TEXTS = {
     en: 'Save or cancel your changes first'
   },
   warnings: { fr: 'Avertissements', en: 'Warnings' },
+  toFix: { fr: "À corriger avant d'enregistrer", en: 'To fix before saving' },
+  filledBy: { fr: 'Si vide : {value}', en: 'If left empty: {value}' },
   addLine: { fr: 'Ajouter une ligne', en: 'Add line' },
   removeLine: { fr: 'Retirer la ligne', en: 'Remove line' },
   moreRows: {

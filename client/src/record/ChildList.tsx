@@ -19,10 +19,13 @@ const LIMIT = 100
  */
 export function ChildList({
   collection: c,
-  parentId
+  parentId,
+  parent
 }: {
   collection: LayoutCollection
   parentId: Id
+  /** The record these rows belong to: the currency of an "order.currencyId" amount. */
+  parent?: Row
 }): React.JSX.Element | null {
   const t = useText()
   const language = useLanguage()
@@ -49,9 +52,9 @@ export function ChildList({
         header: f.label,
         enableSorting: false,
         meta: { align: alignOf(f.type) },
-        cell: ({ row }) => formatValue(f, row.original[f.name], row.original, language)
+        cell: ({ row }) => formatValue(f, row.original[f.name], row.original, language, parent)
       })),
-    [c.columns, language]
+    [c.columns, language, parent]
   )
 
   // TanStack Table returns a mutable instance the React Compiler can't memoize.
