@@ -31,8 +31,11 @@ export function ActionDialog({
   recordId: Id | null
   /** The record's version as last read (record actions). */
   version?: number
-  /** The record changed since it was read: `current` is the row as it is now. */
-  onConflict?: (current: Row) => void
+  /**
+   * The record changed since it was read: `current` is the row as it is now, when the
+   * server sent it (a hand-written action's 409 may not).
+   */
+  onConflict?: (current: Row | undefined) => void
   /** From the record's _meta.actions: already in the user's language, with its values. */
   confirmText: string | null
   onClose: () => void
@@ -58,12 +61,7 @@ export function ActionDialog({
     try {
       onDone(await runAction(action, recordId, body, version))
     } catch (e) {
-      if (
-        e instanceof ApiError &&
-        e.code === 'VERSION_CONFLICT' &&
-        e.problem.current &&
-        onConflict
-      ) {
+      if (e instanceof ApiError && e.code === 'VERSION_CONFLICT' && onConflict) {
         onConflict(e.problem.current)
       } else if (e instanceof ApiError && e.problem.errors?.length) {
         const known = new Set(action.params.map((p) => p.name))

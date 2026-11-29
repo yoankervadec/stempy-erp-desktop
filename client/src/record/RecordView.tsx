@@ -566,7 +566,8 @@ function RecordEditor({
           onDone={actionDone}
           onConflict={(current) => {
             setAction(null)
-            setConflict(current)
+            if (current) setConflict(current)
+            else if (id != null) void getRecord(resource, id).then(setConflict, failed)
           }}
         />
       )}
