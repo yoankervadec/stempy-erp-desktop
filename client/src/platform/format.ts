@@ -15,11 +15,20 @@ const CURRENCY_CODE = /^[A-Z]{3}$/
 
 /**
  * A money value's currency code, when the row names it: the currency field's
- * reference title ("CAD"). Otherwise the amount is shown as a plain number.
+ * reference title ("CAD"). A dotted path ("invoice.currencyId") is the parent's
+ * field: a document line is in its header's currency. Otherwise the amount is
+ * shown as a plain number.
  */
-function currencyOf(f: Formattable, row: Row | undefined): string | undefined {
-  if (!f.currencyField || !row) return undefined
-  const title = row._refs?.[f.currencyField]?.title
+function currencyOf(
+  f: Formattable,
+  row: Row | undefined,
+  parent: Row | undefined
+): string | undefined {
+  if (!f.currencyField) return undefined
+  const dot = f.currencyField.indexOf('.')
+  const owner = dot < 0 ? row : parent
+  const name = dot < 0 ? f.currencyField : f.currencyField.slice(dot + 1)
+  const title = owner?._refs?.[name]?.title
   return title && CURRENCY_CODE.test(title) ? title : undefined
 }
 
@@ -31,6 +40,7 @@ function formatDecimal(
   value: unknown,
   f: Formattable,
   row: Row | undefined,
+  parent: Row | undefined,
   language: Language
 ): string {
   const digits = f.scale ?? 2
@@ -44,7 +54,7 @@ function formatDecimal(
       unit: 'percent'
     }).format(s as Intl.StringNumericLiteral)
   }
-  const currency = f.format === 'money' ? currencyOf(f, row) : undefined
+  const currency = f.format === 'money' ? currencyOf(f, row, parent) : undefined
   return new Intl.NumberFormat(locale(language), {
     ...fractions,
     ...(currency ? { style: 'currency', currency } : {})
@@ -70,17 +80,21 @@ export function formatInstant(value: string, language: Language): string {
   }).format(d)
 }
 
-/** One value as text, for a cell or a label. `row` supplies `_refs` (references, currencies). */
+/**
+ * One value as text, for a cell or a label. `row` supplies `_refs` (references,
+ * currencies); `parent` is the document header, for a line's "invoice.currencyId".
+ */
 export function formatValue(
   f: Formattable,
   value: unknown,
   row: Row | undefined,
-  language: Language
+  language: Language,
+  parent?: Row
 ): string {
   if (value === null || value === undefined || value === '') return ''
   switch (f.type) {
     case 'decimal':
-      return formatDecimal(value, f, row, language)
+      return formatDecimal(value, f, row, parent, language)
     case 'integer':
       return typeof value === 'number'
         ? new Intl.NumberFormat(locale(language)).format(value)

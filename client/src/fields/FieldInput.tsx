@@ -24,6 +24,13 @@ export interface FieldInputProps {
   error?: string | boolean
   /** The row the value belongs to: its _refs name references and currencies. */
   row?: Row
+  /** A document line's header: the currency of "invoice.currencyId". */
+  parent?: Row
+  /**
+   * What the server fills in while the input stays empty (from /calculate), as
+   * text: shown as a hint, never put into the form, so the field stays left out.
+   */
+  filled?: string
   /** In a grid cell: no label, smaller. */
   compact?: boolean
   size?: MantineSize
@@ -42,6 +49,8 @@ export function FieldInput({
   readOnly,
   error,
   row,
+  parent,
+  filled,
   compact,
   size
 }: FieldInputProps): React.JSX.Element {
@@ -54,8 +63,15 @@ export function FieldInput({
     error,
     size: size ?? 'xs',
     required: !readOnly && field.required,
-    onBlur
+    onBlur,
+    placeholder: filled
   }
+  // A date input draws no placeholder: say it under the input (in a cell, as its tooltip).
+  const dateHint = filled
+    ? compact
+      ? { title: t('filledBy', { value: filled }) }
+      : { description: t('filledBy', { value: filled }) }
+    : {}
   const format = 'format' in field ? field.format : undefined
   // An action param to mask and never keep (a password).
   const secret = 'secret' in field && field.secret === true
@@ -64,7 +80,7 @@ export function FieldInput({
     if (field.type === 'boolean' && compact) {
       return <Checkbox aria-label={field.label} checked={!!value} readOnly size="xs" />
     }
-    const shown = formatValue(field, toWire(field, value), row, language)
+    const shown = formatValue(field, toWire(field, value), row, language, parent)
     if (format === 'multiline' && !compact) {
       return <Textarea {...common} value={shown} readOnly variant="filled" autosize maxRows={8} />
     }
@@ -166,6 +182,7 @@ export function FieldInput({
       return (
         <TextInput
           {...common}
+          {...dateHint}
           type="date"
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.currentTarget.value)}
@@ -175,6 +192,7 @@ export function FieldInput({
       return (
         <TextInput
           {...common}
+          {...dateHint}
           type="datetime-local"
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.currentTarget.value)}
@@ -186,7 +204,7 @@ export function FieldInput({
           {...common}
           value={value == null ? '' : String(value)}
           onChange={(e) => onChange(e.currentTarget.value)}
-          placeholder={t('value')}
+          placeholder={filled ?? t('value')}
         />
       )
   }

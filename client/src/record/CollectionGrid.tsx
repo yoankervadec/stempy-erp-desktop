@@ -35,6 +35,7 @@ export function CollectionGrid({
   collection: c,
   control,
   row,
+  parent,
   calculated,
   errorAt
 }: {
@@ -42,6 +43,8 @@ export function CollectionGrid({
   control: Control<Record<string, unknown>>
   /** The record as last read (or from /new). */
   row: Row
+  /** The header as shown now (recalculated while editing): the lines' currency. */
+  parent: Row
   /** The lines of the last /calculate answer, by position. */
   calculated?: Row[]
   errorAt: (path: string) => string | undefined
@@ -72,6 +75,16 @@ export function CollectionGrid({
       return toInput(col, calculated[index][name])
     }
     return lines[index]?.[name]
+  }
+  /** An empty editable cell: what the server fills in when it is left out (description, price...). */
+  const filledAt = (
+    index: number,
+    col: (typeof c.columns)[number],
+    input: unknown
+  ): string | undefined => {
+    const line = calculated?.[index]
+    if (!line || toWire(col, input) !== null) return undefined
+    return formatValue(col, line[col.name], line, language, parent) || undefined
   }
 
   return (
@@ -128,6 +141,8 @@ export function CollectionGrid({
                               onChange={field.onChange}
                               onBlur={field.onBlur}
                               row={lineRow(index)}
+                              parent={parent}
+                              filled={filledAt(index, col, field.value)}
                               error={errorAt(path)}
                             />
                           )}
@@ -140,6 +155,7 @@ export function CollectionGrid({
                           value={cellInput(index, col.name, false)}
                           onChange={() => {}}
                           row={lineRow(index)}
+                          parent={parent}
                           error={errorAt(path)}
                         />
                       )}
@@ -174,7 +190,7 @@ export function CollectionGrid({
                   return (
                     <Table.Td key={col.name} style={{ textAlign: 'right' }}>
                       <Text fw={700} size="sm">
-                        {sum == null ? '' : formatValue(col, sum, lineRow(0), language)}
+                        {sum == null ? '' : formatValue(col, sum, lineRow(0), language, parent)}
                       </Text>
                     </Table.Td>
                   )

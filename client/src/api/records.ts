@@ -61,15 +61,21 @@ export function getHistory(
   })
 }
 
-/** Runs an action; `id` fills "{id}" for record actions. Answers the server's body (often a row). */
+/**
+ * Runs an action; `id` fills "{id}" for record actions. Answers the server's body (often a row).
+ * A record action without parameters gets the version last read, `{"version": n}`, so one that
+ * checks it (posting an invoice) refuses a stale view with VERSION_CONFLICT; the others
+ * (close, reopen) read no body.
+ */
 export async function runAction(
   action: MetaAction,
   id: Id | null,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  version?: number
 ): Promise<{ status: number; body: unknown }> {
   const path = id == null ? action.path : action.path.replace('{id}', String(id))
-  // Actions without parameters (close, reopen) take no body.
-  const body = action.params.length > 0 ? params : undefined
+  const body =
+    action.params.length > 0 ? params : id != null && version != null ? { version } : undefined
   const response = await call({ method: action.method, path, body })
   return { status: response.status, body: response.body }
 }
