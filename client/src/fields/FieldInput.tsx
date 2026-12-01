@@ -128,6 +128,9 @@ export function FieldInput({
         <ReferencePicker
           {...common}
           resource={field.ref!}
+          // In a grid the arrows move between lines: the list opens on typing, a
+          // click or Alt+Down, not on arriving in the cell.
+          openOnFocus={!compact}
           value={(value as number | null) ?? null}
           selected={row?._refs?.[field.name] ?? null}
           onChange={(id) => onChange(id)}

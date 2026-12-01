@@ -163,13 +163,26 @@ export function canEditColumn(row: Row, c: LayoutCollection, col: MetaField): bo
   return isNew(row) ? col.writable.create : col.writable.update
 }
 
-/** Each editable line as sent: existing ones with their id and changed columns, new ones whole. */
+/** A line added here and never typed in: no id, every value empty. */
+export function isEmptyLine(c: LayoutCollection, line: FormLine | undefined): boolean {
+  return !!line && line.id == null && c.columns.every((col) => toWire(col, line[col.name]) === null)
+}
+
+/**
+ * Each editable line as sent: existing ones with their id and changed columns, new
+ * ones whole. Empty new lines at the end (Down on the last line adds one) are left
+ * out: nothing was asked for there. Only at the end, so the lines' positions, which
+ * the server's errors name ("lines[2]"), stay those of the form.
+ */
 function linesBody(
   row: Row,
   c: LayoutCollection,
   stored: Row[],
-  lines: FormLine[]
+  allLines: FormLine[]
 ): { body: Record<string, unknown>[]; changed: boolean } {
+  let end = allLines.length
+  while (end > 0 && isEmptyLine(c, allLines[end - 1])) end--
+  const lines = allLines.slice(0, end)
   let changed = lines.length !== stored.length
   const body = lines.map((line, index) => {
     const before = line.id == null ? undefined : stored.find((s) => s.id === line.id)

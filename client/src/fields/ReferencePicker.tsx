@@ -71,7 +71,13 @@ export function ReferencePicker({
   const refs = (rows.data?.data ?? []).map((row) =>
     refOf(row, target!.title, target!.subtitle, target!.idField)
   )
-  const current = value == null ? null : (refs.find((r) => r.id === value) ?? picked)
+  // A value set from outside (a paste) is named once the row's _refs bring its title.
+  const current =
+    value == null
+      ? null
+      : (refs.find((r) => r.id === value) ??
+        (picked?.id === value ? picked : null) ??
+        (selected?.id === value ? selected : null))
   if (current && !refs.some((r) => r.id === current.id)) refs.unshift(current)
 
   return (

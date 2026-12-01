@@ -56,7 +56,7 @@ packaging for distribution.
     no heading accounts).
   - [ ] Saved parameter sets per report (named, like list views).
   - [ ] Drill-down from a row to another report (needs the server, see below).
-- [x] **Row selection and copy** (lists; document lines and reports still to do).
+- [x] **Row selection and copy** (lists and reports; document lines: "Copy lines" copies all).
   - Selection in `DataGrid`: Shift+arrows / Shift+click for a range of rows,
     Ctrl/Cmd+click to add a row, Ctrl/Cmd+A for the page, a checkbox column optional.
   - Ctrl/Cmd+C copies the selected rows (or the current cell alone when nothing is
@@ -89,10 +89,17 @@ packaging for distribution.
           `open-url` event on macOS, the second-instance argv on Windows) so a link
           clicked in an email opens the app on that page. Needs a packaged build.
     - [ ] Links in the first column of copied HTML tables.
-- [ ] **Document lines ergonomics.** Full keyboard in the lines grid (Enter / Tab to
-      the next editable cell, Ctrl+Insert / Ctrl+Delete for lines), **paste from Excel**
-      into lines (TSV rows mapped onto the visible editable columns, then one
-      `calculate`).
+- [x] **Document lines ergonomics** (`record/CollectionGrid.tsx`, `record/linePaste.ts`):
+      Up / Down between lines (Down on the last line adds one unless it is empty),
+      Enter / Shift+Enter through the editable cells, Ctrl+Insert / Ctrl+Delete (Mac:
+      Cmd+Shift+Enter / Cmd+Shift+Backspace) insert below / remove the current line.
+      Reference cells no longer open their list on focus in a grid (typing, a click or
+      Alt+Down opens it). Paste from a spreadsheet spreads cells over the lines from
+      the focused cell, adding lines; numbers in any locale's format, enums by value or
+      label, references looked up by their title (not found: left empty and listed).
+      "Copy lines" copies them as shown (HTML + TSV). Trailing empty new lines are
+      not sent.
+  - [ ] Row selection in the lines grid (copy some lines, not all).
 - [ ] **Quick entry:** Enter skips to the next field that matters.
 - [ ] **Create from lookup:** "+ New ..." at the bottom of a `ReferencePicker` when
       `_meta.can.create` allows it, opening the record modal and picking the result.
