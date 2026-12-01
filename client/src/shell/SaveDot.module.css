@@ -1,0 +1,14 @@
+/* A plain round mark, no motion: the accent green when saved, yellow otherwise. */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--mantine-color-forest-6);
+}
+
+.dot[data-state='saving'],
+.dot[data-state='unsaved'] {
+  background-color: var(--mantine-color-yellow-5);
+}

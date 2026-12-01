@@ -3,6 +3,8 @@ import { useCallback, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
 import { useIsTopModal } from '../platform/modalStack'
+import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
+import { SaveDot } from '../shell/SaveDot'
 import { inlineCollections } from './values'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
@@ -29,6 +31,20 @@ export function RecordModal({
   const t = useText()
   const copyLink = useCopyLink()
   const top = useIsTopModal()
+  // The record and its tabs each report how their changes stand: one dot for all.
+  const [states, setStates] = useState<Record<string, SaveState>>({})
+  const reportSaveState = useCallback((key: string, state: SaveState | null) => {
+    setStates((s) => {
+      if (state === null) {
+        if (!(key in s)) return s
+        const next = { ...s }
+        delete next[key]
+        return next
+      }
+      return s[key] === state ? s : { ...s, [key]: state }
+    })
+  }, [])
+  const saveState = combineSaveStates(Object.values(states))
   const isDocument = inlineCollections(resource).length > 0
   const dirty = useRef(false)
   const [asking, setAsking] = useState(false)
@@ -45,7 +61,7 @@ export function RecordModal({
   }
 
   return (
-    <>
+    <SaveStatusContext.Provider value={reportSaveState}>
       <RecordView
         resource={resource}
         id={id}
@@ -62,6 +78,7 @@ export function RecordModal({
                 <Text fw={600} size="lg">
                   {title}
                 </Text>
+                <SaveDot state={saveState} />
                 {badge}
               </Group>
             }
@@ -109,6 +126,6 @@ export function RecordModal({
       >
         {t('discardBody')}
       </ConfirmDialog>
-    </>
+    </SaveStatusContext.Provider>
   )
 }

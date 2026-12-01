@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Badge,
   Button,
   Center,
   Checkbox,
@@ -30,6 +29,7 @@ import { useAutosave } from '../platform/useAutosave'
 import { useText } from '../platform/useText'
 import { CommandLayer } from '../shell/CommandBar'
 import { ErrorAlert } from '../shell/ErrorAlert'
+import { SaveDot } from '../shell/SaveDot'
 import { Page } from '../shell/Page'
 
 /**
@@ -343,7 +343,15 @@ function MemberDialog({
     <Modal
       opened
       onClose={() => void requestClose()}
-      title={`${screen.label} - ${member.userNo}`}
+      title={
+        <Group gap="xs" wrap="nowrap">
+          <Text fw={600}>{`${screen.label} - ${member.userNo}`}</Text>
+          {/* Not a member yet, or a change waiting: yellow until the server has it. */}
+          <SaveDot
+            state={autosave.saving ? 'saving' : isNew || pending != null ? 'unsaved' : 'saved'}
+          />
+        </Group>
+      }
       centered
       size="xl"
       closeOnEscape={top}
@@ -484,21 +492,10 @@ function MemberDialog({
 
         {/* No Save button: changes save by themselves; closing saves what is left. */}
         <Group justify="flex-end" gap="xs">
-          {autosave.saving ? (
-            <Badge color="gray" variant="light">
-              {t('saving')}
-            </Badge>
-          ) : (
-            autosave.error != null && (
-              <>
-                <Badge color="red" variant="light">
-                  {t('notSaved')}
-                </Badge>
-                <Button variant="default" onClick={discard}>
-                  {t('discardChanges')}
-                </Button>
-              </>
-            )
+          {autosave.error != null && !autosave.saving && (
+            <Button variant="default" onClick={discard}>
+              {t('discardChanges')}
+            </Button>
           )}
           <Button variant="default" onClick={() => void requestClose()}>
             {t('close')}

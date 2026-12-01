@@ -1,6 +1,5 @@
 import {
   Alert,
-  Badge,
   Button,
   Center,
   Checkbox,
@@ -18,6 +17,7 @@ import { ApiError } from '../api/client'
 import { updateRecord } from '../api/records'
 import type { Id, PermissionView } from '../api/types'
 import { isNewRecordMeta } from '../api/types'
+import { useReportSaveState } from '../platform/saveStatus'
 import { useAutosave } from '../platform/useAutosave'
 import { useText } from '../platform/useText'
 import { ErrorAlert } from '../shell/ErrorAlert'
@@ -84,6 +84,7 @@ export function RolePermissionsPanel({
       setPicked((p) => (p && (p.size !== now.size || [...p].some((n) => !now.has(n))) ? p : null))
     }
   )
+  useReportSaveState(autosave.saving ? 'saving' : changed ? 'unsaved' : 'saved')
 
   /** Every declared permission, then the role's stored ones the code no longer declares. */
   const rows = useMemo((): PermissionView[] => {
@@ -187,29 +188,18 @@ export function RolePermissionsPanel({
               total: declared.data.length
             })}
           </Text>
-          {/* No Save button: the state of the autosave. */}
-          {autosave.saving ? (
-            <Badge color="gray" variant="light">
-              {t('saving')}
-            </Badge>
-          ) : (
-            autosave.error != null && (
-              <>
-                <Badge color="red" variant="light">
-                  {t('notSaved')}
-                </Badge>
-                <Button
-                  size="xs"
-                  variant="default"
-                  onClick={() => {
-                    setPicked(null)
-                    autosave.clearError()
-                  }}
-                >
-                  {t('discardChanges')}
-                </Button>
-              </>
-            )
+          {/* No Save button: the state goes to the modal's dot; a refusal can be given up. */}
+          {autosave.error != null && !autosave.saving && (
+            <Button
+              size="xs"
+              variant="default"
+              onClick={() => {
+                setPicked(null)
+                autosave.clearError()
+              }}
+            >
+              {t('discardChanges')}
+            </Button>
           )}
         </Group>
       </Group>

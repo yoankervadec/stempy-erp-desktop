@@ -137,6 +137,7 @@ const TEXTS = {
   save: { fr: 'Enregistrer', en: 'Save' },
   saved: { fr: 'Enregistré', en: 'Saved' },
   saving: { fr: 'Enregistrement...', en: 'Saving...' },
+  allSaved: { fr: 'Tout est enregistré', en: 'All changes saved' },
   notSaved: { fr: 'Non enregistré', en: 'Not saved' },
   cancel: { fr: 'Annuler', en: 'Cancel' },
   delete: { fr: 'Supprimer', en: 'Delete' },
