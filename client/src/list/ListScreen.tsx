@@ -10,6 +10,7 @@ import type { Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
 import { RecordModal } from '../record/RecordModal'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
+import { gridCommands } from '../grid/gridCommands'
 import { alignOf, formatValue } from '../platform/format'
 import { resourcePageId } from '../platform/menu'
 import { useLanguage } from '../platform/meta'
@@ -439,24 +440,7 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
               }
             ]
           : []),
-        {
-          id: 'copyRows',
-          label: selectedCount > 0 ? t('copySelectedRows', { count: selectedCount }) : t('copyRow'),
-          disabled: rows.length === 0,
-          run: () => void grid.current?.copyRows()
-        },
-        {
-          id: 'copyCell',
-          label: t('copyCell'),
-          disabled: rows.length === 0,
-          run: () => void grid.current?.copyCell()
-        },
-        {
-          id: 'selectAll',
-          label: t('selectAllRows'),
-          disabled: rows.length === 0,
-          run: () => grid.current?.selectAll()
-        },
+        ...gridCommands(t, grid, selectedCount, rows.length),
         { id: 'resetColumns', label: t('resetColumns'), run: resetColumns },
         ...(canFilter
           ? [

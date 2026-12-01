@@ -1,0 +1,294 @@
+import { Button, Group, Stack, Text } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
+import { useNavigate } from '@tanstack/react-router'
+import { useMemo, useRef, useState } from 'react'
+import { ApiError, callJson } from '../api/client'
+import type { MetaParam, MetaReport, Row } from '../api/types'
+import { FieldInput } from '../fields/FieldInput'
+import { copyCellOf } from '../grid/clipboard'
+import { DataGrid, type GridHandle } from '../grid/DataGrid'
+import { gridCommands } from '../grid/gridCommands'
+import { alignOf, formatValue, type Formattable } from '../platform/format'
+import { reportPageId } from '../platform/menu'
+import { useLanguage } from '../platform/meta'
+import { usePreference } from '../platform/preferences'
+import { useText } from '../platform/useText'
+import { toInput, toWire } from '../record/values'
+import { ErrorAlert } from '../shell/ErrorAlert'
+import { Page } from '../shell/Page'
+import classes from './ReportScreen.module.css'
+
+/** The parameters as the URL and the server carry them: text by name. */
+export type ReportQuery = Record<string, string>
+
+const NO_ROWS: Row[] = []
+/** Indentation per chart level. */
+const LEVEL_INDENT = 16
+
+/** A value at a dotted path: "amounts.closing". */
+function at(value: unknown, path: string): unknown {
+  return path
+    .split('.')
+    .reduce<unknown>(
+      (o, key) =>
+        o !== null && typeof o === 'object' ? (o as Record<string, unknown>)[key] : undefined,
+      value
+    )
+}
+
+function isReportQuery(value: unknown): value is ReportQuery {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === 'string')
+  )
+}
+
+/** A parameter's form value from its text in the URL. */
+function fromQuery(p: MetaParam, text: string | undefined): unknown {
+  if (text === undefined) return toInput(p, null)
+  if (p.type === 'boolean') return text === 'true'
+  return toInput(p, text)
+}
+
+/** The parameters the form holds, as text; empty ones are left out. */
+function toQuery(params: MetaParam[], values: Record<string, unknown>): ReportQuery {
+  const query: ReportQuery = {}
+  for (const p of params) {
+    const wire = toWire(p, values[p.name])
+    if (wire !== null && wire !== undefined) query[p.name] = String(wire)
+  }
+  return query
+}
+
+function sameQuery(a: ReportQuery, b: ReportQuery): boolean {
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k])
+}
+
+/**
+ * One report of /meta.reports: its parameters as a form (a request page), then
+ * what GET {path}?params answers: figures above, the rows in the grid (indented
+ * by `level`, bold where `emphasis`), and the totals under them. The server
+ * computes everything; this formats and lays it out.
+ *
+ * What was run is in the URL ("?from=...&to=..."), so a copied link, back and
+ * forward reopen a run. The last parameters used are kept per report and fill the
+ * form when it opens empty; the report does not run until asked.
+ */
+export function ReportScreen({
+  report,
+  search
+}: {
+  report: MetaReport
+  /** The route's query string: the parameters of the run shown, if any. */
+  search: ReportQuery
+}): React.JSX.Element {
+  const t = useText()
+  const language = useLanguage()
+  const navigate = useNavigate()
+  const [remembered, setRemembered] = usePreference<ReportQuery>(
+    `report.${report.key}`,
+    {},
+    isReportQuery
+  )
+
+  // The run shown: this report's parameters from the URL (other keys are ignored).
+  const asked = useMemo(() => {
+    const q: ReportQuery = {}
+    for (const p of report.params) if (search[p.name] !== undefined) q[p.name] = search[p.name]
+    return q
+  }, [report, search])
+  // Run with every parameter left empty: nothing in the URL says so.
+  const [ranEmpty, setRanEmpty] = useState(false)
+  const ran = report.params.length === 0 || Object.keys(asked).length > 0 || ranEmpty
+
+  // The form starts from the run shown, else from the last one used.
+  const [values, setValues] = useState<Record<string, unknown>>(() => {
+    const from = Object.keys(asked).length > 0 ? asked : remembered
+    return Object.fromEntries(report.params.map((p) => [p.name, fromQuery(p, from[p.name])]))
+  })
+
+  const answer = useQuery({
+    queryKey: ['report', report.key, asked],
+    queryFn: () =>
+      callJson<Record<string, unknown>>({ method: 'GET', path: report.path, query: asked }),
+    enabled: ran
+  })
+
+  const run = (): void => {
+    const next = toQuery(report.params, values)
+    setRemembered(next)
+    if (sameQuery(next, asked)) {
+      if (ran) void answer.refetch()
+      else setRanEmpty(true)
+      return
+    }
+    void navigate({
+      to: '/reports/$reportKey',
+      params: { reportKey: report.key },
+      search: next
+    })
+  }
+
+  // Field errors go on their inputs; the rest stays in the alert.
+  const error = answer.error
+  const problems = error instanceof ApiError ? (error.problem.errors ?? []) : []
+  const known = new Set(report.params.map((p) => p.name))
+  const fieldErrors = Object.fromEntries(
+    problems.filter((x) => known.has(x.field)).map((x) => [x.field, x.message])
+  )
+  const otherProblems =
+    error != null && Object.keys(fieldErrors).length < Math.max(1, problems.length)
+
+  const data = answer.data
+  const rows = useMemo(() => {
+    const r = data && report.rows ? at(data, report.rows) : undefined
+    return Array.isArray(r) ? (r as Row[]) : NO_ROWS
+  }, [data, report.rows])
+  const totals = data && report.totals ? at(data, report.totals) : undefined
+
+  const columns = useMemo<ColumnDef<Row>[]>(() => {
+    const hasTotals = totals != null && report.columns.some((c) => c.total)
+    return report.columns.map((c, index) => {
+      const f: Formattable = {
+        name: c.path,
+        type: c.type,
+        scale: c.scale,
+        format: c.format,
+        values: c.values
+      }
+      const indented = index === 0 && !!report.level
+      const footer =
+        hasTotals && c.total
+          ? formatValue(f, at(totals, c.total), undefined, language)
+          : hasTotals && index === 0
+            ? t('total')
+            : undefined
+      return {
+        id: c.path,
+        accessorFn: (row) => at(row, c.path),
+        header: c.label,
+        enableSorting: false,
+        meta: {
+          align: alignOf(c.type),
+          label: c.label,
+          copy: (row: Row) => copyCellOf(f, at(row, c.path), row, language)
+        },
+        cell: ({ row }) => {
+          const text = formatValue(f, at(row.original, c.path), row.original, language)
+          if (!indented) return text
+          const level = Number(at(row.original, report.level!)) || 0
+          return <span style={{ paddingInlineStart: level * LEVEL_INDENT }}>{text}</span>
+        },
+        ...(footer !== undefined ? { footer } : {})
+      }
+    })
+  }, [report, totals, language, t])
+
+  // TanStack Table returns a mutable instance the React Compiler can't memoize; it
+  // re-renders correctly without memoization, so the compiler skipping this is fine.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    data: rows,
+    columns,
+    getRowId: (_, index) => String(index),
+    getCoreRowModel: getCoreRowModel(),
+    // The server lays out a report: no resize handles (the columns share the width).
+    enableColumnResizing: false
+  })
+
+  const grid = useRef<GridHandle>(null)
+  const [selectedCount, setSelectedCount] = useState(0)
+  const emphasis = report.emphasis
+
+  return (
+    <Page
+      title={report.label}
+      favourite={reportPageId(report.key)}
+      actions={[
+        [{ key: 'run', label: t('runReport'), hotkey: 'mod+enter', onClick: run }],
+        [
+          {
+            key: 'refresh',
+            label: t('refresh'),
+            hotkey: 'f5',
+            disabled: !ran,
+            loading: answer.isFetching,
+            onClick: () => void answer.refetch()
+          }
+        ]
+      ]}
+      commands={report.rows ? gridCommands(t, grid, selectedCount, rows.length) : []}
+    >
+      <Stack gap="sm">
+        {report.params.length > 0 && (
+          <form
+            className={classes.params}
+            onSubmit={(e) => {
+              e.preventDefault()
+              run()
+            }}
+          >
+            <Group gap="sm" align="flex-start" wrap="wrap">
+              {report.params.map((p) => (
+                <div key={p.name} className={p.type === 'boolean' ? classes.check : classes.param}>
+                  <FieldInput
+                    field={p}
+                    value={values[p.name]}
+                    error={fieldErrors[p.name]}
+                    onChange={(v) => setValues((old) => ({ ...old, [p.name]: v }))}
+                  />
+                </div>
+              ))}
+              <Button type="submit" variant="default" className={classes.run}>
+                {t('runReport')}
+              </Button>
+            </Group>
+          </form>
+        )}
+
+        {otherProblems && <ErrorAlert error={error} onRetry={() => answer.refetch()} />}
+
+        {!ran && (
+          <Text size="sm" c="dimmed">
+            {t('reportNotRun')}
+          </Text>
+        )}
+
+        {data && report.figures.length > 0 && (
+          <Group gap="xs" wrap="wrap">
+            {report.figures.map((f) => (
+              <div key={f.path} className={classes.figure}>
+                <Text size="xs" c="dimmed">
+                  {f.label}
+                </Text>
+                <Text fw={600} className={classes.figureValue}>
+                  {formatValue(
+                    { name: f.path, type: f.type, format: f.format },
+                    at(data, f.path),
+                    undefined,
+                    language
+                  )}
+                </Text>
+              </div>
+            ))}
+          </Group>
+        )}
+
+        {ran && report.rows && (data || answer.isFetching) && (
+          <DataGrid
+            table={table}
+            loading={answer.isFetching}
+            emptyText={t('noRows')}
+            rowEmphasis={emphasis ? (r) => at(r.original, emphasis) === true : undefined}
+            handle={grid}
+            onSelectionChange={setSelectedCount}
+          />
+        )}
+      </Stack>
+    </Page>
+  )
+}

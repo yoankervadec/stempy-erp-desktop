@@ -107,7 +107,7 @@ export function Page({
 }: PageProps): React.JSX.Element {
   const t = useText()
   const menu = usePersonalMenu()
-  const { pathname } = useLocation()
+  const { pathname, searchStr } = useLocation()
   const copyLink = useCopyLink()
   // A link to what is on screen; named after the page when its title is plain text.
   const linkCommand: Command[] = isLinkable(pathname)
@@ -115,7 +115,7 @@ export function Page({
         {
           id: 'copyLink',
           label: t('copyLink'),
-          run: () => copyLink(pathname, typeof title === 'string' ? title : undefined)
+          run: () => copyLink(pathname, typeof title === 'string' ? title : undefined, searchStr)
         }
       ]
     : []

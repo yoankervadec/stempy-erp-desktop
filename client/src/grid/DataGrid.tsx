@@ -199,6 +199,8 @@ export interface DataGridProps<T> {
    * follow the table's own enableColumnResizing: fixed, with a handle per header.)
    */
   onColumnMove?: (id: string, target: string, side: DropSide) => void
+  /** Rows drawn in bold (a report's headings). */
+  rowEmphasis?: (row: TableRow<T>) => boolean
   /** Copy and selection, for the page's commands. */
   handle?: Ref<GridHandle>
   /** Told how many rows are selected. */
@@ -244,6 +246,7 @@ export function DataGrid<T>({
   editing,
   rowState,
   onColumnMove,
+  rowEmphasis,
   handle,
   onSelectionChange
 }: DataGridProps<T>): React.JSX.Element {
@@ -482,6 +485,7 @@ export function DataGrid<T>({
                 data-row={ri}
                 data-active={ri === row || undefined}
                 data-selected={selected.has(r.id) || undefined}
+                data-emphasis={rowEmphasis?.(r) || undefined}
                 aria-selected={selected.size > 0 ? selected.has(r.id) : undefined}
                 data-state={editing ? rowState?.(r) : undefined}
                 onDoubleClick={onRowOpen ? () => onRowOpen(r) : undefined}
@@ -514,6 +518,25 @@ export function DataGrid<T>({
               </Table.Tr>
             ))}
           </Table.Tbody>
+          {/* Totals: the columns' footers, when any column has one. */}
+          {rows.length > 0 && columns.some((c) => c.columnDef.footer !== undefined) && (
+            <Table.Tfoot className={classes.footer}>
+              {table.getFooterGroups().map((group) => (
+                <Table.Tr key={group.id}>
+                  {group.headers.map((h) => (
+                    <Table.Td
+                      key={h.id}
+                      style={{ textAlign: h.column.columnDef.meta?.align ?? 'left' }}
+                    >
+                      {h.isPlaceholder
+                        ? null
+                        : flexRender(h.column.columnDef.footer, h.getContext())}
+                    </Table.Td>
+                  ))}
+                </Table.Tr>
+              ))}
+            </Table.Tfoot>
+          )}
         </Table>
       </Table.ScrollContainer>
       {rows.length === 0 && !loading && (
