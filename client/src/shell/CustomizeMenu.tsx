@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Checkbox, Group, Modal, ScrollArea, Stack, Text } from '@mantine/core'
 import { usePersonalMenu } from '../platform/menu'
 import { useText } from '../platform/useText'
+import { useIsTopModal } from '../platform/modalStack'
 import { CommandLayer } from './CommandBar'
 import classes from './CustomizeMenu.module.css'
 
@@ -69,10 +70,18 @@ export function CustomizeMenu({
   onClose: () => void
 }): React.JSX.Element {
   const t = useText()
+  const top = useIsTopModal(opened)
   const menu = usePersonalMenu()
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('customizeMenu')} size="lg" centered>
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={t('customizeMenu')}
+      size="lg"
+      centered
+      closeOnEscape={top}
+    >
       {opened && <CommandLayer actions={[]} level="modal" />}
       <Text size="sm" c="dimmed" mb="xs">
         {t('customizeMenuHint')}

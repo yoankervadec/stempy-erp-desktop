@@ -261,7 +261,8 @@ export function DataGrid<T>({
   const drag: HeaderDrag | undefined = onColumnMove
     ? { dragging, setDragging, drop, setDrop, onColumnMove }
     : undefined
-  // Sized columns: a fixed layout, as wide as its columns (NAV), not stretched.
+  // Sized columns: a fixed layout. The table fills the width: the last column takes
+  // what the others leave (at least its own width); wider than the window, it scrolls.
   const fixed = !!table.options.enableColumnResizing
 
   // The rows or columns changed (another page, a filter): stay inside them.
@@ -448,7 +449,11 @@ export function DataGrid<T>({
         <Table
           stickyHeader
           className={classes.grid}
-          style={fixed ? { tableLayout: 'fixed', width: table.getTotalSize() } : undefined}
+          style={
+            fixed
+              ? { tableLayout: 'fixed', width: '100%', minWidth: table.getTotalSize() }
+              : undefined
+          }
           data-fixed={fixed || undefined}
           data-editing={editing || undefined}
           tabIndex={0}
@@ -458,8 +463,12 @@ export function DataGrid<T>({
           {/* A fixed layout takes its widths from here; header widths are ignored. */}
           {fixed && (
             <colgroup>
-              {table.getVisibleLeafColumns().map((c) => (
-                <col key={c.id} style={{ width: c.getSize() }} />
+              {columns.map((c, i) => (
+                // No width on the last: a fixed layout gives it the rest of the table.
+                <col
+                  key={c.id}
+                  style={i < columns.length - 1 ? { width: c.getSize() } : undefined}
+                />
               ))}
             </colgroup>
           )}
@@ -492,26 +501,32 @@ export function DataGrid<T>({
               >
                 {r.getVisibleCells().map((cell, ci) => {
                   const opens = !!onRowOpen && ci === 0
+                  const content = flexRender(cell.column.columnDef.cell, cell.getContext())
                   return (
                     <Table.Td
                       key={cell.id}
                       data-col={ci}
                       data-active={(ri === row && ci === col) || undefined}
-                      className={opens ? classes.opens : undefined}
                       onMouseDown={(e) => onCellMouseDown(e, ri, ci)}
                       // Tab into a cell's input moves the cursor there.
                       onFocus={() => (ri !== row || ci !== col) && setCursor({ row: ri, col: ci })}
-                      onClick={
-                        opens
-                          ? (e) => {
-                              // A click with a modifier selects; only a plain one opens.
-                              if (!e.shiftKey && !e.ctrlKey && !e.metaKey) onRowOpen(r)
-                            }
-                          : undefined
-                      }
                       style={{ textAlign: cell.column.columnDef.meta?.align ?? 'left' }}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {opens ? (
+                        // Only the text opens (as in Business Central): the rest of the
+                        // cell selects it, like any other cell.
+                        <span
+                          className={classes.opens}
+                          onClick={(e) => {
+                            // A click with a modifier selects; only a plain one opens.
+                            if (!e.shiftKey && !e.ctrlKey && !e.metaKey) onRowOpen(r)
+                          }}
+                        >
+                          {content}
+                        </span>
+                      ) : (
+                        content
+                      )}
                     </Table.Td>
                   )
                 })}

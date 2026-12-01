@@ -1,0 +1,166 @@
+import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
+import { IPC, type MenuCommand } from '../shared/bridge'
+
+/**
+ * The application menu (the macOS menu bar: Stempy ERP, File, Edit, View, Window).
+ * Its own items are carried out by the window in front: the main process sends
+ * it the item's command, the renderer runs it ("page:<id>" runs the page's
+ * command with that id, as the command bar would). The editing and window items
+ * are Electron's roles.
+ */
+
+const TEXTS = {
+  en: {
+    about: 'About Stempy ERP',
+    hide: 'Hide Stempy ERP',
+    quit: 'Quit Stempy ERP',
+    customizeMenu: 'Customize Menu...',
+    changePassword: 'Change Password...',
+    file: 'File',
+    newWindow: 'New Window',
+    closeWindow: 'Close Window',
+    signOut: 'Sign Out',
+    edit: 'Edit',
+    copyLink: 'Copy Link',
+    view: 'View',
+    commandBar: 'Search Pages and Commands...',
+    home: 'Home',
+    filters: 'Show or Hide Filters',
+    refresh: 'Refresh',
+    pinMenu: 'Pin or Unpin the Menu Bar',
+    devTools: 'Developer Tools',
+    reload: 'Reload',
+    window: 'Window'
+  },
+  fr: {
+    about: 'À propos de Stempy ERP',
+    hide: 'Masquer Stempy ERP',
+    quit: 'Quitter Stempy ERP',
+    customizeMenu: 'Personnaliser le menu...',
+    changePassword: 'Changer le mot de passe...',
+    file: 'Fichier',
+    newWindow: 'Nouvelle fenêtre',
+    closeWindow: 'Fermer la fenêtre',
+    signOut: 'Se déconnecter',
+    edit: 'Édition',
+    copyLink: 'Copier le lien',
+    view: 'Présentation',
+    commandBar: 'Rechercher des pages et des commandes...',
+    home: 'Accueil',
+    filters: 'Afficher ou masquer les filtres',
+    refresh: 'Actualiser',
+    pinMenu: 'Épingler ou détacher la barre de menus',
+    devTools: 'Outils de développement',
+    reload: 'Recharger',
+    window: 'Fenêtre'
+  }
+} as const
+
+const APP_NAME = 'Stempy ERP'
+
+export interface MenuState {
+  language: 'fr' | 'en'
+  signedIn: boolean
+  dev: boolean
+  /** File > New Window: a full app window on its home page. */
+  newWindow: () => void
+}
+
+/** Tells the window in front to run a command. */
+function send(command: MenuCommand): void {
+  BrowserWindow.getFocusedWindow()?.webContents.send(IPC.menuCommand, command)
+}
+
+export function installMenu(state: MenuState): void {
+  const t = TEXTS[state.language]
+  const mac = process.platform === 'darwin'
+  const item = (
+    label: string,
+    command: MenuCommand,
+    extra: Partial<MenuItemConstructorOptions> = {}
+  ): MenuItemConstructorOptions => ({ label, click: () => send(command), ...extra })
+  const signedIn = { enabled: state.signedIn }
+
+  const template: MenuItemConstructorOptions[] = [
+    ...(mac
+      ? [
+          {
+            // Named here, not with app.setName(): that would move the app's data folder.
+            label: APP_NAME,
+            submenu: [
+              { role: 'about', label: t.about },
+              { type: 'separator' },
+              item(t.customizeMenu, 'customizeMenu', signedIn),
+              item(t.changePassword, 'changePassword', signedIn),
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide', label: t.hide },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit', label: t.quit }
+            ] as MenuItemConstructorOptions[]
+          }
+        ]
+      : []),
+    {
+      label: t.file,
+      submenu: [
+        { label: t.newWindow, accelerator: 'CmdOrCtrl+Shift+N', click: state.newWindow },
+        { type: 'separator' },
+        { role: 'close', label: t.closeWindow },
+        { type: 'separator' },
+        item(t.signOut, 'signOut', signedIn),
+        ...(mac
+          ? []
+          : ([
+              { type: 'separator' },
+              { role: 'quit', label: t.quit }
+            ] as MenuItemConstructorOptions[]))
+      ]
+    },
+    {
+      label: t.edit,
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        item(t.copyLink, 'page:copyLink', signedIn)
+      ]
+    },
+    {
+      label: t.view,
+      submenu: [
+        item(t.commandBar, 'commandBar', { ...signedIn, accelerator: 'CmdOrCtrl+K' }),
+        item(t.home, 'home', { ...signedIn, accelerator: 'CmdOrCtrl+Shift+H' }),
+        { type: 'separator' },
+        item(t.filters, 'page:filters', { ...signedIn, accelerator: 'Shift+F3' }),
+        item(t.refresh, 'page:refresh', { ...signedIn, accelerator: 'F5' }),
+        { type: 'separator' },
+        item(t.pinMenu, 'pinMenu', signedIn),
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+        ...(state.dev
+          ? ([
+              { type: 'separator' },
+              { role: 'reload', label: t.reload },
+              { role: 'toggleDevTools', label: t.devTools }
+            ] as MenuItemConstructorOptions[])
+          : [])
+      ]
+    },
+    { role: 'windowMenu', label: t.window }
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}

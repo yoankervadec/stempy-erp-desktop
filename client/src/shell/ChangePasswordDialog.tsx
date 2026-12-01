@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { changeOwnPassword } from '../api/access'
 import { ApiError } from '../api/client'
 import { useText } from '../platform/useText'
+import { useIsTopModal } from '../platform/modalStack'
 import { CommandLayer } from './CommandBar'
 import { ErrorAlert } from './ErrorAlert'
 
@@ -18,6 +19,7 @@ const FIELDS: readonly string[] = ['currentPassword', 'newPassword'] satisfies F
  */
 export function ChangePasswordDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const t = useText()
+  const top = useIsTopModal()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [again, setAgain] = useState('')
@@ -47,7 +49,14 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }): Reac
   }
 
   return (
-    <Modal opened onClose={onClose} title={t('changePassword')} centered size="sm">
+    <Modal
+      opened
+      onClose={onClose}
+      title={t('changePassword')}
+      centered
+      size="sm"
+      closeOnEscape={top}
+    >
       <CommandLayer actions={[]} level="modal" />
       <form
         onSubmit={(e) => {

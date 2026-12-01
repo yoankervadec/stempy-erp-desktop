@@ -11,6 +11,10 @@ import App from './App'
 import { queryClient } from './platform/queryClient'
 import { SessionProvider } from './platform/SessionProvider'
 import { theme } from './theme'
+import { isMac } from './platform/hotkeys'
+
+// The title bar's layout differs: traffic lights on the left (macOS), buttons on the right.
+document.documentElement.dataset.platform = isMac ? 'mac' : 'other'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

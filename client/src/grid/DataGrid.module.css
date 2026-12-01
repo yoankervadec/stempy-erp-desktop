@@ -98,10 +98,10 @@
   outline-offset: -2px;
 }
 
-/* The first column opens the row: drawn as a link. */
+/* The first column's text opens the row: drawn as a link (the cell around it selects). */
 .opens {
   color: var(--mantine-color-anchor);
-  cursor: pointer !important;
+  cursor: pointer;
 }
 
 .opens:hover {

@@ -136,6 +136,8 @@ const TEXTS = {
   creating: { fr: 'Création', en: 'New' },
   save: { fr: 'Enregistrer', en: 'Save' },
   saved: { fr: 'Enregistré', en: 'Saved' },
+  saving: { fr: 'Enregistrement...', en: 'Saving...' },
+  notSaved: { fr: 'Non enregistré', en: 'Not saved' },
   cancel: { fr: 'Annuler', en: 'Cancel' },
   delete: { fr: 'Supprimer', en: 'Delete' },
   deleted: { fr: 'Supprimé', en: 'Deleted' },
@@ -181,6 +183,16 @@ const TEXTS = {
   addLine: { fr: 'Ajouter une ligne', en: 'Add line' },
   removeLine: { fr: 'Retirer la ligne', en: 'Remove line' },
   copyLines: { fr: 'Copier les lignes', en: 'Copy lines' },
+  openRecord: { fr: 'Ouvrir la fiche', en: 'Open record' },
+  openInNewWindow: { fr: 'Ouvrir dans une nouvelle fenêtre', en: 'Open in a new window' },
+  openTableWindow: {
+    fr: 'Ouvrir la table dans sa propre fenêtre',
+    en: 'Open the table in its own window'
+  },
+  shiftClickNewWindow: {
+    fr: 'Maj+clic : dans une nouvelle fenêtre',
+    en: 'Shift+click: in a new window'
+  },
   pasteNotFound: {
     fr: 'Introuvable, laissé vide : {values}',
     en: 'Not found, left empty: {values}'

@@ -2,6 +2,7 @@ import { CommandLayer } from './CommandBar'
 import { Button, Group, Modal, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { useText } from '../platform/useText'
+import { useIsTopModal } from '../platform/modalStack'
 
 /** A yes / no question. The wording comes from the caller (the server's, for actions). */
 export function ConfirmDialog({
@@ -24,8 +25,9 @@ export function ConfirmDialog({
   onCancel: () => void
 }): React.JSX.Element {
   const t = useText()
+  const top = useIsTopModal(opened)
   return (
-    <Modal opened={opened} onClose={onCancel} title={title} centered size="sm">
+    <Modal opened={opened} onClose={onCancel} title={title} centered size="sm" closeOnEscape={top}>
       {/* No page shortcut may act under this question. */}
       {opened && <CommandLayer actions={[]} level="modal" />}
       {typeof children === 'string' ? <Text size="sm">{children}</Text> : children}

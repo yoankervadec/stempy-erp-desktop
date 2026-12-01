@@ -3,6 +3,7 @@ import { useHotkeys } from '@mantine/hooks'
 import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import {
   CommandContext,
+  useCommandHotkeys,
   useCommandLayer,
   type Command,
   type CommandLevel
@@ -10,7 +11,7 @@ import {
 import { describeLink, parseLink, useOpenLink } from '../platform/links'
 import { usePersonalMenu } from '../platform/menu'
 import { useMeta } from '../platform/meta'
-import { formatHotkey, isEditable, isHotkey } from '../platform/hotkeys'
+import { formatHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
 import classes from './CommandBar.module.css'
 import type { ActionGroups } from './Page'
@@ -251,25 +252,21 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
     ])
   }
 
-  // The front-most layer's shortcuts, from anywhere (inside inputs too: they all carry a
-  // modifier or are function keys). Not while the bar itself is open.
+  // The page's shortcuts; not while the bar itself is open.
+  useCommandHotkeys(sections === null)
+
+  // View > Search Pages and Commands, in the application menu.
+  const openRef = useRef(open)
   useEffect(() => {
-    if (!store || sections) return
-    const onKey = (e: KeyboardEvent): void => {
-      const c = store.current().find(
-        (x) =>
-          x.hotkey &&
-          // Cmd+Backspace deletes text in a field: never a record from there.
-          !(x.hotkey.includes('backspace') && isEditable(e.target)) &&
-          isHotkey(e, x.hotkey)
-      )
-      if (!c) return
-      e.preventDefault()
-      if (!c.disabled) c.run()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [store, sections])
+    openRef.current = open
+  })
+  useEffect(
+    () =>
+      window.stempy.menu.onCommand((command) => {
+        if (command === 'commandBar') openRef.current()
+      }),
+    []
+  )
 
   // Inside inputs too: the bar is reachable from anywhere.
   useHotkeys(
