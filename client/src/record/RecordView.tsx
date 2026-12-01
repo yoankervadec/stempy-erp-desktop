@@ -15,7 +15,7 @@ import {
 import { useDebouncedValue } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { ApiError } from '../api/client'
@@ -49,10 +49,12 @@ import {
   inlineCollections,
   isNew,
   patchBody,
+  isEmptyLine,
   placeErrors,
   sectionFields,
   toFormValues,
   toWire,
+  type FormLine,
   type FormValues
 } from './values'
 
@@ -66,6 +68,11 @@ export interface RecordViewProps {
   onClose: () => void
   /** Told when the form has unsaved changes, so closing can ask first. */
   onDirtyChange?: (dirty: boolean) => void
+  /**
+   * Set to the record's save: closing saves first, and asks only when that fails.
+   * Answers whether nothing is left unsaved.
+   */
+  saveRef?: MutableRefObject<(() => Promise<boolean>) | null>
   /** Where the actions go: the modal's footer or the page's header. */
   renderFrame: (parts: {
     title: string
@@ -120,6 +127,7 @@ function RecordEditor({
   onOpen,
   onClose,
   onDirtyChange,
+  saveRef,
   renderFrame
 }: RecordViewProps & { loaded: Row }): React.JSX.Element {
   const t = useText()
@@ -190,31 +198,135 @@ function RecordEditor({
     if (unplaced.length > 0) setError(e)
   }
 
-  async function save(): Promise<void> {
+  // Autosave (Business Central): a change is saved when the user leaves the field,
+  // presses Enter, or closes the record. One save at a time: a change made while one
+  // runs is saved right after it.
+  const inFlight = useRef<Promise<boolean> | null>(null)
+  const again = useRef(false)
+  /** The body the server last refused: not sent again until something changes. */
+  const refused = useRef<string | null>(null)
+  const [refusedNow, setRefusedNow] = useState(false)
+  /** The latest /calculate answer, read when deciding to create a document. */
+  const calcRef = useRef<CalculateResponse | undefined>(undefined)
+
+  /**
+   * Whether a new record is worth sending: its required fields filled, and for a
+   * document, the server's own /calculate finding nothing a save would refuse.
+   * Not a check of the rules (the server makes them on save): only when to try.
+   */
+  function readyToCreate(values: FormValues): boolean {
+    const required = headerFields.filter((f) => f.required && canEditField(base, f))
+    if (required.some((f) => toWire(f, values[f.name]) === null)) return false
+    if (inline.length > 0) {
+      const latest = calcRef.current
+      if (!latest || latest.errors.length > 0) return false
+    }
+    return true
+  }
+
+  /** The server's row, with what the user typed while it was being saved kept on top. */
+  function afterSave(row: Row, sent: FormValues): void {
+    const now = form.getValues()
+    if (JSON.stringify(now) === JSON.stringify(sent)) {
+      rebase(row)
+      return
+    }
+    const merged = toFormValues(resource, row)
+    for (const f of headerFields) {
+      if (JSON.stringify(now[f.name]) !== JSON.stringify(sent[f.name])) merged[f.name] = now[f.name]
+    }
+    for (const c of inline) {
+      const nowLines = (now[c.name] as FormLine[] | undefined) ?? []
+      const sentLines = (sent[c.name] as FormLine[] | undefined) ?? []
+      if (JSON.stringify(nowLines) === JSON.stringify(sentLines)) continue
+      // Lines added in the save got ids: the server's lines that were not sent with
+      // one, in order, are the new lines that were sent, in order.
+      const sentIds = new Set(sentLines.map((l) => l.id).filter((x) => x != null))
+      const created = ((row[c.name] as Row[] | undefined) ?? []).filter(
+        (l) => !sentIds.has(l.id as number)
+      )
+      const sentNew = sentLines.filter((l) => l.id == null && !isEmptyLine(c, l))
+      const ids = new Map(sentNew.map((l, i) => [l._key, created[i]?.id as number | undefined]))
+      merged[c.name] = nowLines.map((l) =>
+        l.id == null && ids.get(l._key) != null ? { ...l, id: ids.get(l._key) } : l
+      )
+    }
+    setBase(row)
+    form.reset(merged)
+    queryClient.setQueryData(recordQueryKey(resource, id), row)
+  }
+
+  /** One save of what the form holds now. Answers whether nothing is left unsaved. */
+  async function saveOnce(): Promise<boolean> {
+    const sent = structuredClone(form.getValues())
+    let body: Record<string, unknown>
+    if (creating) {
+      if (!form.formState.isDirty) return true
+      if (!readyToCreate(sent)) return false
+      body = createBody(resource, base, sent)
+    } else {
+      const p = patchBody(resource, base, sent)
+      if (!p.changed) return true
+      body = p.body
+    }
+    const key = JSON.stringify(body)
+    if (key === refused.current) return false
     setSaving(true)
-    setError(null)
-    setGeneralErrors([])
-    form.clearErrors()
     try {
       if (creating) {
-        const row = await createRecord(resource, createBody(resource, base, form.getValues()))
+        const row = await createRecord(resource, body)
         changed()
         const newId = row[resource.idField] as Id
         queryClient.setQueryData(recordQueryKey(resource, newId), row)
         onDirtyChange?.(false)
-        notifications.show({ color: 'green', message: t('saved') })
         onOpen(newId)
-      } else if (patch?.changed) {
-        const row = await updateRecord(resource, id!, patch.body)
+      } else {
+        const row = await updateRecord(resource, id!, body)
         changed()
-        rebase(row)
-        notifications.show({ color: 'green', message: t('saved') })
+        afterSave(row, sent)
       }
+      refused.current = null
+      setRefusedNow(false)
+      setError(null)
+      setGeneralErrors([])
+      return true
     } catch (e) {
+      refused.current = key
+      setRefusedNow(true)
+      form.clearErrors()
       failed(e)
+      return false
     } finally {
       setSaving(false)
     }
+  }
+
+  function save(): Promise<boolean> {
+    if (inFlight.current) {
+      again.current = true
+      return inFlight.current
+    }
+    const run = (async () => {
+      let ok: boolean
+      do {
+        again.current = false
+        ok = await saveOnce()
+      } while (again.current)
+      return ok
+    })()
+    inFlight.current = run.finally(() => {
+      inFlight.current = null
+    })
+    return inFlight.current
+  }
+  useEffect(() => {
+    if (saveRef) saveRef.current = save
+  })
+
+  /** Leaving a field: save once the field's last change is in the form. */
+  const saveSoon = (): void => {
+    if (!editable) return
+    setTimeout(() => void save(), 0)
   }
 
   async function remove(): Promise<void> {
@@ -288,6 +400,9 @@ function RecordEditor({
   // The previous answer stays while the next is computed, never once calculating stops
   // (a posted document, a cancelled new one).
   const calcData = calcOn ? calc.data : undefined
+  useEffect(() => {
+    calcRef.current = calc.isFetching ? undefined : calcData
+  })
   const computed = (dirty && calcData?.document) || base
   // What a save would refuse now: on the inputs and cells, the rest in a list.
   const calcErrors = useMemo(
@@ -313,21 +428,35 @@ function RecordEditor({
 
   const titleText = creating ? '' : recordTitle(resource, base, language)
   const title = titleText ? `${resource.labelOne} ${titleText}` : resource.labelOne
-  const badge = creating ? <Badge>{t('creating')}</Badge> : undefined
+  // No Save button: the state of the autosave, beside the title.
+  const badge = (
+    <Group gap={6} wrap="nowrap">
+      {creating && <Badge>{t('creating')}</Badge>}
+      {saving ? (
+        <Badge color="gray" variant="light">
+          {t('saving')}
+        </Badge>
+      ) : (
+        refusedNow &&
+        dirty && (
+          <Badge color="red" variant="light">
+            {t('notSaved')}
+          </Badge>
+        )
+      )}
+    </Group>
+  )
 
-  const saveAction: PageAction = {
-    key: 'save',
-    label: t('save'),
-    hotkey: 'mod+s',
-    primary: true,
-    loading: saving,
-    disabled: !creating && !dirty,
-    onClick: () => void save()
-  }
-  const cancelAction: PageAction = {
-    key: 'cancel',
-    label: t('cancel'),
-    onClick: () => rebase(base)
+  // A refused save: the user may give the changes up (there is nothing to undo otherwise).
+  const discardAction: PageAction = {
+    key: 'discard',
+    label: t('discardChanges'),
+    onClick: () => {
+      refused.current = null
+      setRefusedNow(false)
+      if (creating) onClose()
+      else rebase(base)
+    }
   }
   const deleteAction: PageAction = {
     key: 'delete',
@@ -339,7 +468,7 @@ function RecordEditor({
     onClick: () => setConfirmDelete(true)
   }
   const actions: ActionGroups = [
-    editable ? (dirty && !creating ? [saveAction, cancelAction] : [saveAction]) : [],
+    editable && refusedNow && dirty ? [discardAction] : [],
     meta?.can.delete ? [deleteAction] : [],
     // The record's own actions, as /meta and _meta.actions name them.
     recordActions.map((a) => ({
@@ -361,6 +490,7 @@ function RecordEditor({
         e.preventDefault()
         void save()
       }}
+      onBlurCapture={saveSoon}
     >
       {/* Enter in a field saves. */}
       <button type="submit" hidden />
@@ -574,5 +704,8 @@ function RecordEditor({
     </>
   )
 
+  // renderFrame only lays the parts out; the handlers in them (which read the autosave's
+  // refs) run on clicks and blurs, never while rendering.
+  // eslint-disable-next-line react-hooks/refs
   return renderFrame({ title, badge, actions, body })
 }

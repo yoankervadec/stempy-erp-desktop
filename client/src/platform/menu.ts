@@ -26,6 +26,8 @@ export interface MenuPage {
   module: string
   hidden: boolean
   favourite: boolean
+  /** The page's route, to open it in another window. */
+  path: string
   go: () => void
 }
 
@@ -99,12 +101,13 @@ export function usePersonalMenu(): PersonalMenu {
   })
 
   const all: MenuModule[] = groups.map((g) => {
-    const page = (id: string, text: string, go: () => void): MenuPage => ({
+    const page = (id: string, text: string, path: string, go: () => void): MenuPage => ({
       id,
       label: text,
       module: g.label,
       hidden: hidden.has(id),
       favourite: favouriteIds.includes(id),
+      path,
       go
     })
     return {
@@ -117,6 +120,7 @@ export function usePersonalMenu(): PersonalMenu {
           page(
             resourcePageId(key),
             label(key, meta.resources),
+            `/r/${key}`,
             () => void navigate({ to: '/r/$resourceKey', params: { resourceKey: key } })
           )
         ),
@@ -124,6 +128,7 @@ export function usePersonalMenu(): PersonalMenu {
           page(
             reportPageId(key),
             label(key, meta.reports),
+            `/reports/${key}`,
             () => void navigate({ to: '/reports/$reportKey', params: { reportKey: key } })
           )
         ),
@@ -131,6 +136,7 @@ export function usePersonalMenu(): PersonalMenu {
           page(
             screenPageId(key),
             label(key, meta.screens ?? []),
+            `/s/${key}`,
             () => void navigate({ to: '/s/$screenKey', params: { screenKey: key } })
           )
         )

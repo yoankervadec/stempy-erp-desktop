@@ -1,9 +1,17 @@
-import { app, dialog, shell, BrowserWindow, net, protocol } from 'electron'
+import { app, dialog, ipcMain, shell, BrowserWindow, net, protocol } from 'electron'
 import { join, normalize, relative, isAbsolute } from 'path'
 import { pathToFileURL } from 'url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { chromeLanguage, registerSessionIpc } from './session'
+import { IPC, isWindowPath, type WindowKind } from '../shared/bridge'
+import { installMenu } from './menu'
+import {
+  chromeLanguage,
+  fromOurRenderer,
+  isSignedIn,
+  onSessionChange,
+  registerSessionIpc
+} from './session'
 import { initialWindowBounds, trackWindowState } from './windowState'
 
 /** Production: the renderer is served from app://stempy, a stable origin with a strict CSP. */
@@ -63,11 +71,46 @@ function serveRenderer(): void {
   })
 }
 
-function createWindow(): void {
+/** The app's header band: its height and color (theme forest-8), drawn as the title bar. */
+const TITLE_BAR_HEIGHT = 36
+const TITLE_BAR_COLOR = '#255a3c'
+
+/**
+ * No native title bar: the renderer's header band is the title bar. macOS keeps
+ * its traffic lights, placed inside the band; Windows and Linux get the window
+ * buttons drawn over its right end in the band's color.
+ */
+function titleBarOptions(): Electron.BrowserWindowConstructorOptions {
+  if (process.platform === 'darwin') {
+    return { titleBarStyle: 'hidden', trafficLightPosition: { x: 12, y: 12 } }
+  }
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: TITLE_BAR_COLOR,
+      symbolColor: '#ffffff',
+      height: TITLE_BAR_HEIGHT
+    }
+  }
+}
+
+/**
+ * A window of the app. The main one opens as it was left. Another app window is
+ * the whole app on a page; a table window is one list alone, in a plain native
+ * frame titled with the list's name. All share the session (it lives here).
+ */
+function createWindow(kind: WindowKind = 'main', path?: string): void {
+  const size =
+    kind === 'main'
+      ? initialWindowBounds()
+      : kind === 'table'
+        ? { width: 1000, height: 650 }
+        : { width: 1280, height: 800 }
   const mainWindow = new BrowserWindow({
-    ...initialWindowBounds(),
-    minWidth: 900,
-    minHeight: 600,
+    ...size,
+    ...(kind === 'table' ? {} : titleBarOptions()),
+    minWidth: kind === 'table' ? 480 : 900,
+    minHeight: kind === 'table' ? 320 : 600,
     show: false,
     autoHideMenuBar: true,
     title: 'Stempy ERP',
@@ -81,7 +124,7 @@ function createWindow(): void {
     }
   })
 
-  trackWindowState(mainWindow)
+  if (kind === 'main') trackWindowState(mainWindow)
   mainWindow.on('ready-to-show', () => mainWindow.show())
 
   // Links to the outside open in the system browser; nothing opens inside the app.
@@ -107,11 +150,19 @@ function createWindow(): void {
     if (!isTrustedUrl(url)) event.preventDefault()
   })
 
-  if (DEV_URL) {
-    mainWindow.loadURL(DEV_URL)
-  } else {
-    mainWindow.loadURL(`${APP_ORIGIN}/index.html`)
-  }
+  // The kind in the query string, the page in the hash (the renderer's router).
+  const query = kind === 'main' ? '' : `?window=${kind}`
+  const hash = path ? `#${path}` : ''
+  mainWindow.loadURL(`${DEV_URL ?? `${APP_ORIGIN}/index.html`}${query}${hash}`)
+}
+
+function registerWindowIpc(): void {
+  ipcMain.handle(IPC.windowOpen, (event, path: unknown, kind: unknown) => {
+    fromOurRenderer(event, isTrustedUrl)
+    if (!isWindowPath(path)) throw new Error('path must be an app route')
+    if (kind !== 'app' && kind !== 'table') throw new Error('kind must be "app" or "table"')
+    createWindow(kind, path)
+  })
 }
 
 app.whenReady().then(() => {
@@ -129,6 +180,17 @@ app.whenReady().then(() => {
 
   if (!DEV_URL) serveRenderer()
   registerSessionIpc(isTrustedUrl)
+  registerWindowIpc()
+  // The menu follows the user's language and whether someone is signed in.
+  const menu = (): void =>
+    installMenu({
+      language: chromeLanguage(),
+      signedIn: isSignedIn(),
+      dev: is.dev,
+      newWindow: () => createWindow('app', '/')
+    })
+  menu()
+  onSessionChange(menu)
   createWindow()
 
   app.on('activate', function () {

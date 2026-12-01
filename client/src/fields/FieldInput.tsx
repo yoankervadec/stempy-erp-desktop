@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Checkbox,
   PasswordInput,
   Select,
@@ -8,10 +9,62 @@ import {
 } from '@mantine/core'
 import type { MetaField, MetaParam, Row } from '../api/types'
 import { formatValue } from '../platform/format'
-import { useLanguage } from '../platform/meta'
+import { useContext } from 'react'
+import { MetaContext, useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
+import { useRecordStack } from '../record/recordStackContext'
 import { toWire } from '../record/values'
 import { ReferencePicker } from './ReferencePicker'
+
+/** An arrow out of a box: open the record a reference names. */
+function OpenIcon(): React.JSX.Element {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden>
+      <path
+        d="M5 2H2v8h8V7M7 1h4v4M11 1 5.5 6.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        fill="none"
+      />
+    </svg>
+  )
+}
+
+/**
+ * The button that opens the record a reference names, in a modal over this one
+ * (a customer from its invoice). Only with a value, and for a resource the user
+ * can read. Not a Tab stop, and a click does not open the input's dropdown.
+ */
+function useOpenReference(
+  field: MetaField | MetaParam,
+  value: unknown
+): Pick<React.ComponentProps<typeof TextInput>, 'leftSection' | 'leftSectionPointerEvents'> {
+  const t = useText()
+  const stack = useRecordStack()
+  const meta = useContext(MetaContext)
+  const target = field.type === 'reference' ? field.ref : undefined
+  if (!stack || !target || typeof value !== 'number') return {}
+  if (!meta?.resources.some((r) => r.key === target)) return {}
+  return {
+    leftSectionPointerEvents: 'all',
+    leftSection: (
+      <ActionIcon
+        variant="subtle"
+        size="xs"
+        tabIndex={-1}
+        aria-label={t('openRecord')}
+        title={t('openRecord')}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation()
+          stack.open(target, value)
+        }}
+      >
+        <OpenIcon />
+      </ActionIcon>
+    )
+  }
+}
 
 export interface FieldInputProps {
   field: MetaField | MetaParam
@@ -56,6 +109,7 @@ export function FieldInput({
 }: FieldInputProps): React.JSX.Element {
   const t = useText()
   const language = useLanguage()
+  const openReference = useOpenReference(field, value)
   const label = compact ? undefined : field.label
   const common = {
     label,
@@ -87,6 +141,7 @@ export function FieldInput({
     return (
       <TextInput
         {...common}
+        {...openReference}
         value={shown}
         readOnly
         variant="filled"
@@ -127,6 +182,7 @@ export function FieldInput({
       return (
         <ReferencePicker
           {...common}
+          {...openReference}
           resource={field.ref!}
           // In a grid the arrows move between lines: the list opens on typing, a
           // click or Alt+Down, not on arriving in the cell.

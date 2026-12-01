@@ -108,6 +108,26 @@ packaging for distribution.
 - [ ] **Density and zoom** setting per user (text size, row height).
 - [ ] **Notifications bar** for non-blocking warnings (stored-draft warnings first).
 
+- [x] **Housekeeping (2026-12-01).**
+  - Lists: only the first column's text opens a row; sized tables fill the width
+    (the last column takes the rest), wider ones scroll.
+  - The app header is the window's title bar (macOS traffic lights in the band,
+    the Windows buttons over its right end).
+  - Every record opens in a modal (documents in a large one); modals stack (the
+    open button on a reference field opens that record over the current one);
+    Escape closes only the front modal or dialog.
+  - Autosave on leaving a field or Enter; no Save buttons; "Saving..." / "Not
+    saved" beside the title; closing saves first and asks only if refused.
+  - Windows: any page in a new app window (command bar, Shift+click in the menu);
+    a list alone in a table window (corner button). All share the session; a
+    company or language switch, sign-in or sign-out in one reaches the others.
+  - Application menu (Stempy ERP, File, Edit, View, Window), in the user's language:
+    New Window (Cmd+Shift+N, a blank app window on Home), Sign Out, Copy Link,
+    Search Pages and Commands, Home, Filters, Refresh, Pin Menu Bar, zoom, full
+    screen. Its page items run the front window's page commands, table windows too.
+  - [ ] The access screens' own Save buttons (role permissions, members): they
+        save a batch of permission changes in one call, to rethink as autosave.
+
 ## Phase 2: NAV ergonomics (mostly needs the server)
 
 - [ ] **Multi-window:** open a record or list in its own window (Shift+Enter / context
@@ -180,6 +200,7 @@ the server's ARCHITECTURE.md when it is picked up.
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
 | Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
 | Quick entry | `quickEntry: false` on fields to skip with Enter. |
+| Presentation | The client opens every record in a modal now: `presentation` in `/meta` can go (or stay ignored). |
 | Report money | `currencyField` on report columns and figures (a path in the answer, e.g. `currency`): the GL reports answer `"currency": "CAD"` but amounts show as plain numbers until a column names it. |
 | Report lookups | String params that name a record (`accountNo`, `dimension`, `value`) could say what they look up, e.g. `lookup: { resource: "glAccount", field: "accountNo" }`, so the form offers a picker instead of a free text box. |
 | Report drill-down | Per report column or row: the report (or list) to open and the params to pass, e.g. trial balance row -> `glAccountLedger` with `accountNo`, `from`, `to`. |

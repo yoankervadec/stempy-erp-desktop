@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
+import { isEditable, isHotkey } from './hotkeys'
 
 /** One thing the command bar can run: a page action, a page to open, an app command. */
 export interface Command {
@@ -71,4 +72,36 @@ export function useCommandLayer(commands: Command[], level: CommandLevel = 'page
   useEffect(() => {
     if (store && id.current != null) store.set(id.current, commands)
   })
+}
+
+/**
+ * The front-most layer's shortcuts, from anywhere (inside inputs too: they all carry
+ * a modifier or are function keys). Every window runs it: the main one beside its
+ * command bar, a table window on its own.
+ */
+export function useCommandHotkeys(enabled = true): void {
+  const store = useContext(CommandContext)
+  useEffect(() => {
+    if (!store || !enabled) return
+    const onKey = (e: KeyboardEvent): void => {
+      const c = store.current().find(
+        (x) =>
+          x.hotkey &&
+          // Cmd+Backspace deletes text in a field: never a record from there.
+          !(x.hotkey.includes('backspace') && isEditable(e.target)) &&
+          isHotkey(e, x.hotkey)
+      )
+      if (!c) return
+      e.preventDefault()
+      if (!c.disabled) c.run()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [store, enabled])
+}
+
+/** Runs the front-most layer's command with this id, if it has one (from the app menu). */
+export function runCommand(store: CommandStore | null, id: string): void {
+  const c = store?.current().find((x) => x.id === id)
+  if (c && !c.disabled) c.run()
 }

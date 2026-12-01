@@ -11,6 +11,8 @@ import { CompanyPicker } from './shell/CompanyPicker'
 import { ErrorAlert } from './shell/ErrorAlert'
 import { LoginPage } from './shell/LoginPage'
 import { Splash } from './shell/Splash'
+import { TitleBand } from './shell/TitleBand'
+import { isTableWindow } from './platform/windowKind'
 import { UpdateRequired } from './shell/UpdateRequired'
 
 /** Signed in, in a company: load /meta, then the screens. */
@@ -35,14 +37,25 @@ function SignedIn(): React.JSX.Element {
   const failed = meta.isError ? meta : preferences.isError ? preferences : null
   if (failed) {
     return (
-      <Splash>
-        <ErrorAlert error={failed.error} onRetry={() => failed.refetch()} />
-      </Splash>
+      <Framed>
+        <Splash>
+          <ErrorAlert error={failed.error} onRetry={() => failed.refetch()} />
+        </Splash>
+      </Framed>
     )
   }
-  if (!meta.data || !preferences.data) return <Splash />
+  if (!meta.data || !preferences.data)
+    return (
+      <Framed>
+        <Splash />
+      </Framed>
+    )
   if (meta.data.apiVersion > SUPPORTED_API_VERSION) {
-    return <UpdateRequired serverVersion={meta.data.apiVersion} />
+    return (
+      <Framed>
+        <UpdateRequired serverVersion={meta.data.apiVersion} />
+      </Framed>
+    )
   }
   return (
     <MetaContext.Provider value={meta.data}>
@@ -50,6 +63,17 @@ function SignedIn(): React.JSX.Element {
         <RouterProvider router={router} />
       </PreferencesContext.Provider>
     </MetaContext.Provider>
+  )
+}
+
+/** A screen without the app header: the title bar band above it. */
+function Framed({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <>
+      {/* A table window keeps its native title bar. */}
+      {!isTableWindow && <TitleBand />}
+      {children}
+    </>
   )
 }
 
@@ -61,8 +85,23 @@ export default function App(): React.JSX.Element {
     if (state.status === 'signedOut') router.history.replace('/')
   }, [state.status])
 
-  if (state.status === 'loading') return <Splash />
-  if (state.status === 'signedOut') return <LoginPage />
-  if (state.info.companyId == null) return <CompanyPicker />
+  if (state.status === 'loading')
+    return (
+      <Framed>
+        <Splash />
+      </Framed>
+    )
+  if (state.status === 'signedOut')
+    return (
+      <Framed>
+        <LoginPage />
+      </Framed>
+    )
+  if (state.info.companyId == null)
+    return (
+      <Framed>
+        <CompanyPicker />
+      </Framed>
+    )
   return <SignedIn />
 }

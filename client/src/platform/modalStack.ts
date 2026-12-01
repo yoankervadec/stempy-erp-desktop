@@ -1,0 +1,34 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+
+/**
+ * Which open modal is in front. Mantine's modals each close on Escape from the
+ * window, so with modals stacked (a customer opened from an invoice, a dialog over
+ * a record) one Escape would close them all: only the front one should.
+ */
+let stack: number[] = []
+let nextId = 0
+const listeners = new Set<() => void>()
+
+function emit(): void {
+  for (const l of listeners) l()
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Registers a modal while `open`; answers whether it is the front one. */
+export function useIsTopModal(open = true): boolean {
+  const [id] = useState(() => ++nextId)
+  useEffect(() => {
+    if (!open) return
+    stack = [...stack, id]
+    emit()
+    return () => {
+      stack = stack.filter((x) => x !== id)
+      emit()
+    }
+  }, [open, id])
+  return useSyncExternalStore(subscribe, () => stack[stack.length - 1] === id)
+}

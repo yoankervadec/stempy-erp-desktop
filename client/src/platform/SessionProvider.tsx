@@ -32,9 +32,20 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
       clearCaches()
       setState({ status: 'signedOut' })
     })
+    // Another window switched company or language, signed in or out: follow it.
+    const unsubscribeChanged = window.stempy.session.onChanged(() => {
+      void window.stempy.session
+        .get()
+        .catch(() => null)
+        .then((info) => {
+          clearCaches()
+          setState(info ? { status: 'signedIn', info } : { status: 'signedOut' })
+        })
+    })
     return () => {
       alive = false
       unsubscribe()
+      unsubscribeChanged()
     }
   }, [])
 

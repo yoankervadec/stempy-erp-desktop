@@ -87,6 +87,8 @@ export interface PageProps {
    * padding, a row that fills the window's height.
    */
   flush?: boolean
+  /** A table window: the tools only (search, filters, columns), no title or actions. */
+  bare?: boolean
   children: ReactNode
 }
 
@@ -103,6 +105,7 @@ export function Page({
   commands,
   favourite,
   flush,
+  bare,
   children
 }: PageProps): React.JSX.Element {
   const t = useText()
@@ -130,6 +133,21 @@ export function Page({
           }
         ]
       : []
+  if (bare) {
+    return (
+      <div className={classes.page}>
+        {tools && (
+          <Box className={classes.header}>
+            <Group justify="flex-end" wrap="nowrap" gap="xs">
+              {tools}
+            </Group>
+          </Box>
+        )}
+        <Box className={flush ? classes.flushBody : classes.body}>{children}</Box>
+        <CommandLayer actions={actions ?? []} extra={commands ?? []} />
+      </div>
+    )
+  }
   return (
     <div className={classes.page}>
       <Box className={classes.header}>

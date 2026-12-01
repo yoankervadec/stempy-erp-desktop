@@ -82,6 +82,30 @@ export interface ClipboardContent {
 /** A copy may not be longer, per format (characters). */
 export const MAX_CLIPBOARD_CHARS = 20 * 1024 * 1024
 
+/**
+ * The kinds of window: the main one; another full app window; a list alone (its
+ * table, search and filters, nothing else).
+ */
+export type WindowKind = 'main' | 'app' | 'table'
+
+/** A route the renderer may open a window on: "/r/customer", "/reports/x?from=...". */
+export function isWindowPath(path: unknown): path is string {
+  return typeof path === 'string' && path.length <= 2000 && /^\/[A-Za-z0-9/_.~%?=&+:-]*$/.test(path)
+}
+
+/**
+ * What an application menu item asks the window in front to do. "page:<id>" runs
+ * the page's command with that id (filters, refresh, copyLink...).
+ */
+export type MenuCommand =
+  | 'commandBar'
+  | 'home'
+  | 'pinMenu'
+  | 'customizeMenu'
+  | 'changePassword'
+  | 'signOut'
+  | `page:${string}`
+
 /** What the preload script exposes as `window.stempy`. */
 export interface StempyBridge {
   session: {
@@ -95,6 +119,19 @@ export interface StempyBridge {
     setLanguage(language: LanguageChoice): Promise<SessionResult>
     /** Called when the server ends the session (any 401). Returns an unsubscribe. */
     onEnded(listener: () => void): () => void
+    /**
+     * Called when another window changed the session (company, language, sign-in
+     * or sign-out): this window reads it again. Returns an unsubscribe.
+     */
+    onChanged(listener: () => void): () => void
+  }
+  /** Other windows of the app, sharing this session. */
+  window: {
+    open(path: string, kind: Exclude<WindowKind, 'main'>): Promise<void>
+  }
+  /** The application menu's items, for this window when it is in front. */
+  menu: {
+    onCommand(listener: (command: MenuCommand) => void): () => void
   }
   api: {
     request(request: ApiRequest): Promise<ApiResponse>
@@ -128,5 +165,8 @@ export const IPC = {
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
   prefsClear: 'stempy:prefs:clear',
-  clipboardWrite: 'stempy:clipboard:write'
+  clipboardWrite: 'stempy:clipboard:write',
+  sessionChanged: 'stempy:session:changed',
+  windowOpen: 'stempy:window:open',
+  menuCommand: 'stempy:menu:command'
 } as const

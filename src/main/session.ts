@@ -61,6 +61,7 @@ function endSession(): void {
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.sessionEnded)
   }
+  sessionChanged()
 }
 
 /** A signed-in call. A 401 means the token is no longer valid: drop it and tell the renderer. */
@@ -135,8 +136,27 @@ async function setLanguage(language: LanguageChoice): Promise<SessionResult> {
   return { response, session: session?.info ?? null }
 }
 
+const sessionListeners: (() => void)[] = []
+
+/** Called after the session changes: signed in or out, another company or language. */
+export function onSessionChange(listener: () => void): void {
+  sessionListeners.push(listener)
+}
+
+function sessionChanged(): void {
+  for (const l of sessionListeners) l()
+}
+
+/** Whether someone is signed in. */
+export function isSignedIn(): boolean {
+  return session !== null
+}
+
 /** Only our own renderer may use the bridge. */
-function fromOurRenderer(event: IpcMainInvokeEvent, isTrusted: (url: string) => boolean): void {
+export function fromOurRenderer(
+  event: IpcMainInvokeEvent,
+  isTrusted: (url: string) => boolean
+): void {
   const url = event.senderFrame?.url ?? ''
   if (!isTrusted(url)) throw new Error(`IPC from an untrusted frame: ${url}`)
 }
@@ -151,20 +171,35 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
       return fn(...(args as A))
     })
   }
+  /** A call that changes the session: the other windows are told once it is done. */
+  const handleChange = <A extends unknown[], R>(
+    channel: string,
+    fn: (...args: A) => R | Promise<R>
+  ): void => {
+    ipcMain.handle(channel, async (event, ...args) => {
+      fromOurRenderer(event, isTrusted)
+      const result = await fn(...(args as A))
+      sessionChanged()
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (window.webContents !== event.sender) window.webContents.send(IPC.sessionChanged)
+      }
+      return result
+    })
+  }
 
   handle(IPC.sessionGet, () => session?.info ?? null)
-  handle(IPC.sessionLogin, (userNo: unknown, password: unknown) => {
+  handleChange(IPC.sessionLogin, (userNo: unknown, password: unknown) => {
     if (typeof userNo !== 'string' || typeof password !== 'string') {
       throw new Error('userNo and password must be strings')
     }
     return login(userNo, password)
   })
-  handle(IPC.sessionLogout, () => logout())
-  handle(IPC.sessionSetCompany, (companyId: unknown) => {
+  handleChange(IPC.sessionLogout, () => logout())
+  handleChange(IPC.sessionSetCompany, (companyId: unknown) => {
     if (typeof companyId !== 'number') throw new Error('companyId must be a number')
     return setCompany(companyId)
   })
-  handle(IPC.sessionSetLanguage, (language: unknown) => {
+  handleChange(IPC.sessionSetLanguage, (language: unknown) => {
     if (language !== 'fr' && language !== 'en' && language !== null) {
       throw new Error('language must be "fr", "en" or null')
     }

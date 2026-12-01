@@ -6,6 +6,7 @@ import { runAction } from '../api/records'
 import type { Id, MetaAction, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { useText } from '../platform/useText'
+import { useIsTopModal } from '../platform/modalStack'
 import { toInput, toWire } from '../record/values'
 import { ErrorAlert } from '../shell/ErrorAlert'
 
@@ -42,6 +43,7 @@ export function ActionDialog({
   onDone: (result: ActionResult) => void
 }): React.JSX.Element {
   const t = useText()
+  const top = useIsTopModal()
   const [values, setValues] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(action.params.map((p) => [p.name, toInput(p, null)]))
   )
@@ -78,7 +80,7 @@ export function ActionDialog({
   }
 
   return (
-    <Modal opened onClose={onClose} title={action.label} centered size="md">
+    <Modal opened onClose={onClose} title={action.label} centered size="md" closeOnEscape={top}>
       {/* No page shortcut may act under this dialog. */}
       <CommandLayer actions={[]} level="modal" />
       <form

@@ -1,3 +1,45 @@
+/*
+ * The application bar is the window's title bar (the native one is hidden): the
+ * window is dragged by it, its controls stay clickable. Room is kept for the
+ * window's own buttons: the traffic lights on the left on macOS, the overlay's
+ * buttons on the right elsewhere (env() from Electron's titleBarOverlay).
+ */
+.titleBar {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.titleBar button,
+.titleBar input,
+.titleBar a,
+.titleBar [role='button'] {
+  -webkit-app-region: no-drag;
+}
+
+/* !important: Mantine's px prop on the header row sets its padding inline. */
+:global(html[data-platform='mac']) .titleBar {
+  padding-left: 78px !important;
+}
+
+:global(html[data-platform='other']) .titleBar {
+  padding-right: calc(
+    100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
+  ) !important;
+}
+
+/* Screens without the app header: the band alone, over the top of the window. */
+.titleBand {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+}
+
 /* The application bar: a solid band of the accent color, white text. */
 .header {
   background-color: var(--mantine-color-forest-8);

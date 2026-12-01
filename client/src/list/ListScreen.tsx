@@ -1,13 +1,24 @@
-import { Alert, Badge, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Select,
+  Stack,
+  Text,
+  TextInput
+} from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
-import { useBlocker, useNavigate } from '@tanstack/react-router'
+import { useBlocker } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { queryList, sortOrDefault } from '../api/query'
 import type { Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
-import { RecordModal } from '../record/RecordModal'
+import { useRecordStack } from '../record/recordStackContext'
+import { isTableWindow, openWindow } from '../platform/windowKind'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
 import { gridCommands } from '../grid/gridCommands'
@@ -62,6 +73,16 @@ import {
   type FilterChoice
 } from './filters'
 
+/** A window with an arrow out of it: open the table in its own window. */
+function WindowIcon(): React.JSX.Element {
+  return (
+    <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden>
+      <path d="M1.5 3.5h7v9h-7zM1.5 5.5h7" stroke="currentColor" strokeWidth="1.2" fill="none" />
+      <path d="M8 1.5h4.5V6M12.5 1.5 7.5 6.5" stroke="currentColor" strokeWidth="1.2" fill="none" />
+    </svg>
+  )
+}
+
 /** One empty list for every render: a new [] each time would look like new rows. */
 const NO_ROWS: Row[] = []
 const MAX_SORT_KEYS = 3
@@ -74,19 +95,18 @@ const MAX_SORT_KEYS = 3
 export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.Element {
   const t = useText()
   const language = useLanguage()
-  const navigate = useNavigate()
+  const stack = useRecordStack()
 
-  /** Modal resources open over the list; the others on their own page. */
-  const [modal, setModal] = useState<{ id: Id | null } | null>(null)
+  // A table window is named after its list (its native title bar shows it).
+  useEffect(() => {
+    if (isTableWindow) document.title = resource.label
+  }, [resource.label])
+
   const [action, setAction] = useState<MetaAction | null>(null)
   const listActions = resource.actions.filter((a) => a.scope === 'resource')
+  /** Every record opens in a modal over the list (the server's `presentation` is not used). */
   const open = (id: Id | null): void => {
-    if (resource.presentation === 'modal') setModal({ id })
-    else
-      void navigate({
-        to: '/r/$resourceKey/$recordId',
-        params: { resourceKey: resource.key, recordId: id == null ? 'new' : String(id) }
-      })
+    stack?.open(resource.key, id)
   }
 
   // The user's layout of this list (columns, sort, page size), over the server's defaults.
@@ -343,15 +363,6 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
     editable
       ? editor.editing
         ? [
-            {
-              key: 'save',
-              label: t('save'),
-              hotkey: 'mod+s',
-              primary: true,
-              loading: editor.saving,
-              disabled: !editor.dirty,
-              onClick: () => void editor.saveAll()
-            },
             ...(editor.dirty
               ? [{ key: 'discard', label: t('discardChanges'), onClick: editor.discard }]
               : []),
@@ -405,11 +416,23 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
         />
       )}
       <ColumnsPanel table={table} order={order} onMove={moveBy} onReset={resetColumns} />
+      {!isTableWindow && (
+        <ActionIcon
+          variant="default"
+          size={26}
+          aria-label={t('openTableWindow')}
+          title={t('openTableWindow')}
+          onClick={() => openWindow(`/r/${resource.key}`, 'table')}
+        >
+          <WindowIcon />
+        </ActionIcon>
+      )}
     </>
   )
 
   return (
     <Page
+      bare={isTableWindow}
       title={resource.label}
       favourite={resourcePageId(resource.key)}
       badge={
@@ -442,6 +465,15 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
           : []),
         ...gridCommands(t, grid, selectedCount, rows.length),
         { id: 'resetColumns', label: t('resetColumns'), run: resetColumns },
+        ...(isTableWindow
+          ? []
+          : [
+              {
+                id: 'openTableWindow',
+                label: t('openTableWindow'),
+                run: () => openWindow(`/r/${resource.key}`, 'table')
+              }
+            ]),
         ...(canFilter
           ? [
               {
@@ -568,14 +600,6 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
           </Group>
         </Group>
 
-        {modal && (
-          <RecordModal
-            resource={resource}
-            id={modal.id}
-            onOpen={(id) => setModal({ id })}
-            onClose={() => setModal(null)}
-          />
-        )}
         {action && (
           <ActionDialog
             action={action}

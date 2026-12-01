@@ -2,11 +2,18 @@ import { AppShell, Button, Group, Menu, Text, UnstyledButton } from '@mantine/co
 import { useClickOutside, useHotkeys } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { Outlet, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { CommandContext, CommandStore, type Command } from '../platform/commands'
-import type { LanguageChoice } from '../../../src/shared/bridge'
+import { useContext, useEffect, useRef, useState } from 'react'
+import {
+  CommandContext,
+  CommandStore,
+  runCommand,
+  useCommandHotkeys,
+  type Command
+} from '../platform/commands'
+import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
 import { ApiError } from '../api/client'
 import { isEditable } from '../platform/hotkeys'
+import { isTableWindow, openWindow } from '../platform/windowKind'
 import { leaveTo, parseLink, useOpenLink } from '../platform/links'
 import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platform/menu'
 import { isBoolean, usePreference } from '../platform/preferences'
@@ -16,6 +23,7 @@ import classes from './AppLayout.module.css'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { CommandBar } from './CommandBar'
 import { CustomizeMenu } from './CustomizeMenu'
+import { RecordStackProvider } from '../record/RecordStack'
 
 function showError(error: unknown, requestIdLabel: string): void {
   const p = error instanceof ApiError ? error.problem : null
@@ -151,9 +159,12 @@ function MenuBar({
     <Menu.Item
       key={p.id}
       data-active={isOpen(p.id) || undefined}
-      onClick={() => {
+      title={t('shiftClickNewWindow')}
+      onClick={(e) => {
         onNavigate()
-        p.go()
+        // Shift+click: in a window of its own, as a browser does.
+        if (e.shiftKey) openWindow(p.path, 'app')
+        else p.go()
       }}
     >
       {p.label}
@@ -241,9 +252,47 @@ function MenuIcon(): React.JSX.Element {
   )
 }
 
+/**
+ * A table window: one list alone (its table, search and filters), no header,
+ * menu or command bar. Its rows still open in modals.
+ */
+function TableWindowLayout(): React.JSX.Element {
+  const [commands] = useState(() => new CommandStore())
+  return (
+    <CommandContext.Provider value={commands}>
+      <TableWindowHotkeys />
+      <RecordStackProvider>
+        <Outlet />
+      </RecordStackProvider>
+    </CommandContext.Provider>
+  )
+}
+
+/** The list's shortcuts (Shift+F3, F5...): there is no command bar to hold them here. */
+function TableWindowHotkeys(): null {
+  useCommandHotkeys()
+  const commands = useContext(CommandContext)
+  const { logout } = useSession()
+  // The application menu's items that make sense here: the list's own commands.
+  useEffect(
+    () =>
+      window.stempy.menu.onCommand((command) => {
+        if (command.startsWith('page:')) runCommand(commands, command.slice(5))
+        else if (command === 'signOut') void logout()
+      }),
+    [commands, logout]
+  )
+  return null
+}
+
 export function AppLayout(): React.JSX.Element {
+  return isTableWindow ? <TableWindowLayout /> : <MainLayout />
+}
+
+function MainLayout(): React.JSX.Element {
   const t = useText()
   const navigate = useNavigate()
+  const here = useLocation()
   const [pinned, setPinned] = usePreference('shell.menuPinned', true, isBoolean)
   // Unpinned, the bar shows over the page until a page is chosen or the user looks away.
   const [shown, setShown] = useState(false)
@@ -273,8 +322,36 @@ export function AppLayout(): React.JSX.Element {
     return () => window.removeEventListener('paste', onPaste)
   })
 
+  // The application menu's items (File, View...), for this window when it is in front.
+  const menuActions = useRef<Partial<Record<MenuCommand, () => void>>>({})
+  useEffect(() => {
+    menuActions.current = {
+      home: () => void navigate({ to: '/' }),
+      pinMenu: () => {
+        setPinned((p) => !p)
+        setShown(false)
+      },
+      customizeMenu: customize,
+      changePassword: () => setChangingPassword(true),
+      signOut: () => void logout()
+    }
+  })
+  useEffect(
+    () =>
+      window.stempy.menu.onCommand((command) => {
+        if (command.startsWith('page:')) runCommand(commands, command.slice(5))
+        else menuActions.current[command]?.()
+      }),
+    [commands]
+  )
+
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
+    {
+      id: 'app:newWindow',
+      label: t('openInNewWindow'),
+      run: () => openWindow(`${here.pathname}${here.searchStr}`, 'app')
+    },
     {
       id: 'app:pin',
       label: pinned ? t('unpinMenu') : t('pinMenu'),
@@ -297,7 +374,13 @@ export function AppLayout(): React.JSX.Element {
           transitionDuration={0}
         >
           <AppShell.Header className={classes.header} ref={header}>
-            <Group h={HEADER_HEIGHT} px="xs" justify="space-between" wrap="nowrap">
+            <Group
+              h={HEADER_HEIGHT}
+              px="xs"
+              justify="space-between"
+              wrap="nowrap"
+              className={classes.titleBar}
+            >
               <Group gap={6} wrap="nowrap">
                 {!pinned && (
                   <UnstyledButton
@@ -341,7 +424,9 @@ export function AppLayout(): React.JSX.Element {
             )}
           </AppShell.Header>
           <AppShell.Main>
-            <Outlet />
+            <RecordStackProvider>
+              <Outlet />
+            </RecordStackProvider>
           </AppShell.Main>
         </AppShell>
         <CustomizeMenu opened={customizing} onClose={() => setCustomizing(false)} />
