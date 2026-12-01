@@ -73,6 +73,15 @@ export function isPreferenceKey(key: unknown): key is string {
 /** A preference's value, as JSON, may not be longer. */
 export const MAX_PREFERENCE_BYTES = 64 * 1024
 
+/** What is copied: a formatted version (HTML) and a plain one (text). */
+export interface ClipboardContent {
+  text: string
+  html?: string
+}
+
+/** A copy may not be longer, per format (characters). */
+export const MAX_CLIPBOARD_CHARS = 20 * 1024 * 1024
+
 /** What the preload script exposes as `window.stempy`. */
 export interface StempyBridge {
   session: {
@@ -101,6 +110,10 @@ export interface StempyBridge {
     /** Drops them all, once they are on the server. */
     clear(): Promise<void>
   }
+  /** The system clipboard, written by the main process (no renderer permission needed). */
+  clipboard: {
+    write(content: ClipboardContent): Promise<void>
+  }
 }
 
 /** IPC channel names. */
@@ -114,5 +127,6 @@ export const IPC = {
   apiRequest: 'stempy:api:request',
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
-  prefsClear: 'stempy:prefs:clear'
+  prefsClear: 'stempy:prefs:clear',
+  clipboardWrite: 'stempy:clipboard:write'
 } as const

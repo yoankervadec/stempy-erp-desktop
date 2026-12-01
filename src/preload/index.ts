@@ -25,6 +25,9 @@ const bridge: StempyBridge = {
     read: () => ipcRenderer.invoke(IPC.prefsRead),
     write: (key, value) => ipcRenderer.invoke(IPC.prefsWrite, key, value),
     clear: () => ipcRenderer.invoke(IPC.prefsClear)
+  },
+  clipboard: {
+    write: (content) => ipcRenderer.invoke(IPC.clipboardWrite, content)
   }
 }
 

@@ -5,13 +5,19 @@ import {
   type Row as TableRow,
   type Table as TanTable
 } from '@tanstack/react-table'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { isMac } from '../platform/hotkeys'
+import { copyOneCell, copyTable, type CopyCell, type CopyTable } from './clipboard'
 import classes from './DataGrid.module.css'
 
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
     align?: 'left' | 'right'
+    /** The column's name when copied, if its header is not plain text. */
+    label?: string
+    /** A cell as copied; without it, the cell's value as text. */
+    copy?: (row: TData) => CopyCell
   }
 }
 
@@ -152,6 +158,15 @@ function HeaderCell<T>({
   )
 }
 
+/** What a page can ask of its grid, from its action bar or the command bar. */
+export interface GridHandle {
+  /** The selected rows, else the row the cursor is on, with a header row. Answers how many. */
+  copyRows(): Promise<number>
+  /** The cell the cursor is on. */
+  copyCell(): Promise<void>
+  selectAll(): void
+}
+
 /** The cell the keyboard is on. */
 export interface ActiveCell<T> {
   row: TableRow<T>
@@ -184,7 +199,21 @@ export interface DataGridProps<T> {
    * follow the table's own enableColumnResizing: fixed, with a handle per header.)
    */
   onColumnMove?: (id: string, target: string, side: DropSide) => void
+  /** Copy and selection, for the page's commands. */
+  handle?: Ref<GridHandle>
+  /** Told how many rows are selected. */
+  onSelectionChange?: (count: number) => void
 }
+
+interface Selection {
+  /** The rows it was made on: another page or another filter drops it. */
+  rowsKey: string
+  ids: ReadonlySet<string>
+  /** Where Shift+arrow and Shift+click ranges start. */
+  anchor: number
+}
+
+const NO_IDS: ReadonlySet<string> = new Set()
 
 /** A field the user types in, where the arrows belong to the text or a dropdown. */
 function inField(target: EventTarget | null): HTMLElement | null {
@@ -199,6 +228,11 @@ const PAGE = 10
  * are the caller's (server-side); this only draws the rows it is given, and
  * moves a cell cursor over them with the keyboard (arrows, Page Up / Down,
  * Home / End, Enter).
+ *
+ * Rows are selected with Shift (arrows, Page Up / Down, Ctrl+Home / End, click),
+ * Ctrl / Cmd+click and Ctrl / Cmd+A. Ctrl / Cmd+C copies the selected rows, with
+ * their header, as an HTML table and as tab-separated text; with no selection,
+ * the cell the cursor is on. Esc drops the selection.
  */
 export function DataGrid<T>({
   table,
@@ -209,7 +243,9 @@ export function DataGrid<T>({
   onActiveCellChange,
   editing,
   rowState,
-  onColumnMove
+  onColumnMove,
+  handle,
+  onSelectionChange
 }: DataGridProps<T>): React.JSX.Element {
   const onRowOpen = editing ? undefined : openRow
   const rows = table.getRowModel().rows
@@ -230,6 +266,62 @@ export function DataGrid<T>({
   const col = Math.min(cursor.col, Math.max(0, columns.length - 1))
   const activeRow = rows[row]
   const activeColumn = columns[col]
+
+  const rowsKey = rows.map((r) => r.id).join('\u0000')
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const selected = selection?.rowsKey === rowsKey ? selection.ids : NO_IDS
+  const anchor = selected.size > 0 && selection ? selection.anchor : row
+
+  useEffect(() => {
+    onSelectionChange?.(selected.size)
+  }, [selected.size, onSelectionChange])
+
+  const selectRange = (from: number, to: number): void => {
+    const [a, b] = from <= to ? [from, to] : [to, from]
+    setSelection({ rowsKey, ids: new Set(rows.slice(a, b + 1).map((r) => r.id)), anchor: from })
+  }
+  const toggleRow = (index: number): void => {
+    const ids = new Set(selected)
+    // The first Ctrl+click keeps the row the cursor was on, as in a file list.
+    if (ids.size === 0 && activeRow && index !== row) ids.add(activeRow.id)
+    const id = rows[index].id
+    if (ids.has(id)) ids.delete(id)
+    else ids.add(id)
+    setSelection({ rowsKey, ids, anchor: index })
+  }
+  const clearSelection = (): void => {
+    if (selected.size > 0) setSelection(null)
+  }
+  const selectAll = (): void => {
+    if (rows.length > 0) selectRange(0, rows.length - 1)
+  }
+
+  const copyCellOf = (r: TableRow<T>, c: (typeof columns)[number]): CopyCell => {
+    const copy = c.columnDef.meta?.copy
+    if (copy) return copy(r.original)
+    const v = r.getValue(c.id)
+    return { text: v == null ? '' : String(v) }
+  }
+  const copyRows = async (): Promise<number> => {
+    const chosen =
+      selected.size > 0 ? rows.filter((r) => selected.has(r.id)) : activeRow ? [activeRow] : []
+    if (chosen.length === 0) return 0
+    const header = (c: (typeof columns)[number]): string => {
+      const h = c.columnDef.header
+      return c.columnDef.meta?.label ?? (typeof h === 'string' ? h : c.id)
+    }
+    const copied: CopyTable = {
+      columns: columns.map((c) => ({ label: header(c), align: c.columnDef.meta?.align ?? 'left' })),
+      rows: chosen.map((r) => columns.map((c) => copyCellOf(r, c)))
+    }
+    await copyTable(copied)
+    return chosen.length
+  }
+  const copyCell = async (): Promise<void> => {
+    if (activeRow && activeColumn) await copyOneCell(copyCellOf(activeRow, activeColumn))
+  }
+
+  useImperativeHandle(handle, () => ({ copyRows, copyCell, selectAll }))
 
   useEffect(() => {
     onActiveCellChange?.(
@@ -261,6 +353,28 @@ export function DataGrid<T>({
 
   const onKeyDown = (e: React.KeyboardEvent): void => {
     const field = inField(e.target)
+    const mod = isMac ? e.metaKey : e.ctrlKey
+    // Copy and select all, when the grid has the focus (in a field they are the field's).
+    if (!field && mod && !e.altKey && !e.shiftKey) {
+      const key = e.key.toLowerCase()
+      if (key === 'c') {
+        e.preventDefault()
+        void (selected.size > 0 ? copyRows() : copyCell())
+        return
+      }
+      if (key === 'a') {
+        e.preventDefault()
+        selectAll()
+        return
+      }
+    }
+    if (!field && e.key === 'Escape' && selected.size > 0) {
+      // Only the selection: a modal around the grid stays open.
+      e.preventDefault()
+      e.stopPropagation()
+      clearSelection()
+      return
+    }
     if (field) {
       if (!editing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
       // A dropdown open, or a multi-line text: the keys are the field's.
@@ -272,23 +386,56 @@ export function DataGrid<T>({
       return
     }
     if (e.altKey || e.metaKey || (e.ctrlKey && e.key !== 'Home' && e.key !== 'End')) return
-    const keys: Record<string, () => void> = {
-      ArrowDown: () => move(row + 1, col),
-      ArrowUp: () => move(row - 1, col),
-      ArrowRight: () => move(row, col + 1),
-      ArrowLeft: () => move(row, col - 1),
-      PageDown: () => move(row + PAGE, col),
-      PageUp: () => move(row - PAGE, col),
+    const last = rows.length - 1
+    // Where a key goes: [row, column]. Moving to another row with Shift selects the range.
+    const targets: Record<string, () => [number, number]> = {
+      ArrowDown: () => [row + 1, col],
+      ArrowUp: () => [row - 1, col],
+      ArrowRight: () => [row, col + 1],
+      ArrowLeft: () => [row, col - 1],
+      PageDown: () => [row + PAGE, col],
+      PageUp: () => [row - PAGE, col],
       // Home / End: the row's first or last cell; with Ctrl, the first or last row.
-      Home: () => (e.ctrlKey ? move(0, col) : move(row, 0)),
-      End: () => (e.ctrlKey ? move(rows.length - 1, col) : move(row, columns.length - 1)),
-      Enter: () => (editing ? move(row + 1, col) : activeRow && onRowOpen?.(activeRow))
+      Home: () => (e.ctrlKey ? [0, col] : [row, 0]),
+      End: () => (e.ctrlKey ? [last, col] : [row, columns.length - 1])
     }
-    const handler = keys[e.key]
-    if (handler && rows.length > 0) {
+    if (rows.length === 0) return
+    if (e.key === 'Enter') {
       e.preventDefault()
-      handler()
+      if (editing) move(row + 1, col)
+      else if (activeRow) onRowOpen?.(activeRow)
+      return
     }
+    const target = targets[e.key]
+    if (!target) return
+    e.preventDefault()
+    const [r, c] = target()
+    const nextRow = Math.max(0, Math.min(last, r))
+    if (e.shiftKey) {
+      if (nextRow !== row) selectRange(anchor, nextRow)
+    } else if (nextRow !== row) {
+      clearSelection()
+    }
+    move(r, c)
+  }
+
+  /** A click in view mode: Shift extends from the anchor, Ctrl / Cmd adds or drops a row. */
+  const onCellMouseDown = (e: React.MouseEvent, ri: number, ci: number): void => {
+    if (!editing && e.button === 0) {
+      if (e.shiftKey) {
+        // No text selection: the rows are what is selected. The grid keeps the focus.
+        e.preventDefault()
+        ;(e.currentTarget.closest('table') as HTMLElement | null)?.focus()
+        selectRange(anchor, ri)
+      } else if (isMac ? e.metaKey : e.ctrlKey) {
+        e.preventDefault()
+        ;(e.currentTarget.closest('table') as HTMLElement | null)?.focus()
+        toggleRow(ri)
+      } else {
+        clearSelection()
+      }
+    }
+    setCursor({ row: ri, col: ci })
   }
 
   return (
@@ -334,6 +481,8 @@ export function DataGrid<T>({
                 key={r.id}
                 data-row={ri}
                 data-active={ri === row || undefined}
+                data-selected={selected.has(r.id) || undefined}
+                aria-selected={selected.size > 0 ? selected.has(r.id) : undefined}
                 data-state={editing ? rowState?.(r) : undefined}
                 onDoubleClick={onRowOpen ? () => onRowOpen(r) : undefined}
               >
@@ -345,10 +494,17 @@ export function DataGrid<T>({
                       data-col={ci}
                       data-active={(ri === row && ci === col) || undefined}
                       className={opens ? classes.opens : undefined}
-                      onMouseDown={() => setCursor({ row: ri, col: ci })}
+                      onMouseDown={(e) => onCellMouseDown(e, ri, ci)}
                       // Tab into a cell's input moves the cursor there.
                       onFocus={() => (ri !== row || ci !== col) && setCursor({ row: ri, col: ci })}
-                      onClick={opens ? () => onRowOpen(r) : undefined}
+                      onClick={
+                        opens
+                          ? (e) => {
+                              // A click with a modifier selects; only a plain one opens.
+                              if (!e.shiftKey && !e.ctrlKey && !e.metaKey) onRowOpen(r)
+                            }
+                          : undefined
+                      }
                       style={{ textAlign: cell.column.columnDef.meta?.align ?? 'left' }}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
