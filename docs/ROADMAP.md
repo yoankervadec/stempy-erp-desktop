@@ -125,8 +125,9 @@ packaging for distribution.
     New Window (Cmd+Shift+N, a blank app window on Home), Sign Out, Copy Link,
     Search Pages and Commands, Home, Filters, Refresh, Pin Menu Bar, zoom, full
     screen. Its page items run the front window's page commands, table windows too.
-  - [ ] The access screens' own Save buttons (role permissions, members): they
-        save a batch of permission changes in one call, to rethink as autosave.
+  - [x] The access screens autosave too (role permissions, members), through
+        `platform/useAutosave.ts`: shortly after each change, one write at a time,
+        a refused change kept with its error until changed or discarded.
 
 ## Phase 2: NAV ergonomics (mostly needs the server)
 
