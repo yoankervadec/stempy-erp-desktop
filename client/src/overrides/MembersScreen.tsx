@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Badge,
   Button,
   Center,
   Checkbox,
@@ -15,9 +16,8 @@ import {
   Text,
   TextInput
 } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { listMembers, listPermissions, putMember } from '../api/access'
 import { queryList } from '../api/query'
 import type { Member, MemberPut, MetaScreen, OverrideEffect, RefTitle } from '../api/types'
@@ -25,6 +25,8 @@ import { ReferencePicker } from '../fields/ReferencePicker'
 import { RemoveIcon } from '../record/CollectionGrid'
 import { screenPageId } from '../platform/menu'
 import { useResource } from '../platform/meta'
+import { useIsTopModal } from '../platform/modalStack'
+import { useAutosave } from '../platform/useAutosave'
 import { useText } from '../platform/useText'
 import { CommandLayer } from '../shell/CommandBar'
 import { ErrorAlert } from '../shell/ErrorAlert'
@@ -186,8 +188,9 @@ function AddMemberDialog({
   onPick: (ref: RefTitle) => void
 }): React.JSX.Element {
   const t = useText()
+  const top = useIsTopModal()
   return (
-    <Modal opened onClose={onClose} title={screen.label} centered size="sm">
+    <Modal opened onClose={onClose} title={screen.label} centered size="sm" closeOnEscape={top}>
       <CommandLayer actions={[]} level="modal" />
       <ReferencePicker
         resource="user"
@@ -205,6 +208,11 @@ function AddMemberDialog({
   )
 }
 
+/** The same role codes, whatever the order. */
+function sameRoles(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((c) => b.includes(c))
+}
+
 /** Same keys and values, whatever the order. */
 function sameOverrides(a: Record<string, string>, b: Record<string, string>): boolean {
   const ka = Object.keys(a)
@@ -219,7 +227,7 @@ function MemberDialog({
 }: {
   screen: MetaScreen
   member: Member
-  /** Not a member yet: the first save makes them one. */
+  /** Not a member yet: the first change makes them one (picking the user alone does not). */
   isNew: boolean
   onClose: () => void
 }): React.JSX.Element {
@@ -237,10 +245,11 @@ function MemberDialog({
   const [overrides, setOverrides] = useState<Record<string, OverrideEffect>>(initial.overrides)
   /** The text typed in the add-a-permission box. */
   const [addSearch, setAddSearch] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
+  /** Something was changed here: a new member is made on the first change. */
+  const [touched, setTouched] = useState(false)
   const isNew = startsNew && !saved
+  const top = useIsTopModal()
 
   // Roles to choose from: the role list when the user may read it, else only
   // the member's own (they can be removed, not added).
@@ -273,31 +282,56 @@ function MemberDialog({
     roles.length !== storedRoles.length || roles.some((c) => !storedRoles.includes(c))
   const overridesChanged = !sameOverrides(overrides, member.overrides)
   const enabledChanged = isEnabled !== member.isEnabled
-  const changed = isNew || rolesChanged || overridesChanged || enabledChanged
+  const changed = isNew ? touched : rolesChanged || overridesChanged || enabledChanged
 
-  async function save(): Promise<void> {
-    // Each part sent replaces what is stored: send only what changed.
+  // The values as they are now, for a save that answers after more changes.
+  const isEnabledRef = useRef(isEnabled)
+  const rolesRef = useRef(roles)
+  const overridesRef = useRef(overrides)
+  useEffect(() => {
+    isEnabledRef.current = isEnabled
+    rolesRef.current = roles
+    overridesRef.current = overrides
+  })
+
+  // What a save would send now. Each part sent replaces what is stored: only what changed.
+  const pending = ((): MemberPut | null => {
+    if (!manage || !changed) return null
     const body: MemberPut = {}
     if (isNew || enabledChanged) body.isEnabled = isEnabled
     if (isNew || rolesChanged) body.roles = roles
     if (overridesChanged) body.overrides = overrides
-    setSaving(true)
-    setError(null)
-    try {
-      const now = await putMember(screen.path, member.userId, body)
-      setMember(now)
+    return body
+  })()
+
+  const autosave = useAutosave<MemberPut>(pending, async (sent) => {
+    const now = await putMember(screen.path, member.userId, sent)
+    setMember(now)
+    // What was sent is now stored; a part changed again while saving stays as typed.
+    if (sent.isEnabled !== undefined && sent.isEnabled === isEnabledRef.current) {
       setIsEnabled(now.isEnabled)
-      setRoles(now.roles.map((r) => r.code))
-      setOverrides(now.overrides)
-      setSaved(true)
-      void queryClient.invalidateQueries({ queryKey: ['members', screen.path] })
-      // Stays open: the resulting permissions show what the change gave.
-      notifications.show({ color: 'green', message: t('saved') })
-    } catch (e) {
-      setError(e)
-    } finally {
-      setSaving(false)
     }
+    if (sent.roles && sameRoles(sent.roles, rolesRef.current))
+      setRoles(now.roles.map((r) => r.code))
+    if (sent.overrides && sameOverrides(sent.overrides, overridesRef.current)) {
+      setOverrides(now.overrides)
+    }
+    setSaved(true)
+    void queryClient.invalidateQueries({ queryKey: ['members', screen.path] })
+  })
+
+  /** Closing saves what is left first; a refused save keeps the dialog open, with its error. */
+  const requestClose = async (): Promise<void> => {
+    if (await autosave.flush()) onClose()
+  }
+  /** Back to the member as stored, and close (the changes are given up). */
+  const discard = (): void => {
+    setIsEnabled(member.isEnabled)
+    setRoles(member.roles.map((r) => r.code))
+    setOverrides(member.overrides)
+    setTouched(false)
+    autosave.clearError()
+    onClose()
   }
 
   const overrideNames = Object.keys(overrides).sort()
@@ -306,27 +340,17 @@ function MemberDialog({
     .map((p) => ({ value: p.name, label: p.name }))
 
   return (
-    <Modal opened onClose={onClose} title={`${screen.label} - ${member.userNo}`} centered size="xl">
-      <CommandLayer
-        actions={
-          manage
-            ? [
-                [
-                  {
-                    key: 'save',
-                    label: t('save'),
-                    hotkey: 'mod+s',
-                    disabled: !changed,
-                    onClick: () => void save()
-                  }
-                ]
-              ]
-            : []
-        }
-        level="modal"
-      />
+    <Modal
+      opened
+      onClose={() => void requestClose()}
+      title={`${screen.label} - ${member.userNo}`}
+      centered
+      size="xl"
+      closeOnEscape={top}
+    >
+      <CommandLayer actions={[]} level="modal" />
       <Stack gap="sm">
-        {error != null && <ErrorAlert error={error} />}
+        {autosave.error != null && <ErrorAlert error={autosave.error} />}
         <SimpleGrid cols={2} spacing="sm" verticalSpacing="xs">
           <TextInput label={tx.userNo} value={member.userNo} readOnly variant="filled" />
           <TextInput label={tx.name} value={member.name} readOnly variant="filled" />
@@ -336,7 +360,10 @@ function MemberDialog({
             label={tx.isEnabled}
             checked={isEnabled}
             disabled={!manage}
-            onChange={(e) => setIsEnabled(e.currentTarget.checked)}
+            onChange={(e) => {
+              setIsEnabled(e.currentTarget.checked)
+              setTouched(true)
+            }}
             size="xs"
           />
         </SimpleGrid>
@@ -345,7 +372,10 @@ function MemberDialog({
           label={tx.roles}
           data={roleOptions}
           value={roles}
-          onChange={setRoles}
+          onChange={(v) => {
+            setRoles(v)
+            setTouched(true)
+          }}
           disabled={!manage}
           searchable
           clearable
@@ -378,9 +408,11 @@ function MemberDialog({
                       value={overrides[name]}
                       disabled={!manage}
                       allowDeselect={false}
-                      onChange={(v) =>
-                        v && setOverrides((o) => ({ ...o, [name]: v as OverrideEffect }))
-                      }
+                      onChange={(v) => {
+                        if (!v) return
+                        setOverrides((o) => ({ ...o, [name]: v as OverrideEffect }))
+                        setTouched(true)
+                      }}
                     />
                   </Table.Td>
                   {manage && (
@@ -390,13 +422,14 @@ function MemberDialog({
                         color="red"
                         aria-label={t('removeLine')}
                         title={t('removeLine')}
-                        onClick={() =>
+                        onClick={() => {
                           setOverrides((o) => {
                             const next = { ...o }
                             delete next[name]
                             return next
                           })
-                        }
+                          setTouched(true)
+                        }}
                       >
                         <RemoveIcon />
                       </ActionIcon>
@@ -418,6 +451,7 @@ function MemberDialog({
                       onChange={(v) => {
                         if (!v || effects.length === 0) return
                         setOverrides((o) => ({ ...o, [v]: effects[0].value as OverrideEffect }))
+                        setTouched(true)
                         // Empty again, ready for the next one.
                         setAddSearch('')
                       }}
@@ -448,15 +482,27 @@ function MemberDialog({
           </div>
         )}
 
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose} disabled={saving}>
-            {manage ? t('cancel') : t('close')}
-          </Button>
-          {manage && (
-            <Button loading={saving} disabled={!changed} onClick={() => void save()}>
-              {t('save')}
-            </Button>
+        {/* No Save button: changes save by themselves; closing saves what is left. */}
+        <Group justify="flex-end" gap="xs">
+          {autosave.saving ? (
+            <Badge color="gray" variant="light">
+              {t('saving')}
+            </Badge>
+          ) : (
+            autosave.error != null && (
+              <>
+                <Badge color="red" variant="light">
+                  {t('notSaved')}
+                </Badge>
+                <Button variant="default" onClick={discard}>
+                  {t('discardChanges')}
+                </Button>
+              </>
+            )
           )}
+          <Button variant="default" onClick={() => void requestClose()}>
+            {t('close')}
+          </Button>
         </Group>
       </Stack>
     </Modal>

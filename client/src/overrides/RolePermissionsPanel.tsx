@@ -1,5 +1,6 @@
 import {
   Alert,
+  Badge,
   Button,
   Center,
   Checkbox,
@@ -10,23 +11,25 @@ import {
   Text,
   TextInput
 } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { getRolePermissions, listPermissions } from '../api/access'
 import { ApiError } from '../api/client'
 import { updateRecord } from '../api/records'
-import type { Id, PermissionView, RolePermissions } from '../api/types'
+import type { Id, PermissionView } from '../api/types'
 import { isNewRecordMeta } from '../api/types'
+import { useAutosave } from '../platform/useAutosave'
 import { useText } from '../platform/useText'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import type { RecordPanelProps } from './registry'
 
 /**
  * The permissions a role gives: every declared permission, ticked when the
- * role has it. Saved on its own with the version its read gave, so it never
- * mixes with the role's form. Whether the user may give a permission is the
- * server's call (403 CANNOT_GRANT names the missing ones).
+ * role has it. Saved by itself shortly after each tick (the whole set, with the
+ * version its read gave), so it never mixes with the role's form. Whether the
+ * user may give a permission is the server's call (403 CANNOT_GRANT names the
+ * missing ones): a refused set stays ticked, with the error, until changed or
+ * discarded.
  */
 export function RolePermissionsPanel({
   resource,
@@ -51,8 +54,6 @@ export function RolePermissionsPanel({
   /** What the user ticked; null: nothing changed, show the role's. */
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [search, setSearch] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<unknown>(null)
   const [conflict, setConflict] = useState(false)
 
   const stored = useMemo(
@@ -60,6 +61,29 @@ export function RolePermissionsPanel({
     [role.data]
   )
   const selected = picked ?? stored
+  const changed =
+    picked != null && (picked.size !== stored.size || [...picked].some((n) => !stored.has(n)))
+
+  // What a save would send: the whole set, sorted for a stable body (the server keeps a set).
+  const autosave = useAutosave<string[]>(
+    changed && !conflict ? [...selected].sort() : null,
+    async (permissions) => {
+      try {
+        await updateRecord(resource, id, { version: role.data!.version, permissions })
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') {
+          setConflict(true)
+          void role.refetch()
+        }
+        throw e
+      }
+      const fresh = await role.refetch()
+      onChanged()
+      // Ticked again while it was saving: those stay, for the next save.
+      const now = new Set((fresh.data?.permissions ?? []).map((p) => p.name))
+      setPicked((p) => (p && (p.size !== now.size || [...p].some((n) => !now.has(n))) ? p : null))
+    }
+  )
 
   /** Every declared permission, then the role's stored ones the code no longer declares. */
   const rows = useMemo((): PermissionView[] => {
@@ -100,40 +124,12 @@ export function RolePermissionsPanel({
   const meta = record._meta && !isNewRecordMeta(record._meta) ? record._meta : null
   const allPermissions = role.data.allPermissions
   const canEdit = !!meta?.can.update && !allPermissions && !dirty
-  const changed =
-    picked != null && (picked.size !== stored.size || [...picked].some((n) => !stored.has(n)))
 
   function toggle(name: string, on: boolean): void {
     const next = new Set(selected)
     if (on) next.add(name)
     else next.delete(name)
     setPicked(next)
-  }
-
-  async function save(current: RolePermissions): Promise<void> {
-    setSaving(true)
-    setError(null)
-    setConflict(false)
-    try {
-      // Sorted for a stable body; the server keeps a set.
-      await updateRecord(resource, id, {
-        version: current.version,
-        permissions: [...selected].sort()
-      })
-      setPicked(null)
-      await role.refetch()
-      onChanged()
-      notifications.show({ color: 'green', message: t('saved') })
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') {
-        setConflict(true)
-        void role.refetch()
-      } else {
-        setError(e)
-      }
-    } finally {
-      setSaving(false)
-    }
   }
 
   const allLabel = resource.fields.find((f) => f.name === 'allPermissions')?.label
@@ -154,17 +150,25 @@ export function RolePermissionsPanel({
               onClick={() => {
                 setPicked(null)
                 setConflict(false)
+                autosave.clearError()
               }}
             >
               {t('reload')}
             </Button>
-            <Button size="xs" onClick={() => setConflict(false)}>
+            <Button
+              size="xs"
+              onClick={() => {
+                // Mine again, over the version read since: the next save sends it.
+                setConflict(false)
+                autosave.clearError()
+              }}
+            >
               {t('keepMine')}
             </Button>
           </Group>
         </Alert>
       )}
-      {error != null && <ErrorAlert error={error} />}
+      {autosave.error != null && !conflict && <ErrorAlert error={autosave.error} />}
 
       <Group justify="space-between" wrap="nowrap">
         <TextInput
@@ -183,15 +187,29 @@ export function RolePermissionsPanel({
               total: declared.data.length
             })}
           </Text>
-          {canEdit && changed && (
-            <>
-              <Button size="xs" variant="default" onClick={() => setPicked(null)} disabled={saving}>
-                {t('cancel')}
-              </Button>
-              <Button size="xs" loading={saving} onClick={() => void save(role.data)}>
-                {t('save')}
-              </Button>
-            </>
+          {/* No Save button: the state of the autosave. */}
+          {autosave.saving ? (
+            <Badge color="gray" variant="light">
+              {t('saving')}
+            </Badge>
+          ) : (
+            autosave.error != null && (
+              <>
+                <Badge color="red" variant="light">
+                  {t('notSaved')}
+                </Badge>
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={() => {
+                    setPicked(null)
+                    autosave.clearError()
+                  }}
+                >
+                  {t('discardChanges')}
+                </Button>
+              </>
+            )
           )}
         </Group>
       </Group>
