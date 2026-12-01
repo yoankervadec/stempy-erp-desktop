@@ -82,6 +82,16 @@
   background-color: var(--mantine-color-forest-9);
 }
 
+/* Selected rows (Shift / Ctrl+click, Shift+arrows): a stronger tint than the cursor's row. */
+.grid tr[data-selected] td,
+.grid:focus tr[data-selected] td {
+  background-color: var(--mantine-color-forest-2);
+}
+
+[data-mantine-color-scheme='dark'] .grid tr[data-selected] td {
+  background-color: var(--mantine-color-forest-8);
+}
+
 /* The cell the cursor is on, only while the grid has the focus. */
 .grid:focus td[data-active] {
   outline: 2px solid var(--mantine-primary-color-filled);

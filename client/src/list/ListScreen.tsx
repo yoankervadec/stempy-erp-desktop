@@ -8,7 +8,8 @@ import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { queryList, sortOrDefault } from '../api/query'
 import type { Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
 import { RecordModal } from '../record/RecordModal'
-import { DataGrid, type ActiveCell } from '../grid/DataGrid'
+import { copyCellOf } from '../grid/clipboard'
+import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
 import { alignOf, formatValue } from '../platform/format'
 import { resourcePageId } from '../platform/menu'
 import { useLanguage } from '../platform/meta'
@@ -113,6 +114,8 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
   const [paneOpen, setPaneOpen] = usePreference('list.filterPaneOpen', true, isBoolean)
   const canFilter = filterableFields(resource).length > 0
   const [activeCell, setActiveCell] = useState<ActiveCell<Row> | null>(null)
+  const grid = useRef<GridHandle>(null)
+  const [selectedCount, setSelectedCount] = useState(0)
   const [searchInput, setSearchInput] = useState(() => activeView?.search ?? '')
   const [search] = useDebouncedValue(searchInput.trim(), 300)
   const [offset, setOffset] = useState(0)
@@ -196,10 +199,14 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
         size: defaultWidth(f),
         minSize: MIN_WIDTH,
         maxSize: MAX_WIDTH,
-        meta: { align: alignOf(f.type) },
+        meta: {
+          align: alignOf(f.type),
+          label: f.label,
+          copy: (row: Row) => copyCellOf(f, row[f.name], row, language)
+        },
         cell: ({ row }) => <ListCell field={f} row={row.original} />
       })),
-    [resource]
+    [resource, language]
   )
 
   // TanStack Table returns a mutable instance the React Compiler can't memoize; it
@@ -432,6 +439,24 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
               }
             ]
           : []),
+        {
+          id: 'copyRows',
+          label: selectedCount > 0 ? t('copySelectedRows', { count: selectedCount }) : t('copyRow'),
+          disabled: rows.length === 0,
+          run: () => void grid.current?.copyRows()
+        },
+        {
+          id: 'copyCell',
+          label: t('copyCell'),
+          disabled: rows.length === 0,
+          run: () => void grid.current?.copyCell()
+        },
+        {
+          id: 'selectAll',
+          label: t('selectAllRows'),
+          disabled: rows.length === 0,
+          run: () => grid.current?.selectAll()
+        },
         { id: 'resetColumns', label: t('resetColumns'), run: resetColumns },
         ...(canFilter
           ? [
@@ -504,6 +529,8 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
             sortHint={t('sortHint')}
             onRowOpen={(row) => open(row.original[resource.idField] as Id)}
             onActiveCellChange={onActiveCellChange}
+            handle={grid}
+            onSelectionChange={setSelectedCount}
             onColumnMove={(id, target, side) =>
               patchLayout({ order: moveColumn(order, id, target, side) })
             }
@@ -523,6 +550,7 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
             {rows.length > 0 && t('rowsRange', { from: offset + 1, to: offset + rows.length })}
+            {selectedCount > 0 && ` - ${t('rowsSelected', { count: selectedCount })}`}
           </Text>
           <Group gap="xs">
             <Text size="sm" c="dimmed">

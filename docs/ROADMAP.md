@@ -1,0 +1,168 @@
+# Roadmap
+
+Written 2026-12-01. Update it as items land or plans change.
+
+## Decisions this rests on
+
+- **One company, several stores, always online.** No offline mode, at the POS or anywhere
+  else. Every write still goes through the server; a lost connection blocks the screen
+  with a clear message instead of queueing.
+- **macOS and Windows**, for the back office and the registers.
+- **Client polish first.** When an item needs the server, it is listed under
+  "Server asks" with what to build; the client side is built as soon as it lands.
+- **Signing and auto-update early**, even though nobody else installs the app yet.
+
+## Where the client is
+
+Built: shell (sign-in, company, language, menu bar, favourites, command bar), lists
+(server-side sort, filter pane, saved views, column layout, edit list), record screen
+(modal or page, documents with lines, calculate, actions, history), action dialogs,
+override registry (members, role permissions), NAV shortcuts and grid cell cursor.
+
+Missing: the report screen (placeholder), printing, row selection and clipboard, tests,
+packaging for distribution.
+
+## Phase 0: foundations
+
+- [ ] **Tests.** Vitest for pure logic (`platform/format.ts`, `list/filters.ts`,
+      `record/values.ts`, `list/useListEditor.ts`). Playwright `_electron` smoke tests:
+      sign in, open a list, filter, edit a record, post an invoice. Runs against the dev
+      server; skipped when it is unreachable.
+- [ ] **Focus management.** Focus returns to the opener when a modal closes; the first
+      editable field is focused when a page opens; the grid cursor survives a refetch;
+      focus never falls to `<body>`.
+- [ ] **Unsaved-changes guard** on every route change, window close and company switch,
+      not only at quit.
+- [ ] **Diagnostics.** Log file in the main process (rotated), "Copy diagnostics"
+      command (app version, OS, server URL, last request ids and errors).
+- [ ] **Signing and auto-update.**
+  - macOS: Apple Developer Program, Developer ID certificate, notarization in
+    electron-builder.
+  - Windows: a code-signing certificate (Azure Trusted Signing is the cheapest current
+    route; an OV certificate otherwise). Unsigned builds trigger SmartScreen.
+  - `electron-updater` with a generic HTTP feed. Decide where the files live: a static
+    folder served next to the ERP server on the LAN, or GitHub Releases.
+  - The `UpdateRequired` screen gets an "Update now" button.
+- [ ] **Grid virtualization** (TanStack Virtual) once a page holds a few hundred rows.
+
+## Phase 1: finish the generic screens
+
+- [ ] **Report screen** from `/meta.reports`: params form, figures, rows with `level` and
+      `emphasis`, typed columns, totals. Trial balance and account ledger first.
+      Saved parameter sets per report (user preferences).
+- [x] **Row selection and copy** (lists; document lines and reports still to do).
+  - Selection in `DataGrid`: Shift+arrows / Shift+click for a range of rows,
+    Ctrl/Cmd+click to add a row, Ctrl/Cmd+A for the page, a checkbox column optional.
+  - Ctrl/Cmd+C copies the selected rows (or the current cell alone when nothing is
+    selected) with **two formats at once**:
+    - `text/html`: a `<table>` with the visible columns in their current order, the
+      server's column labels as a header row, values formatted as on screen
+      (`_refs` titles, enum labels, money with the currency, dates in the user's
+      language), numbers right-aligned, inline styles only (mail clients drop `<style>`),
+      plain borders. Pastes as a real table into Mail, Outlook, Word, Pages, Teams.
+    - `text/plain`: tab-separated, with raw-ish values (decimals as plain numbers with a
+      dot, dates `YYYY-MM-DD`) so Excel and Numbers paste them as numbers and dates.
+  - Written with `navigator.clipboard.write([new ClipboardItem({...})])`; if the
+    sandboxed renderer refuses, through a `clipboard.write({ html, text })` call on the
+    preload bridge.
+  - Also in the page action bar and the row context menu: "Copy rows", "Copy with
+    headers", "Copy cell".
+  - Same for document lines grids and report rows.
+- [ ] **Deep links.** A link names a page in a company:
+      `stempy://<companyCode>/r/<resourceKey>/<id>` for a record,
+      `stempy://<companyCode>/r/<resourceKey>?view=...` for a list with its filters,
+      `stempy://<companyCode>/reports/<key>?<params>` for a report.
+  - "Copy link" on every record, list and report (command bar, and in the copied HTML
+    the first column can link to it).
+  - Pasting a link in the command bar offers "Open link" as its first result.
+  - Another company than the current one: switch first (with the unsaved-changes
+    guard); a company the user is not in, or a record they cannot read, is the
+    server's answer (403 / 404), shown as usual.
+  - Later: register `stempy://` with the OS (`app.setAsDefaultProtocolClient`, the
+    `open-url` event on macOS, the second-instance argv on Windows) so a link clicked
+    in an email opens the app on that page.
+- [ ] **Document lines ergonomics.** Full keyboard in the lines grid (Enter / Tab to
+      the next editable cell, Ctrl+Insert / Ctrl+Delete for lines), **paste from Excel**
+      into lines (TSV rows mapped onto the visible editable columns, then one
+      `calculate`).
+- [ ] **Quick entry:** Enter skips to the next field that matters.
+- [ ] **Create from lookup:** "+ New ..." at the bottom of a `ReferencePicker` when
+      `_meta.can.create` allows it, opening the record modal and picking the result.
+- [ ] **GL manual journal entry** override (API_GUIDE section 9).
+- [ ] **Recent pages and back / forward** history (Alt+Left / Alt+Right).
+- [ ] **Density and zoom** setting per user (text size, row height).
+- [ ] **Notifications bar** for non-blocking warnings (stored-draft warnings first).
+
+## Phase 2: NAV ergonomics (mostly needs the server)
+
+- [ ] **Multi-window:** open a record or list in its own window (Shift+Enter / context
+      menu), each window with its own router but sharing the main-process session.
+- [ ] **Export to Excel / CSV** from any list with its current filters.
+- [ ] **Printing:** PDF preview window, print, save, email.
+- [ ] **Live refresh** of open lists and records.
+- [ ] **Bulk actions** on selected rows (post, print).
+- [ ] **Role Center home:** cues (counts that open a filtered list), KPIs, shortcuts.
+- [ ] **FactBoxes:** side panel with related facts on lists and records.
+- [ ] **Drill-down** on amounts and **Navigate / Find entries** from posted documents.
+- [ ] **Field importance:** promoted vs additional fields, "Show more" on cards.
+- [ ] **Attachments and notes** tabs.
+- [ ] **Work date** (default posting date chosen per session).
+
+## Phase 3: follow the server modules
+
+Vendors and purchasing, inventory, bank reconciliation (two-pane matching screen, likely
+an override), approvals inbox. Each should need little more than `/meta` if Phase 1-2
+went well; anything that doesn't fit gets an override entry with its reason.
+
+## Phase 4: POS
+
+Always online, several stores, macOS and Windows.
+
+**Client**
+- Its own route and window, kiosk mode (full screen, no menu bar), its own touch-friendly
+  theme (big targets) that still works fully with keyboard and scanner.
+- Scan feedback within ~100 ms: the line appears at once from a cached barcode lookup
+  with its totals marked pending; the server's `calculate` answer replaces them. The
+  client never computes prices, taxes or totals.
+- Each sale is posted once with a client-generated `Idempotency-Key`, so a retry after a
+  timeout never charges twice.
+- Flows: cart, quantity, price override, discounts, attach customer, split tenders
+  (cash, card, gift card, store credit), change, returns with and without receipt, void,
+  suspend / recall, reprint, layaway.
+- Register session screens: open with float, cash drop, close with count, X / Z report.
+- Quick cashier switch by PIN; manager override dialog (supervisor PIN for one action).
+- Connection lost: full-screen block with retry, never a silent queue.
+
+**Hardware (main process, both OSes)**
+- Barcode scanner as keyboard wedge (fast keystrokes ending in Enter, detected globally
+  on the POS screen); HID / serial later if needed.
+- Receipt printer: ESC/POS over the network (port 9100) first, it avoids USB drivers on
+  both OSes; cash drawer kicked through the printer.
+- Customer display: a second window on the second screen.
+- Payment terminal: semi-integrated (the ERP sends the amount, the terminal handles the
+  card; no card data in the app). Pick the processor first, its SDK decides the rest.
+- Later: scale, label printer.
+
+**Spike early:** a throwaway POS prototype during Phase 2 to settle the server design
+(stores, registers, sessions, tenders) before inventory and payments are built.
+
+## Server asks
+
+Each item is what the client needs from `../stempy-erp-server`. Write the full spec in
+the server's ARCHITECTURE.md when it is picked up.
+
+| For | Ask |
+|---|---|
+| Printing | `GET {path}/{id}/pdf` (planned, 23.11), translated; `/meta` says which resources print. |
+| Export | `QUERY {path}/export?format=csv\|xlsx` (planned, 23.10). |
+| Live refresh | `GET /events/stream` SSE relaying `EntityChanged` (planned, 23.10). |
+| Bulk actions | Actions with scope `bulk`, `{ ids: [...] }`, one result per id (planned, 23.10). |
+| Role Center | `/meta.home` per role: cues (label, resource, `QUERY` filter, count route), KPIs (figure + format), shortcuts. |
+| FactBoxes | In the layout: `factbox` entries naming a figure route or a related list, per resource. |
+| Drill-down | Per field in `/meta`: `drillDown: { resource, filter }` built from the row. |
+| Navigate | `GET {path}/{id}/entries`: the ledger entries a posted document created, grouped by resource. |
+| Field importance | `importance: promoted\|standard\|additional` per field in a layout section. |
+| Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
+| Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
+| Quick entry | `quickEntry: false` on fields to skip with Enter. |
+| POS | Stores and registers; register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; barcode lookup; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |

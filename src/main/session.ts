@@ -1,8 +1,17 @@
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  ClipboardItem,
+  ipcMain,
+  type IpcMainInvokeEvent
+} from 'electron'
 import {
   IPC,
+  MAX_CLIPBOARD_CHARS,
   type ApiRequest,
   type ApiResponse,
+  type ClipboardContent,
   type LanguageChoice,
   type SessionInfo,
   type SessionResult
@@ -174,6 +183,18 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     return writeLocalPreference(userId(), key, value)
   })
   handle(IPC.prefsClear, () => clearLocalPreferences(userId()))
+
+  handle(IPC.clipboardWrite, (content: unknown) => {
+    const c = content as ClipboardContent | null
+    const ok = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_CLIPBOARD_CHARS
+    if (!c || !ok(c.text) || (c.html !== undefined && !ok(c.html))) {
+      throw new Error('clipboard content must be { text, html? } strings')
+    }
+    // One item, both formats: a paste takes the richest one it understands.
+    const formats: Record<string, string> = { 'text/plain': c.text }
+    if (c.html !== undefined) formats['text/html'] = c.html
+    return clipboard.write([new ClipboardItem(formats)])
+  })
 }
 
 /**

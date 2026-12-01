@@ -102,6 +102,14 @@ const TEXTS = {
   resetColumns: { fr: 'Rétablir les colonnes', en: 'Reset columns' },
   noRows: { fr: 'Aucune ligne', en: 'No rows' },
   rowsRange: { fr: 'Lignes {from} à {to}', en: 'Rows {from} to {to}' },
+  rowsSelected: { fr: '{count} sélectionnée(s)', en: '{count} selected' },
+  copyRow: { fr: 'Copier la ligne', en: 'Copy row' },
+  copySelectedRows: {
+    fr: 'Copier les lignes sélectionnées ({count})',
+    en: 'Copy selected rows ({count})'
+  },
+  copyCell: { fr: 'Copier la cellule', en: 'Copy cell' },
+  selectAllRows: { fr: 'Sélectionner toutes les lignes', en: 'Select all rows' },
   rowsPerPage: { fr: 'Par page', en: 'Per page' },
   previousPage: { fr: 'Précédente', en: 'Previous' },
   nextPage: { fr: 'Suivante', en: 'Next' },
