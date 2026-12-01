@@ -68,19 +68,21 @@ packaging for distribution.
   - Also in the page action bar and the row context menu: "Copy rows", "Copy with
     headers", "Copy cell".
   - Same for document lines grids and report rows.
-- [ ] **Deep links.** A link names a page in a company:
-      `stempy://<companyCode>/r/<resourceKey>/<id>` for a record,
-      `stempy://<companyCode>/r/<resourceKey>?view=...` for a list with its filters,
-      `stempy://<companyCode>/reports/<key>?<params>` for a report.
-  - "Copy link" on every record, list and report (command bar, and in the copied HTML
-    the first column can link to it).
-  - Pasting a link in the command bar offers "Open link" as its first result.
-  - Another company than the current one: switch first (with the unsaved-changes
-    guard); a company the user is not in, or a record they cannot read, is the
-    server's answer (403 / 404), shown as usual.
-  - Later: register `stempy://` with the OS (`app.setAsDefaultProtocolClient`, the
-    `open-url` event on macOS, the second-instance argv on Windows) so a link clicked
-    in an email opens the app on that page.
+- [x] **Deep links** (`platform/links.ts`): `stempy://<companyCode><route>`, e.g.
+      `stempy://LCS/r/salesInvoice/4` (record), `stempy://LCS/r/customer` (list),
+      `stempy://LCS/reports/glTrialBalance`, `stempy://LCS/s/member`.
+  - "Copy link" in the command bar on every page and record modal: the URL as text,
+    and an HTML link named after the page ("Sales invoice INV-000003").
+  - A link pasted in the command bar is its only result, "Open link"; pasted anywhere
+    outside a field, it opens at once.
+  - Another company: leaves the page first (unsaved-changes guard), switches, opens.
+    A company the user is not in: a notification. The rest is the server's answer.
+  - Still to do:
+    - [ ] List filters and report parameters in the link (`?` query, ignored today).
+    - [ ] Register `stempy://` with the OS (`app.setAsDefaultProtocolClient`, the
+          `open-url` event on macOS, the second-instance argv on Windows) so a link
+          clicked in an email opens the app on that page. Needs a packaged build.
+    - [ ] Links in the first column of copied HTML tables.
 - [ ] **Document lines ergonomics.** Full keyboard in the lines grid (Enter / Tab to
       the next editable cell, Ctrl+Insert / Ctrl+Delete for lines), **paste from Excel**
       into lines (TSV rows mapped onto the visible editable columns, then one

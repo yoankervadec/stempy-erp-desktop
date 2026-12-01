@@ -1,7 +1,9 @@
 import { Anchor, Box, Button, Divider, Group, Text } from '@mantine/core'
+import { useLocation } from '@tanstack/react-router'
 import { Fragment, type ReactNode } from 'react'
 import type { Command } from '../platform/commands'
 import { formatHotkey } from '../platform/hotkeys'
+import { isLinkable, useCopyLink } from '../platform/links'
 import { usePersonalMenu } from '../platform/menu'
 import { useText } from '../platform/useText'
 import { CommandLayer } from './CommandBar'
@@ -105,6 +107,18 @@ export function Page({
 }: PageProps): React.JSX.Element {
   const t = useText()
   const menu = usePersonalMenu()
+  const { pathname } = useLocation()
+  const copyLink = useCopyLink()
+  // A link to what is on screen; named after the page when its title is plain text.
+  const linkCommand: Command[] = isLinkable(pathname)
+    ? [
+        {
+          id: 'copyLink',
+          label: t('copyLink'),
+          run: () => copyLink(pathname, typeof title === 'string' ? title : undefined)
+        }
+      ]
+    : []
   const bar = actions && <ActionBar groups={actions} />
   const favouriteCommand: Command[] =
     favourite && menu.page(favourite)
@@ -145,7 +159,10 @@ export function Page({
         )}
       </Box>
       <Box className={flush ? classes.flushBody : classes.body}>{children}</Box>
-      <CommandLayer actions={actions ?? []} extra={[...(commands ?? []), ...favouriteCommand]} />
+      <CommandLayer
+        actions={actions ?? []}
+        extra={[...(commands ?? []), ...favouriteCommand, ...linkCommand]}
+      />
     </div>
   )
 }
