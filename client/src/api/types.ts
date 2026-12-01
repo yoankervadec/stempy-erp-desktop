@@ -311,6 +311,12 @@ export interface MetaField extends TypedInput {
   operators?: OperatorName[]
   /** Whether a form may send the field. The server checks again on every write. */
   writable: { create: boolean; update: boolean }
+  /**
+   * false: Enter skips the field (NAV's QuickEntry); Tab still reaches it. Absent:
+   * a quick-entry field, except a multi-line text (true makes it one). Not sent by
+   * the server yet (asked for in docs/ROADMAP.md).
+   */
+  quickEntry?: boolean
 }
 
 /** An action's or a report's parameter: the dialog's or the report form's input. */
