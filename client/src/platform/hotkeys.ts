@@ -18,6 +18,14 @@ const NAMES: Record<string, string> = {
 /** Delete a record: Ctrl+Delete as in NAV; a Mac keyboard's Delete key is Backspace. */
 export const DELETE_HOTKEY = isMac ? 'mod+backspace' : 'mod+delete'
 
+/**
+ * Document lines: insert a line below the current one, remove the current one.
+ * Ctrl+Insert / Ctrl+Delete as in NAV; a Mac has no Insert key, and Cmd+Backspace
+ * deletes text in a field, so Cmd+Shift+Enter / Cmd+Shift+Backspace there.
+ */
+export const LINE_INSERT_HOTKEY = isMac ? 'mod+shift+enter' : 'ctrl+insert'
+export const LINE_DELETE_HOTKEY = isMac ? 'mod+shift+backspace' : 'ctrl+delete'
+
 /** Typing in a field: keys that edit text there must keep doing so. */
 export function isEditable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null

@@ -180,6 +180,11 @@ const TEXTS = {
   filledBy: { fr: 'Si vide : {value}', en: 'If left empty: {value}' },
   addLine: { fr: 'Ajouter une ligne', en: 'Add line' },
   removeLine: { fr: 'Retirer la ligne', en: 'Remove line' },
+  copyLines: { fr: 'Copier les lignes', en: 'Copy lines' },
+  pasteNotFound: {
+    fr: 'Introuvable, laissé vide : {values}',
+    en: 'Not found, left empty: {values}'
+  },
   moreRows: {
     fr: 'Les {n} premières lignes sont affichées.',
     en: 'The first {n} rows are shown.'
