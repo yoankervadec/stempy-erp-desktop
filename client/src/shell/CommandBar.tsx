@@ -7,7 +7,9 @@ import {
   type Command,
   type CommandLevel
 } from '../platform/commands'
+import { describeLink, parseLink, useOpenLink } from '../platform/links'
 import { usePersonalMenu } from '../platform/menu'
+import { useMeta } from '../platform/meta'
 import { formatHotkey, isEditable, isHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
 import classes from './CommandBar.module.css'
@@ -85,9 +87,12 @@ function usePageCommands(): Command[] {
 
 function Palette({
   sections,
+  linkCommand,
   onClose
 }: {
   sections: Section[]
+  /** What was typed or pasted, when it is a deep link: the command that opens it. */
+  linkCommand: (query: string) => Command | null
   onClose: () => void
 }): React.JSX.Element {
   const t = useText()
@@ -115,15 +120,19 @@ function Palette({
   }, [onClose])
 
   const terms = fold(query).split(/\s+/).filter(Boolean)
-  const shown = sections
-    .map((s) => ({
-      ...s,
-      commands: rank(
-        s.commands.filter((c) => matches(c, terms)),
-        terms
-      )
-    }))
-    .filter((s) => s.commands.length > 0)
+  const link = linkCommand(query)
+  // A pasted link is the only result: nothing else would match its text anyway.
+  const shown = link
+    ? [{ title: t('commandsLink'), commands: [link] }]
+    : sections
+        .map((s) => ({
+          ...s,
+          commands: rank(
+            s.commands.filter((c) => matches(c, terms)),
+            terms
+          )
+        }))
+        .filter((s) => s.commands.length > 0)
   const flat = shown.flatMap((s) => s.commands)
   const current = Math.min(active, Math.max(0, flat.length - 1))
 
@@ -218,6 +227,19 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
   const t = useText()
   const store = useContext(CommandContext)
   const pages = usePageCommands()
+  const meta = useMeta()
+  const openLink = useOpenLink()
+  const linkCommand = (query: string): Command | null => {
+    const link = parseLink(query)
+    return link
+      ? {
+          id: 'openLink',
+          label: t('openLink'),
+          hint: describeLink(link, meta),
+          run: () => void openLink(link)
+        }
+      : null
+  }
   const [sections, setSections] = useState<Section[] | null>(null)
 
   const open = (): void => {
@@ -280,7 +302,13 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
         zIndex={400}
         aria-label={t('commandBarPlaceholder')}
       >
-        {sections && <Palette sections={sections} onClose={() => setSections(null)} />}
+        {sections && (
+          <Palette
+            sections={sections}
+            linkCommand={linkCommand}
+            onClose={() => setSections(null)}
+          />
+        )}
       </Modal>
     </>
   )

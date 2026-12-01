@@ -109,6 +109,13 @@ const TEXTS = {
     en: 'Copy selected rows ({count})'
   },
   copyCell: { fr: 'Copier la cellule', en: 'Copy cell' },
+  copyLink: { fr: 'Copier le lien', en: 'Copy link' },
+  openLink: { fr: 'Ouvrir le lien', en: 'Open link' },
+  commandsLink: { fr: 'Lien', en: 'Link' },
+  linkNoCompany: {
+    fr: "Vous n'avez pas accès à l'entreprise {code}.",
+    en: 'You have no access to company {code}.'
+  },
   selectAllRows: { fr: 'Sélectionner toutes les lignes', en: 'Select all rows' },
   rowsPerPage: { fr: 'Par page', en: 'Per page' },
   previousPage: { fr: 'Précédente', en: 'Previous' },

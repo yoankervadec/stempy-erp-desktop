@@ -1,11 +1,13 @@
 import { AppShell, Button, Group, Menu, Text, UnstyledButton } from '@mantine/core'
 import { useClickOutside, useHotkeys } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { Outlet, useLocation, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Outlet, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { CommandContext, CommandStore, type Command } from '../platform/commands'
 import type { LanguageChoice } from '../../../src/shared/bridge'
 import { ApiError } from '../api/client'
+import { isEditable } from '../platform/hotkeys'
+import { leaveTo, parseLink, useOpenLink } from '../platform/links'
 import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platform/menu'
 import { isBoolean, usePreference } from '../platform/preferences'
 import { useSession, useSessionInfo } from '../platform/session'
@@ -30,7 +32,7 @@ function CompanyMenu(): React.JSX.Element | null {
   const t = useText()
   const info = useSessionInfo()
   const { setCompany } = useSession()
-  const navigate = useNavigate()
+  const router = useRouter()
   const current = info.companies.find((c) => c.id === info.companyId)
   if (info.companies.length < 2) {
     return current ? (
@@ -53,9 +55,9 @@ function CompanyMenu(): React.JSX.Element | null {
             key={c.id}
             disabled={c.id === info.companyId}
             onClick={async () => {
-              // The open screen showed the other company's records.
-              await navigate({ to: '/' })
-              await setCompany(c.id)
+              // The open screen showed the other company's records. Kept there (unsaved
+              // changes the user chose to keep): no switch.
+              if (await leaveTo(router, '/')) await setCompany(c.id)
             }}
           >
             {c.code}
@@ -256,6 +258,21 @@ export function AppLayout(): React.JSX.Element {
     setCustomizing(true)
   }
   const { logout } = useSession()
+  const openLink = useOpenLink()
+
+  // A deep link pasted anywhere but in a field opens it (in a field, it is text).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent): void => {
+      if (isEditable(e.target)) return
+      const link = parseLink(e.clipboardData?.getData('text/plain') ?? '')
+      if (!link) return
+      e.preventDefault()
+      void openLink(link)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  })
+
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
     {

@@ -1,6 +1,7 @@
 import { Group, Modal, ScrollArea, Text } from '@mantine/core'
 import { useCallback, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
+import { useCopyLink } from '../platform/links'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import { CommandLayer } from '../shell/CommandBar'
@@ -21,6 +22,7 @@ export function RecordModal({
   onClose: () => void
 }): React.JSX.Element {
   const t = useText()
+  const copyLink = useCopyLink()
   const dirty = useRef(false)
   const [asking, setAsking] = useState(false)
   const onDirtyChange = useCallback((d: boolean) => {
@@ -52,7 +54,22 @@ export function RecordModal({
             scrollAreaComponent={ScrollArea.Autosize}
             closeOnEscape={!asking}
           >
-            <CommandLayer actions={actions} level="modal" />
+            <CommandLayer
+              actions={actions}
+              level="modal"
+              // The record on its own page: a modal has no route of its own.
+              extra={
+                id == null
+                  ? []
+                  : [
+                      {
+                        id: 'copyLink',
+                        label: t('copyLink'),
+                        run: () => copyLink(`/r/${resource.key}/${id}`, title)
+                      }
+                    ]
+              }
+            />
             {/* The same action bar as a record page, at the top. */}
             {actions.some((g) => g.length > 0) && (
               <Group mb="md" pb={6} className={classes.bar}>
