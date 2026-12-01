@@ -35,6 +35,7 @@ import { formatValue } from '../platform/format'
 import { DELETE_HOTKEY } from '../platform/hotkeys'
 import { overrides } from '../overrides/registry'
 import { useLanguage } from '../platform/meta'
+import { useReportSaveState } from '../platform/saveStatus'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import type { ActionGroups, PageAction } from '../shell/Page'
@@ -428,24 +429,10 @@ function RecordEditor({
 
   const titleText = creating ? '' : recordTitle(resource, base, language)
   const title = titleText ? `${resource.labelOne} ${titleText}` : resource.labelOne
-  // No Save button: the state of the autosave, beside the title.
-  const badge = (
-    <Group gap={6} wrap="nowrap">
-      {creating && <Badge>{t('creating')}</Badge>}
-      {saving ? (
-        <Badge color="gray" variant="light">
-          {t('saving')}
-        </Badge>
-      ) : (
-        refusedNow &&
-        dirty && (
-          <Badge color="red" variant="light">
-            {t('notSaved')}
-          </Badge>
-        )
-      )}
-    </Group>
-  )
+  const badge = creating ? <Badge>{t('creating')}</Badge> : undefined
+  // No Save button: the autosave's state goes to the modal's dot. A record not
+  // created yet is not saved, typed in or not.
+  useReportSaveState(saving ? 'saving' : creating || dirty ? 'unsaved' : 'saved')
 
   // A refused save: the user may give the changes up (there is nothing to undo otherwise).
   const discardAction: PageAction = {
