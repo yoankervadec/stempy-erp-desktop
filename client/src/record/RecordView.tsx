@@ -324,6 +324,45 @@ function RecordEditor({
     if (saveRef) saveRef.current = save
   })
 
+  /**
+   * Quick entry (NAV): Enter in a header field moves to the next field worth
+   * typing in (editable, not marked quickEntry: false), Shift+Enter to the
+   * previous; past the last one, into the first line of a document. It saves as
+   * the field is left. An open dropdown, a multi-line text and the lines' own cells
+   * keep their Enter.
+   */
+  const quickEntry = (e: React.KeyboardEvent<HTMLFormElement>): void => {
+    if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey) return
+    const target = e.target as HTMLElement
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON') return
+    if (target.getAttribute('aria-expanded') === 'true') return
+    if (target.closest('td[data-line]')) return
+    const here = target.closest<HTMLElement>('[data-quick]')
+    if (!here) return
+    e.preventDefault()
+    e.stopPropagation()
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-quick]')]
+    const step = e.shiftKey ? -1 : 1
+    const inputOf = (el: Element | null | undefined): HTMLElement | null =>
+      el?.querySelector<HTMLElement>(
+        'input:not([type=hidden]):not([readonly]):not([disabled]), textarea:not([readonly])'
+      ) ?? null
+    for (let i = stops.indexOf(here) + step; i >= 0 && i < stops.length; i += step) {
+      const input = inputOf(stops[i])
+      if (input) {
+        input.focus()
+        if (input instanceof HTMLInputElement && input.type === 'text') input.select()
+        return
+      }
+    }
+    // Past the last field: a document's lines, where Enter goes on from cell to cell.
+    const firstCell = !e.shiftKey
+      ? inputOf(e.currentTarget.querySelector('td[data-line]')?.closest('tr'))
+      : null
+    if (firstCell) firstCell.focus()
+    else void save()
+  }
+
   /** Leaving a field: save once the field's last change is in the form. */
   const saveSoon = (): void => {
     if (!editable) return
@@ -478,6 +517,7 @@ function RecordEditor({
         void save()
       }}
       onBlurCapture={saveSoon}
+      onKeyDownCapture={quickEntry}
     >
       {/* Enter in a field saves. */}
       <button type="submit" hidden />
@@ -528,6 +568,16 @@ function RecordEditor({
                   return (
                     <div
                       key={f.name}
+                      // A stop for Enter (quick entry): editable and not marked to skip. A
+                      // multi-line text (notes) is one only when the server says so: Enter
+                      // types a line break there, so it would end the walk.
+                      data-quick={
+                        (editableField &&
+                          (f.format === 'multiline'
+                            ? f.quickEntry === true
+                            : f.quickEntry !== false)) ||
+                        undefined
+                      }
                       style={f.format === 'multiline' ? { gridColumn: '1 / -1' } : undefined}
                     >
                       <Controller

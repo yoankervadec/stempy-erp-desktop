@@ -100,7 +100,11 @@ packaging for distribution.
       "Copy lines" copies them as shown (HTML + TSV). Trailing empty new lines are
       not sent.
   - [ ] Row selection in the lines grid (copy some lines, not all).
-- [ ] **Quick entry:** Enter skips to the next field that matters.
+- [x] **Quick entry:** Enter / Shift+Enter walk a record's editable fields in layout
+      order (read-only ones skipped), then into a document's first line and on from
+      cell to cell, and back. Fields with `quickEntry: false` are skipped (Tab still
+      reaches them); multi-line texts (notes) are skipped unless `quickEntry: true`.
+      Waits on the server to mark the fields (until then every editable field stops).
 - [ ] **Create from lookup:** "+ New ..." at the bottom of a `ReferencePicker` when
       `_meta.can.create` allows it, opening the record modal and picking the result.
 - [ ] **GL manual journal entry** override (API_GUIDE section 9).
@@ -200,7 +204,7 @@ the server's ARCHITECTURE.md when it is picked up.
 | Field importance | `importance: promoted\|standard\|additional` per field in a layout section. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
 | Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
-| Quick entry | `quickEntry: false` on fields to skip with Enter. |
+| Quick entry | `quickEntry: false` on fields Enter should skip (header fields and line columns), `true` on a multi-line text that should be a stop. The client reads it already (`MetaField.quickEntry`). E.g. an invoice's credited invoice, a customer's address line 2. |
 | Presentation | The client opens every record in a modal now: `presentation` in `/meta` can go (or stay ignored). |
 | Report money | `currencyField` on report columns and figures (a path in the answer, e.g. `currency`): the GL reports answer `"currency": "CAD"` but amounts show as plain numbers until a column names it. |
 | Report lookups | String params that name a record (`accountNo`, `dimension`, `value`) could say what they look up, e.g. `lookup: { resource: "glAccount", field: "accountNo" }`, so the form offers a picker instead of a free text box. |

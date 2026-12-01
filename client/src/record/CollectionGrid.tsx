@@ -183,7 +183,9 @@ export function CollectionGrid({
         col = c.columns.length - 1
       }
       if (line < 0 || line >= lines.length) return null
-      if (isEditableCell(line, c.columns[col])) return { line, col }
+      // Enter goes to the cells worth typing in (quick entry), as in the header.
+      const column = c.columns[col]
+      if (isEditableCell(line, column) && column.quickEntry !== false) return { line, col }
     }
   }
 
@@ -224,6 +226,14 @@ export function CollectionGrid({
       const next = stepCell(at, e.shiftKey ? -1 : 1)
       if (next) focusCell(next.line, next.col)
       else if (!e.shiftKey && canAddRemove && !isEmptyLine(c, lines[at.line])) addLineAtEnd()
+      else if (e.shiftKey) {
+        // Before the first cell: back up to the header's last quick-entry field.
+        const stops = table.current?.closest('form')?.querySelectorAll('[data-quick]')
+        const last = stops?.[stops.length - 1]
+        last
+          ?.querySelector<HTMLElement>('input:not([type=hidden]):not([readonly]), textarea')
+          ?.focus()
+      }
     }
   }
 
