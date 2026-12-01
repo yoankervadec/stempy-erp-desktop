@@ -110,6 +110,12 @@ const TEXTS = {
   },
   copyCell: { fr: 'Copier la cellule', en: 'Copy cell' },
   copyLink: { fr: 'Copier le lien', en: 'Copy link' },
+  runReport: { fr: 'Exécuter', en: 'Run' },
+  total: { fr: 'Total', en: 'Total' },
+  reportNotRun: {
+    fr: 'Remplissez les paramètres, puis exécutez le rapport.',
+    en: 'Fill in the parameters, then run the report.'
+  },
   openLink: { fr: 'Ouvrir le lien', en: 'Open link' },
   commandsLink: { fr: 'Lien', en: 'Link' },
   linkNoCompany: {

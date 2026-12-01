@@ -1,0 +1,31 @@
+/* The request page: the parameters in a row, wrapping on narrow windows. */
+.params {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.param {
+  width: 180px;
+}
+
+/* A checkbox lines up with the inputs, beside them under the labels' line. */
+.check {
+  padding-top: 8px;
+}
+
+.run {
+  margin-top: 19px;
+}
+
+/* A figure of the whole answer (opening, closing): a bordered box. */
+.figure {
+  min-width: 140px;
+  padding: 4px 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+}
+
+.figureValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

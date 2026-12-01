@@ -133,3 +133,15 @@
 .grid tr[data-state='error'] td:first-child {
   border-left-color: var(--mantine-color-red-7);
 }
+
+/* A report's headings. */
+.grid tr[data-emphasis] td {
+  font-weight: 700;
+}
+
+/* Totals: bold, ruled off from the rows. */
+.footer td {
+  font-weight: 700;
+  border-top: 2px solid var(--mantine-color-default-border);
+  white-space: nowrap;
+}

@@ -47,9 +47,15 @@ packaging for distribution.
 
 ## Phase 1: finish the generic screens
 
-- [ ] **Report screen** from `/meta.reports`: params form, figures, rows with `level` and
-      `emphasis`, typed columns, totals. Trial balance and account ledger first.
-      Saved parameter sets per report (user preferences).
+- [x] **Report screen** (`report/ReportScreen.tsx`) from `/meta.reports`: params as an
+      inline request page, figures, rows in the shared grid (cursor, selection, copy),
+      `level` indentation on the first column, `emphasis` rows in bold, totals in the
+      footer. A run's parameters are in the URL (links, back / forward); the last ones
+      used fill the form when a report opens, without running it.
+  - Not yet seen with real data: indentation and bold headings (the dev chart has
+    no heading accounts).
+  - [ ] Saved parameter sets per report (named, like list views).
+  - [ ] Drill-down from a row to another report (needs the server, see below).
 - [x] **Row selection and copy** (lists; document lines and reports still to do).
   - Selection in `DataGrid`: Shift+arrows / Shift+click for a range of rows,
     Ctrl/Cmd+click to add a row, Ctrl/Cmd+A for the page, a checkbox column optional.
@@ -167,4 +173,7 @@ the server's ARCHITECTURE.md when it is picked up.
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
 | Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
 | Quick entry | `quickEntry: false` on fields to skip with Enter. |
+| Report money | `currencyField` on report columns and figures (a path in the answer, e.g. `currency`): the GL reports answer `"currency": "CAD"` but amounts show as plain numbers until a column names it. |
+| Report lookups | String params that name a record (`accountNo`, `dimension`, `value`) could say what they look up, e.g. `lookup: { resource: "glAccount", field: "accountNo" }`, so the form offers a picker instead of a free text box. |
+| Report drill-down | Per report column or row: the report (or list) to open and the params to pass, e.g. trial balance row -> `glAccountLedger` with `accountNo`, `from`, `to`. |
 | POS | Stores and registers; register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; barcode lookup; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |

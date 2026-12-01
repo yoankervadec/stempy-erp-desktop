@@ -14,6 +14,8 @@ import { useText } from './useText'
 export interface DeepLink {
   company: string
   path: string
+  /** "?from=2026-01-01&to=2026-12-31": a report's parameters. */
+  search?: string
 }
 
 const LINK = /^stempy:\/\/([^/?#\s]+)(\/[^?#\s]*)?(\?[^#\s]*)?$/i
@@ -21,7 +23,7 @@ const KEY = '[A-Za-z0-9_.-]+'
 /** The routes a link may name: home, a list, a record (or a new one), a report, a screen. */
 const ROUTE = new RegExp(`^/(?:r/${KEY}(?:/(?:\\d+|new))?|reports/${KEY}|s/${KEY})?$`)
 
-/** A link from pasted text, or null when the text is not one. A query string is ignored. */
+/** A link from pasted text, or null when the text is not one. */
 export function parseLink(text: string): DeepLink | null {
   const m = LINK.exec(text.trim())
   if (!m) return null
@@ -32,7 +34,8 @@ export function parseLink(text: string): DeepLink | null {
     return null
   }
   const path = (m[2] ?? '/').replace(/\/+$/, '') || '/'
-  return ROUTE.test(path) ? { company, path } : null
+  if (!ROUTE.test(path)) return null
+  return m[3] && m[3] !== '?' ? { company, path, search: m[3] } : { company, path }
 }
 
 /** Whether a route can be linked to. */
@@ -41,7 +44,7 @@ export function isLinkable(path: string): boolean {
 }
 
 export function formatLink(link: DeepLink): string {
-  return `stempy://${encodeURIComponent(link.company)}${link.path}`
+  return `stempy://${encodeURIComponent(link.company)}${link.path}${link.search ?? ''}`
 }
 
 /** The link as text, and as an HTML link named after the page for documents and mail. */
@@ -98,8 +101,9 @@ export function useOpenLink(): (link: DeepLink) => Promise<void> {
       notifications.show({ color: 'red', message: t('linkNoCompany', { code: link.company }) })
       return
     }
+    const href = `${link.path}${link.search ?? ''}`
     if (company.id === info.companyId) {
-      router.history.push(link.path)
+      router.history.push(href)
       return
     }
     // The open screen shows this company's records: leave it (and its unsaved
@@ -107,7 +111,7 @@ export function useOpenLink(): (link: DeepLink) => Promise<void> {
     if (!(await leaveTo(router, '/'))) return
     await setCompany(company.id)
     // The screens mount again once the other company's /meta is in, on this path.
-    router.history.push(link.path)
+    router.history.push(href)
   }
 }
 
@@ -117,10 +121,11 @@ export function useCompanyCode(): string | undefined {
   return info.companies.find((c) => c.id === info.companyId)?.code
 }
 
-/** A "Copy link" command's run, for a path in the current company. */
-export function useCopyLink(): (path: string, title?: string) => void {
+/** A "Copy link" command's run, for a path (and query string) in the current company. */
+export function useCopyLink(): (path: string, title?: string, search?: string) => void {
   const code = useCompanyCode()
-  return (path, title) => {
-    if (code && isLinkable(path)) void copyLink({ company: code, path }, title)
+  return (path, title, search) => {
+    if (!code || !isLinkable(path)) return
+    void copyLink({ company: code, path, ...(search ? { search } : {}) }, title)
   }
 }

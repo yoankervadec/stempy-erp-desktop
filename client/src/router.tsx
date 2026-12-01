@@ -32,10 +32,17 @@ const recordRoute = createRoute({
   component: RecordPage
 })
 
+/** A report; its parameters, once run, in the query string (links and back / forward carry them). */
 const reportRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/reports/$reportKey',
-  component: ReportPage
+  component: ReportPage,
+  validateSearch: (search: Record<string, unknown>): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(search)
+        .filter(([, v]) => typeof v === 'string')
+        .map(([k, v]) => [k, v as string])
+    )
 })
 
 /** A screen of /meta.screens, built by the client (overrides/registry.ts). */
@@ -54,7 +61,20 @@ const routeTree = rootRoute.addChildren([
 ])
 
 // Hash history: the renderer is one file (app://stempy/index.html), with no server-side routing.
-export const router = createRouter({ routeTree, history: createHashHistory() })
+// Plain query strings ("?accountNo=1100&from=2026-01-01"), not TanStack's JSON values:
+// every value stays text, as the server reads it, and links stay readable.
+export const router = createRouter({
+  routeTree,
+  history: createHashHistory(),
+  parseSearch: (query) => Object.fromEntries(new URLSearchParams(query)),
+  stringifySearch: (search) => {
+    const entries = Object.entries(search)
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => [k, String(v)])
+    const query = new URLSearchParams(entries).toString()
+    return query ? `?${query}` : ''
+  }
+})
 
 declare module '@tanstack/react-router' {
   interface Register {
