@@ -4,7 +4,6 @@ import {
   Button,
   Center,
   Group,
-  List,
   Loader,
   SimpleGrid,
   Stack,
@@ -35,7 +34,9 @@ import { formatValue } from '../platform/format'
 import { DELETE_HOTKEY } from '../platform/hotkeys'
 import { overrides } from '../overrides/registry'
 import { useLanguage } from '../platform/meta'
+import { useHiddenNotices } from '../platform/notices'
 import { useReportSaveState } from '../platform/saveStatus'
+import { NotificationBar, type Notice } from '../shell/NotificationBar'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import type { ActionGroups, PageAction } from '../shell/Page'
@@ -80,6 +81,8 @@ export interface RecordViewProps {
     badge?: ReactNode
     actions: ActionGroups
     body: ReactNode
+    /** The notifications bar: kept in view (the modal's header), not in the scrolling body. */
+    notices?: ReactNode
   }) => React.JSX.Element
 }
 
@@ -142,6 +145,9 @@ function RecordEditor({
   const creating = isNew(base)
 
   const [generalErrors, setGeneralErrors] = useState<FieldError[]>([])
+  /** Notices closed while the record is open. */
+  const [dismissed, setDismissed] = useState<string[]>([])
+  const { hidden: hiddenNotices, hide: hideNotice } = useHiddenNotices()
   const [error, setError] = useState<unknown>(null)
   const [conflict, setConflict] = useState<Row | null>(null)
   const [saving, setSaving] = useState(false)
@@ -535,16 +541,7 @@ function RecordEditor({
             </Group>
           </Alert>
         )}
-        {error != null && <ErrorAlert error={error} />}
-        {generalErrors.length > 0 && error == null && (
-          <Alert color="red">
-            <List size="sm">
-              {generalErrors.map((e) => (
-                <List.Item key={e.field}>{e.message}</List.Item>
-              ))}
-            </List>
-          </Alert>
-        )}
+        {error != null && generalErrors.length === 0 && <ErrorAlert error={error} />}
 
         {resource.layout.sections.map((section) => {
           const fields = section.fields
@@ -568,6 +565,7 @@ function RecordEditor({
                   return (
                     <div
                       key={f.name}
+                      data-field={f.name}
                       // A stop for Enter (quick entry): editable and not marked to skip. A
                       // multi-line text (notes) is one only when the server says so: Enter
                       // types a line break there, so it would end the walk.
@@ -638,26 +636,6 @@ function RecordEditor({
             ))}
           </Group>
         )}
-
-        {calcErrors.unplaced.length > 0 && (
-          <Alert color="red" title={t('toFix')}>
-            <List size="sm">
-              {calcErrors.unplaced.map((e) => (
-                <List.Item key={`${e.field}:${e.code}`}>{e.message}</List.Item>
-              ))}
-            </List>
-          </Alert>
-        )}
-
-        {calcData && calcData.warnings.length > 0 && (
-          <Alert color="yellow" title={t('warnings')}>
-            <List size="sm">
-              {calcData.warnings.map((w) => (
-                <List.Item key={`${w.field}:${w.code}`}>{w.message}</List.Item>
-              ))}
-            </List>
-          </Alert>
-        )}
       </Stack>
     </form>
   )
@@ -671,6 +649,60 @@ function RecordEditor({
           ? !!overrides[resource.key]?.tabs?.[x.name]
           : x.name === 'history' && resource.can.history
       )
+
+  // The notifications bar: what a save refused or would refuse with no input to show
+  // it on, then the server's warnings. Over the tabs, so it shows on any of them.
+  const notices: Notice[] = [
+    ...generalErrors.map((e) => ({
+      key: `save:${e.field}:${e.code}`,
+      kind: 'error' as const,
+      message: e.message,
+      field: e.field || undefined
+    })),
+    ...calcErrors.unplaced.map((e) => ({
+      key: `calc:${e.field}:${e.code}`,
+      kind: 'error' as const,
+      message: e.message,
+      field: e.field || undefined
+    })),
+    ...(calcData?.warnings ?? [])
+      .filter((w) => !hiddenNotices.includes(`${resource.key}:${w.code}`))
+      .map((w) => ({
+        key: `warn:${w.field}:${w.code}`,
+        kind: 'warning' as const,
+        message: w.message,
+        field: w.field || undefined,
+        hideable: true,
+        code: w.code
+      }))
+  ].filter((n) => !dismissed.includes(n.key))
+
+  /** A notice's field: the details tab, then its input (a line's cell for "lines[1].x"). */
+  const goToField = (path: string): void => {
+    setTab('details')
+    setTimeout(() => {
+      const line = /^(\w+)\[(\d+)\]\.(\w+)$/.exec(path)
+      const c = line ? inline.find((x) => x.name === line[1]) : undefined
+      const col = line ? (c?.columns.findIndex((x) => x.name === line[3]) ?? -1) : -1
+      const cell = line
+        ? document.querySelector(
+            `table[data-collection="${line[1]}"] td[data-line="${line[2]}"][data-col="${Math.max(0, col)}"]`
+          )
+        : document.querySelector(`[data-field="${path.split('.')[0]}"]`)
+      const input = cell?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, button')
+      cell?.scrollIntoView({ block: 'nearest' })
+      input?.focus()
+    }, 0)
+  }
+
+  const noticeBar = (
+    <NotificationBar
+      notices={notices}
+      onGoTo={goToField}
+      onDismiss={(key) => setDismissed((d) => [...d, key])}
+      onHide={(n) => n.code && hideNotice(`${resource.key}:${n.code}`)}
+    />
+  )
 
   const body = (
     <>
@@ -744,5 +776,5 @@ function RecordEditor({
   // renderFrame only lays the parts out; the handlers in them (which read the autosave's
   // refs) run on clicks and blurs, never while rendering.
   // eslint-disable-next-line react-hooks/refs
-  return renderFrame({ title, badge, actions, body })
+  return renderFrame({ title, badge, actions, body, notices: noticeBar })
 }

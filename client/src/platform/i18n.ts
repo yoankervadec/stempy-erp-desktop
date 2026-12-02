@@ -188,6 +188,13 @@ const TEXTS = {
   newOf: { fr: 'Nouveau : {label}', en: 'New {label}' },
   recent: { fr: 'Récents', en: 'Recent' },
   goBack: { fr: 'Précédent', en: 'Back' },
+  goToField: { fr: 'Aller au champ', en: 'Go to the field' },
+  dontShowAgain: { fr: 'Ne plus afficher', en: "Don't show again" },
+  dismiss: { fr: 'Masquer', en: 'Dismiss' },
+  showHiddenNotices: {
+    fr: 'Réafficher les avertissements masqués',
+    en: 'Show hidden warnings again'
+  },
   goForward: { fr: 'Suivant', en: 'Forward' },
   openInNewWindow: { fr: 'Ouvrir dans une nouvelle fenêtre', en: 'Open in a new window' },
   openTableWindow: {

@@ -324,7 +324,12 @@ export function CollectionGrid({
         </Text>
       )}
       <Table.ScrollContainer minWidth={c.columns.length * 140}>
-        <Table ref={table} onKeyDownCapture={onKeyDownCapture} onPaste={(e) => void onPaste(e)}>
+        <Table
+          ref={table}
+          data-collection={c.name}
+          onKeyDownCapture={onKeyDownCapture}
+          onPaste={(e) => void onPaste(e)}
+        >
           <Table.Thead>
             <Table.Tr>
               {c.columns.map((col) => (
