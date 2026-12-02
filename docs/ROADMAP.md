@@ -105,8 +105,10 @@ packaging for distribution.
       cell to cell, and back. Fields with `quickEntry: false` are skipped (Tab still
       reaches them); multi-line texts (notes) are skipped unless `quickEntry: true`.
       Waits on the server to mark the fields (until then every editable field stops).
-- [ ] **Create from lookup:** "+ New ..." at the bottom of a `ReferencePicker` when
-      `_meta.can.create` allows it, opening the record modal and picking the result.
+- [x] **Create from lookup:** reference pickers in records, lines, list cells and
+      action dialogs end with "+ New <record>" when `/meta` lets the user create one.
+      It opens a blank record in a modal over the current one; once created (its
+      first autosave), it becomes the picker's value. Not in filters.
 - [ ] **GL manual journal entry** override (API_GUIDE section 9).
 - [ ] **Recent pages and back / forward** history (Alt+Left / Alt+Right).
 - [ ] **Density and zoom** setting per user (text size, row height).

@@ -10,6 +10,7 @@ interface Entry {
   resourceKey: string
   id: Id | null
   onClose?: () => void
+  onCreated?: (id: Id) => void
 }
 
 let nextKey = 0
@@ -29,7 +30,10 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
     () => ({
       open: (resourceKey, id, options) => {
         const key = ++nextKey
-        setEntries((e) => [...e, { key, resourceKey, id, onClose: options?.onClose }])
+        setEntries((e) => [
+          ...e,
+          { key, resourceKey, id, onClose: options?.onClose, onCreated: options?.onCreated }
+        ])
         return key
       },
       remove: (key) => setEntries((e) => e.filter((x) => x.key !== key))
@@ -48,9 +52,11 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
             resource={resource}
             id={entry.id}
             // A new record, once created, stays open as the stored one.
-            onOpen={(id) =>
+            onOpen={(id) => {
+              // A new record's first save: whoever opened it may want it (a lookup).
+              if (entry.id === null) entry.onCreated?.(id)
               setEntries((e) => e.map((x) => (x.key === entry.key ? { ...x, id } : x)))
-            }
+            }}
             onClose={() => {
               api.remove(entry.key)
               entry.onClose?.()
