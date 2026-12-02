@@ -1,0 +1,81 @@
+import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** Where the repository is: the app is launched from it (package.json main: out/main). */
+export const ROOT = join(__dirname, '..')
+
+export const isMac = process.platform === 'darwin'
+/** Cmd on a Mac, Ctrl elsewhere, as the app's "mod". */
+export const MOD = isMac ? 'Meta' : 'Control'
+
+/** The server the build points at: .env's MAIN_VITE_SERVER_URL (as electron-vite reads it). */
+export function serverUrl(): string {
+  const fromEnv = process.env.MAIN_VITE_SERVER_URL
+  if (fromEnv) return fromEnv
+  try {
+    const line = readFileSync(join(ROOT, '.env'), 'utf8')
+      .split('\n')
+      .find((l) => l.startsWith('MAIN_VITE_SERVER_URL='))
+    if (line) return line.slice('MAIN_VITE_SERVER_URL='.length).trim()
+  } catch {
+    // No .env: the app's own default.
+  }
+  return 'http://localhost:8080'
+}
+
+/** Whether the server answers at all (any HTTP status will do). */
+async function serverReachable(): Promise<boolean> {
+  try {
+    await fetch(`${serverUrl()}/meta`, { signal: AbortSignal.timeout(3000) })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const user = process.env.STEMPY_E2E_USER
+const password = process.env.STEMPY_E2E_PASSWORD
+
+/**
+ * Skips the file's tests unless there is a user to sign in as and a server to
+ * reach, so `npm run test:e2e` never fails on a machine without them.
+ */
+export function needsServer(): void {
+  test.skip(!user || !password, 'STEMPY_E2E_USER and STEMPY_E2E_PASSWORD are not set')
+  test.beforeAll(async () => {
+    test.skip(!(await serverReachable()), `the server at ${serverUrl()} does not answer`)
+  })
+}
+
+/** Starts the built app and signs in. */
+export async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({ args: [ROOT], cwd: ROOT })
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(8_000)
+  await page.locator('input[type=password], h1').first().waitFor()
+  if (await page.locator('input[type=password]').count()) {
+    await page.locator('input').first().fill(user!)
+    await page.locator('input[type=password]').fill(password!)
+    await page.keyboard.press('Enter')
+  }
+  await page.locator('h1').first().waitFor()
+  return { app, page }
+}
+
+/** Opens a page through the command bar, as a user would. */
+export async function goTo(page: Page, label: string): Promise<void> {
+  await page.keyboard.press(`${MOD}+k`)
+  await page.keyboard.insertText(label)
+  await page.keyboard.press('Enter')
+  await page.locator('h1', { hasText: label }).waitFor()
+}
+
+/** The text a copy put on the system clipboard. */
+export function clipboardText(app: ElectronApplication): Promise<string> {
+  return app.evaluate(async ({ clipboard }) => clipboard.readText())
+}
+
+/** The list's grid (the one the keyboard moves in). */
+export const grid = (page: Page): ReturnType<Page['locator']> =>
+  page.locator('table[tabindex="0"]').first()
