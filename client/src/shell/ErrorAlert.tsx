@@ -1,5 +1,6 @@
 import { Alert, Button, Code, Group, List, Text } from '@mantine/core'
 import { ApiError } from '../api/client'
+import { copyDiagnostics, worthReporting } from '../platform/diagnostics'
 import { useText } from '../platform/useText'
 
 /**
@@ -14,6 +15,7 @@ export function ErrorAlert({
   onRetry?: () => void
 }): React.JSX.Element {
   const t = useText()
+  const reportable = worthReporting(error)
   let title: string
   let detail: string | undefined
   let requestId: string | undefined
@@ -44,11 +46,24 @@ export function ErrorAlert({
           {t('requestId')}: {requestId}
         </Text>
       )}
-      {onRetry && (
-        <Group mt="sm">
-          <Button size="xs" variant="light" color="red" onClick={onRetry}>
-            {t('retry')}
-          </Button>
+      {(onRetry || reportable) && (
+        <Group mt="sm" gap="xs">
+          {onRetry && (
+            <Button size="xs" variant="light" color="red" onClick={onRetry}>
+              {t('retry')}
+            </Button>
+          )}
+          {/* For a message to support: this error, then the app's diagnostics. */}
+          {reportable && (
+            <Button
+              size="xs"
+              variant="subtle"
+              color="gray"
+              onClick={() => void copyDiagnostics(t('diagnosticsCopied'), error)}
+            >
+              {t('copyDetails')}
+            </Button>
+          )}
         </Group>
       )}
     </Alert>

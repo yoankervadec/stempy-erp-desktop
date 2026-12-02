@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
 import { useRecentPages } from '../platform/recent'
+import { returnFocusTo } from '../platform/focus'
 import { useIsTopModal } from '../platform/modalStack'
 import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
 import { SaveDot } from '../shell/SaveDot'
@@ -31,14 +32,19 @@ export function RecordModal({
   resource,
   id,
   onOpen,
-  onClose
+  onClose,
+  opener = null
 }: {
   resource: MetaResource
   id: Id | null
   onOpen: (id: Id) => void
   onClose: () => void
+  /** What had the focus when the record was opened. */
+  opener?: Element | null
 }): React.JSX.Element {
   const t = useText()
+  // Closed (unmounted): the focus goes back to what opened it (the grid, a field below).
+  useEffect(() => () => returnFocusTo(opener), [opener])
   const copyLink = useCopyLink()
   const top = useIsTopModal()
   // The record and its tabs each report how their changes stand: one dot for all.

@@ -16,6 +16,7 @@ import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platfor
 import { isAnyModalOpen } from '../platform/modalStack'
 import { useHiddenNotices } from '../platform/notices'
 import { useDisplay } from '../platform/display'
+import { copyDiagnostics, useDiagnosticsContext } from '../platform/diagnostics'
 import { DisplayDialog } from './DisplayDialog'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { leaveTo, parseLink, useOpenLink } from '../platform/links'
@@ -281,6 +282,7 @@ function TableWindowLayout(): React.JSX.Element {
 
 /** The list's shortcuts (Shift+F3, F5...): there is no command bar to hold them here. */
 function TableWindowHotkeys(): null {
+  const t = useText()
   useCommandHotkeys()
   const commands = useContext(CommandContext)
   const { logout } = useSession()
@@ -294,13 +296,16 @@ function TableWindowHotkeys(): null {
         else if (command === 'zoomIn') stepZoom(1)
         else if (command === 'zoomOut') stepZoom(-1)
         else if (command === 'zoomReset') stepZoom(0)
+        else if (command === 'diagnosticsCopied')
+          notifications.show({ message: t('diagnosticsCopied') })
       }),
-    [commands, logout, stepZoom]
+    [commands, logout, stepZoom, t]
   )
   return null
 }
 
 export function AppLayout(): React.JSX.Element {
+  useDiagnosticsContext()
   return isTableWindow ? <TableWindowLayout /> : <MainLayout />
 }
 
@@ -384,6 +389,7 @@ function MainLayout(): React.JSX.Element {
       zoomIn: () => stepZoom(1),
       zoomOut: () => stepZoom(-1),
       zoomReset: () => stepZoom(0),
+      diagnosticsCopied: () => notifications.show({ message: t('diagnosticsCopied') }),
       signOut: () => void logout()
     }
   })
@@ -428,6 +434,11 @@ function MainLayout(): React.JSX.Element {
     { id: 'app:customizeMenu', label: t('customizeMenu'), run: customize },
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
+    {
+      id: 'app:copyDiagnostics',
+      label: t('copyDiagnostics'),
+      run: () => void copyDiagnostics(t('diagnosticsCopied'))
+    },
     ...(notices.hidden.length > 0
       ? [{ id: 'app:showNotices', label: t('showHiddenNotices'), run: notices.showAll }]
       : []),

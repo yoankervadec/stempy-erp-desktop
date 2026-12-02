@@ -11,6 +11,8 @@ interface Entry {
   id: Id | null
   onClose?: () => void
   onCreated?: (id: Id) => void
+  /** What had the focus when it opened: it gets it back when the record closes. */
+  opener: Element | null
 }
 
 let nextKey = 0
@@ -32,7 +34,14 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
         const key = ++nextKey
         setEntries((e) => [
           ...e,
-          { key, resourceKey, id, onClose: options?.onClose, onCreated: options?.onCreated }
+          {
+            key,
+            resourceKey,
+            id,
+            onClose: options?.onClose,
+            onCreated: options?.onCreated,
+            opener: document.activeElement
+          }
         ])
         return key
       },
@@ -61,6 +70,7 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
               api.remove(entry.key)
               entry.onClose?.()
             }}
+            opener={entry.opener}
           />
         )
       })}

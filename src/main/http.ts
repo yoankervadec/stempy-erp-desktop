@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { API_METHODS, type ApiRequest, type ApiResponse } from '../shared/bridge'
 import { REQUEST_TIMEOUT_MS, SERVER_URL } from './config'
+import { logRequest } from './log'
 
 /** Headers the main process adds; the renderer cannot set these. */
 export interface ServerHeaders {
@@ -46,6 +47,12 @@ function reason(e: unknown): string {
   return cause.message || code || cause.name
 }
 
+/** The error body's code (API_GUIDE section 2), for the log. */
+function errorCode(body: unknown): string | undefined {
+  const code = (body as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code.slice(0, 80) : undefined
+}
+
 /** One call to the server. Never throws for HTTP errors: the status says what happened. */
 export async function send(request: ApiRequest, server: ServerHeaders): Promise<ApiResponse> {
   checkRequest(request)
@@ -62,6 +69,7 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
   const hasBody = request.body !== undefined
   if (hasBody) headers['Content-Type'] = 'application/json'
 
+  const started = Date.now()
   let res: Response
   try {
     res = await fetch(buildUrl(request), {
@@ -71,6 +79,7 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
   } catch (e) {
+    logRequest(request.method, request.path, 0, Date.now() - started, requestId, reason(e))
     return {
       status: 0,
       requestId,
@@ -92,9 +101,19 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
       body = null
     }
   }
+  const answeredId = res.headers.get('X-Request-Id') ?? requestId
+  // The path only: a query string or a body may hold what users typed.
+  logRequest(
+    request.method,
+    request.path,
+    res.status,
+    Date.now() - started,
+    answeredId,
+    errorCode(body)
+  )
   return {
     status: res.status,
-    requestId: res.headers.get('X-Request-Id') ?? requestId,
+    requestId: answeredId,
     etag: res.headers.get('ETag'),
     location: res.headers.get('Location'),
     idempotentReplayed: res.headers.get('Idempotent-Replayed') === 'true',
