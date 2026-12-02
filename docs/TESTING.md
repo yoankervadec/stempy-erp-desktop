@@ -42,6 +42,8 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/smoke.spec.ts` is read-only: sign-in and menu, a list with selection and
   copy, a record and a stacked reference, a report with totals, back / forward,
   a pasted deep link. It needs the dev data (customers, invoices, GL postings).
+- `e2e/focus.spec.ts` is read-only: where the focus goes when a list, a record,
+  a stacked record, the command bar and a report open and close.
 - `e2e/autosave.spec.ts` writes: it changes the first customer's Contact and
   puts it back (two history entries more). Only with `STEMPY_E2E_WRITE=1`.
 - On a failure, `test-results/` holds what the page showed (git-ignored).

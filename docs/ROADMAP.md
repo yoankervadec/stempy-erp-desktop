@@ -30,9 +30,11 @@ packaging for distribution.
       `STEMPY_E2E_WRITE=1`, skipped without credentials: `npm run test:e2e`.
   - [ ] More e2e paths as features land (list edit mode, document lines, reports'
         copy, table windows, display settings).
-- [ ] **Focus management.** Focus returns to the opener when a modal closes; the first
-      editable field is focused when a page opens; the grid cursor survives a refetch;
-      focus never falls to `<body>`.
+- [x] **Focus management** (`platform/focus.ts`): a page takes the focus when it
+      opens (a list its grid, a report its first parameter) and again when the last
+      modal over it closes and left it nowhere; a record opens on its first editable
+      field (or the field the user was in, after a create); the command bar gives
+      the focus back after a command. Covered by `e2e/focus.spec.ts`.
 - [ ] **Unsaved-changes guard** on every route change, window close and company switch,
       not only at quit.
 - [ ] **Diagnostics.** Log file in the main process (rotated), "Copy diagnostics"

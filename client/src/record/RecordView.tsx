@@ -35,6 +35,7 @@ import { DELETE_HOTKEY } from '../platform/hotkeys'
 import { overrides } from '../overrides/registry'
 import { useLanguage } from '../platform/meta'
 import { useHiddenNotices } from '../platform/notices'
+import { EDITABLE_INPUT } from '../platform/focus'
 import { useReportSaveState } from '../platform/saveStatus'
 import { NotificationBar, type Notice } from '../shell/NotificationBar'
 import { useText } from '../platform/useText'
@@ -89,6 +90,8 @@ export interface RecordViewProps {
 /** Loads the record (or the blank one), then hands it to the editor. */
 export function RecordView(props: RecordViewProps): React.JSX.Element {
   const { resource, id } = props
+  // The field the user was in: kept across the editor's remount after a create.
+  const focusMemoryRef = useRef<string | null>(null)
   const record = useQuery({
     queryKey: recordQueryKey(resource, id),
     queryFn: () => (id == null ? getNewRecord(resource) : getRecord(resource, id)),
@@ -114,7 +117,14 @@ export function RecordView(props: RecordViewProps): React.JSX.Element {
       )
     })
   }
-  return <RecordEditor key={`${resource.key}:${id ?? 'new'}`} {...props} loaded={record.data} />
+  return (
+    <RecordEditor
+      key={`${resource.key}:${id ?? 'new'}`}
+      {...props}
+      loaded={record.data}
+      focusMemoryRef={focusMemoryRef}
+    />
+  )
 }
 
 function recordTitle(resource: MetaResource, row: Row, language: 'fr' | 'en'): string {
@@ -132,8 +142,12 @@ function RecordEditor({
   onClose,
   onDirtyChange,
   saveRef,
-  renderFrame
-}: RecordViewProps & { loaded: Row }): React.JSX.Element {
+  renderFrame,
+  focusMemoryRef
+}: RecordViewProps & {
+  loaded: Row
+  focusMemoryRef: MutableRefObject<string | null>
+}): React.JSX.Element {
   const t = useText()
   const language = useLanguage()
   const queryClient = useQueryClient()
@@ -161,6 +175,27 @@ function RecordEditor({
   const editableHeader = headerFields.some((f) => canEditField(base, f))
   const editableLines = inline.some((c) => canEditCollection(base, c))
   const editable = editableHeader || editableLines
+
+  // Opening: the field the user was last in (a record just created reopens as the
+  // stored one), else the first one worth typing in. After the modal's own first
+  // focus, which goes to its first button.
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!editable) return
+    const timer = setTimeout(() => {
+      const form = formRef.current
+      if (!form || form.contains(document.activeElement)) return
+      const remembered = focusMemoryRef.current
+      const target =
+        (remembered &&
+          form.querySelector<HTMLElement>(`[data-field="${remembered}"] :is(${EDITABLE_INPUT})`)) ||
+        form.querySelector<HTMLElement>(`[data-quick] :is(${EDITABLE_INPUT})`)
+      target?.focus()
+    }, 30)
+    return () => clearTimeout(timer)
+    // Once, as the record opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const patch = creating ? null : patchBody(resource, base, values)
   const dirty = creating ? form.formState.isDirty : !!patch?.changed
@@ -522,7 +557,12 @@ function RecordEditor({
         e.preventDefault()
         void save()
       }}
+      ref={formRef}
       onBlurCapture={saveSoon}
+      onFocusCapture={(e) => {
+        const name = (e.target as HTMLElement).closest<HTMLElement>('[data-field]')?.dataset.field
+        if (name) focusMemoryRef.current = name
+      }}
       onKeyDownCapture={quickEntry}
     >
       {/* Enter in a field saves. */}

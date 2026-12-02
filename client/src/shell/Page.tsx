@@ -1,6 +1,8 @@
 import { Anchor, Box, Button, Divider, Group, Text } from '@mantine/core'
 import { useLocation } from '@tanstack/react-router'
-import { Fragment, useEffect, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, type ReactNode } from 'react'
+import { focusPageTarget, isFocusLost } from '../platform/focus'
+import { isAnyModalOpen, onModalStackChange } from '../platform/modalStack'
 import type { Command } from '../platform/commands'
 import { formatHotkey } from '../platform/hotkeys'
 import { isLinkable, useCopyLink } from '../platform/links'
@@ -118,6 +120,28 @@ export function Page({
   const menu = usePersonalMenu()
   const { pathname, searchStr } = useLocation()
   const copyLink = useCopyLink()
+  const root = useRef<HTMLDivElement>(null)
+
+  // The page takes the focus (its grid, a report's first parameter) when it opens,
+  // and again when the last modal over it closes and left the focus nowhere. Never
+  // from a field the user is in, never under a modal.
+  useEffect(() => {
+    const take = (): void => {
+      if (root.current && isFocusLost() && !isAnyModalOpen()) focusPageTarget(root.current)
+    }
+    const frame = requestAnimationFrame(take)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = onModalStackChange(() => {
+      clearTimeout(timer)
+      // After the modal's own focus return, which comes first when its opener is still there.
+      timer = setTimeout(take, 50)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [pathname, searchStr])
   // Recent pages: this one, once it has a name (not the home page, not a table window).
   // On a record's route the page is the list under it: the record's modal is what
   // was opened, and it remembers itself under its own title.
@@ -152,7 +176,7 @@ export function Page({
       : []
   if (bare) {
     return (
-      <div className={classes.page}>
+      <div className={classes.page} ref={root}>
         {tools && (
           <Box className={classes.header}>
             <Group justify="flex-end" wrap="nowrap" gap="xs">
@@ -166,7 +190,7 @@ export function Page({
     )
   }
   return (
-    <div className={classes.page}>
+    <div className={classes.page} ref={root}>
       <Box className={classes.header}>
         {parent && (
           <Text size="xs" c="dimmed" mb={2}>
