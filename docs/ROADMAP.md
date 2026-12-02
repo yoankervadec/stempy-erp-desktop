@@ -115,8 +115,12 @@ packaging for distribution.
       not over an open record. The last 20 pages and records opened (per user and
       company, in the preferences) come first in the command bar and on Home.
 - [ ] **Density and zoom** setting per user (text size, row height).
-- [ ] **Notifications bar** for non-blocking warnings (stored-draft warnings first).
-
+- [x] **Notifications bar:** in a record modal's header (always in view): errors a
+      save or /calculate reports with no input to show them on, then the server's
+      warnings. A notice about a field goes to it (a line's cell too); each can be
+      dismissed while the record is open; a warning can be hidden for that kind of
+      record ("Don't show again", in the preferences), and the command bar brings
+      hidden ones back.
 - [x] **Housekeeping (2026-12-01).**
   - Lists: only the first column's text opens a row; sized tables fill the width
     (the last column takes the rest), wider ones scroll.

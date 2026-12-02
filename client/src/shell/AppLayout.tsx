@@ -14,6 +14,7 @@ import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
 import { ApiError } from '../api/client'
 import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
 import { isAnyModalOpen } from '../platform/modalStack'
+import { useHiddenNotices } from '../platform/notices'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { leaveTo, parseLink, useOpenLink } from '../platform/links'
 import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platform/menu'
@@ -376,6 +377,7 @@ function MainLayout(): React.JSX.Element {
     [commands]
   )
 
+  const notices = useHiddenNotices()
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
     {
@@ -406,6 +408,9 @@ function MainLayout(): React.JSX.Element {
     },
     { id: 'app:customizeMenu', label: t('customizeMenu'), run: customize },
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
+    ...(notices.hidden.length > 0
+      ? [{ id: 'app:showNotices', label: t('showHiddenNotices'), run: notices.showAll }]
+      : []),
     { id: 'app:signOut', label: t('signOut'), run: () => void logout() }
   ]
 

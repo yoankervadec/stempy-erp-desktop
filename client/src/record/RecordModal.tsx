@@ -79,18 +79,21 @@ export function RecordModal({
         onClose={onClose}
         onDirtyChange={onDirtyChange}
         saveRef={saveRef}
-        renderFrame={({ title, badge, actions, body }) => (
+        renderFrame={({ title, badge, actions, body, notices }) => (
           <Modal
             opened
             onClose={() => void requestClose()}
             title={
-              <Group gap="xs" wrap="nowrap">
-                <Text fw={600} size="lg">
-                  {title}
-                </Text>
-                <SaveDot state={saveState} />
-                {badge}
-              </Group>
+              <div>
+                <Group gap="xs" wrap="nowrap">
+                  <Text fw={600} size="lg">
+                    {title}
+                  </Text>
+                  <SaveDot state={saveState} />
+                  {badge}
+                </Group>
+                {notices}
+              </div>
             }
             size={isDocument ? '90%' : 'xl'}
             scrollAreaComponent={ScrollArea.Autosize}
