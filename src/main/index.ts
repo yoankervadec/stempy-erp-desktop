@@ -156,7 +156,28 @@ function createWindow(kind: WindowKind = 'main', path?: string): void {
   mainWindow.loadURL(`${DEV_URL ?? `${APP_ORIGIN}/index.html`}${query}${hash}`)
 }
 
+/**
+ * The page's zoom changed: the header band is TITLE_BAR_HEIGHT x zoom tall now, so
+ * the window's own controls move to stay centered in it (a table window keeps its
+ * native frame).
+ */
+function fitTitleBar(window: BrowserWindow, zoom: number): void {
+  const height = Math.round(TITLE_BAR_HEIGHT * zoom)
+  if (process.platform === 'darwin') {
+    window.setWindowButtonPosition({ x: 12, y: Math.round(12 + (height - TITLE_BAR_HEIGHT) / 2) })
+  } else {
+    window.setTitleBarOverlay({ color: TITLE_BAR_COLOR, symbolColor: '#ffffff', height })
+  }
+}
+
 function registerWindowIpc(): void {
+  ipcMain.on(IPC.displayZoom, (event, zoom: unknown) => {
+    if (!isTrustedUrl(event.senderFrame?.url ?? '')) return
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || typeof zoom !== 'number' || !(zoom >= 0.5 && zoom <= 2)) return
+    if (new URL(event.sender.getURL()).searchParams.get('window') === 'table') return
+    fitTitleBar(window, zoom)
+  })
   ipcMain.handle(IPC.windowOpen, (event, path: unknown, kind: unknown) => {
     fromOurRenderer(event, isTrustedUrl)
     if (!isWindowPath(path)) throw new Error('path must be an app route')

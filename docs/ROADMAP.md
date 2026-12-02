@@ -114,7 +114,10 @@ packaging for distribution.
       Alt+Right (Windows), the mouse's side buttons, a Go menu and the command bar;
       not over an open record. The last 20 pages and records opened (per user and
       company, in the preferences) come first in the command bar and on Home.
-- [ ] **Density and zoom** setting per user (text size, row height).
+- [x] **Density and zoom** (Display dialog: user menu, command bar, View menu): zoom
+      80 to 150 % (Cmd/Ctrl + = / - / 0 step through it), Compact or Comfortable
+      density (taller rows and controls). Kept with the user's preferences, applied
+      to every window; the title bar's window controls follow the zoom.
 - [x] **Notifications bar:** in a record modal's header (always in view): errors a
       save or /calculate reports with no input to show them on, then the server's
       warnings. A notice about a field goes to it (a line's cell too); each can be

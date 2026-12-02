@@ -54,3 +54,29 @@
 .mantine-NavLink-root {
   padding-block: 3px;
 }
+
+/*
+ * Comfortable density (the user's display setting, html[data-density]): taller
+ * controls and grid rows, the same text. Compact is the rules above.
+ */
+html[data-density='comfortable'] .mantine-Input-wrapper,
+html[data-density='comfortable'] .mantine-InputWrapper-root {
+  --input-height-xs: 32px;
+}
+
+html[data-density='comfortable'] .mantine-Button-root {
+  --button-height-xs: 32px;
+}
+
+html[data-density='comfortable'] .mantine-ActionIcon-root {
+  --ai-size-xs: 32px;
+}
+
+/* !important: the Table's spacing is an inline variable (theme defaultProps). */
+html[data-density='comfortable'] .mantine-Table-table {
+  --table-vertical-spacing: 7px !important;
+}
+
+html[data-density='comfortable'] .mantine-NavLink-root {
+  padding-block: 6px;
+}

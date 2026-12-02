@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import { IPC, type MenuCommand, type StempyBridge } from '../shared/bridge'
 
 /**
@@ -25,6 +25,15 @@ const bridge: StempyBridge = {
   },
   window: {
     open: (path, kind) => ipcRenderer.invoke(IPC.windowOpen, path, kind)
+  },
+  display: {
+    // Bounded: a page should never become unreadable from a stored value.
+    setZoom: (factor) => {
+      const zoom = Math.min(2, Math.max(0.5, Number(factor) || 1))
+      webFrame.setZoomFactor(zoom)
+      // The window's own controls (traffic lights, Windows buttons) follow the band.
+      ipcRenderer.send(IPC.displayZoom, zoom)
+    }
   },
   menu: {
     onCommand: (listener) => {
