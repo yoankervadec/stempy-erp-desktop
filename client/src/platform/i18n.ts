@@ -185,6 +185,7 @@ const TEXTS = {
   removeLine: { fr: 'Retirer la ligne', en: 'Remove line' },
   copyLines: { fr: 'Copier les lignes', en: 'Copy lines' },
   openRecord: { fr: 'Ouvrir la fiche', en: 'Open record' },
+  newOf: { fr: 'Nouveau : {label}', en: 'New {label}' },
   openInNewWindow: { fr: 'Ouvrir dans une nouvelle fenêtre', en: 'Open in a new window' },
   openTableWindow: {
     fr: 'Ouvrir la table dans sa propre fenêtre',

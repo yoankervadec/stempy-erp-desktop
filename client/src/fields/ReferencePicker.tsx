@@ -1,12 +1,17 @@
 import { Select, type SelectProps } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { queryList } from '../api/query'
+import { recordQueryKey } from '../api/records'
+import { useText } from '../platform/useText'
+import { useRecordStack } from '../record/recordStackContext'
 import type { RefTitle, ResourceKey, Row } from '../api/types'
 import { useResource } from '../platform/meta'
 
 const PAGE = 20
+/** The "+ New ..." option's value: never an id. */
+const NEW_OPTION = '__new__'
 
 /** A row's name by the target resource's hints (title, subtitle). */
 function refOf(row: Row, title: string, subtitle: string | null, idField: string): RefTitle {
@@ -34,6 +39,11 @@ export interface ReferencePickerProps extends Omit<
   /** The selected row's name, so the input shows it before any search ran (from `_refs`). */
   selected?: RefTitle | null
   onChange: (id: number | null, ref: RefTitle | null) => void
+  /**
+   * Offer "+ New <record>" last, when the user may create one: it opens a blank one
+   * over what is open, and once created, it is the value (as in Business Central).
+   */
+  allowCreate?: boolean
 }
 
 /**
@@ -46,9 +56,14 @@ export function ReferencePicker({
   value,
   selected,
   onChange,
+  allowCreate,
   ...props
 }: ReferencePickerProps): React.JSX.Element {
+  const t = useText()
   const target = useResource(key)
+  const stack = useRecordStack()
+  const queryClient = useQueryClient()
+  const canCreate = !!allowCreate && !!stack && !!target?.can.create
   const [search, setSearch] = useState('')
   const [debounced] = useDebouncedValue(search, 250)
   const [picked, setPicked] = useState<RefTitle | null>(selected ?? null)
@@ -85,13 +100,34 @@ export function ReferencePicker({
       {...props}
       searchable
       clearable={props.clearable ?? !props.required}
-      data={refs.map((r) => ({ value: String(r.id), label: optionLabel(r) }))}
+      data={[
+        ...refs.map((r) => ({ value: String(r.id), label: optionLabel(r) })),
+        ...(canCreate
+          ? [{ value: NEW_OPTION, label: `+ ${t('newOf', { label: target!.labelOne })}` }]
+          : [])
+      ]}
       // The server filters when it can; otherwise Mantine filters the rows loaded.
       {...(target?.searchable ? { filter: ({ options }) => options } : {})}
       value={value == null ? null : String(value)}
       searchValue={search}
       onSearchChange={setSearch}
       onChange={(v) => {
+        if (v === NEW_OPTION) {
+          // The value stays as it was until the new record exists.
+          setSearch(current ? optionLabel(current) : '')
+          stack!.open(key, null, {
+            onCreated: (id) => {
+              const row = queryClient.getQueryData<Row>(recordQueryKey(target!, id))
+              const ref = row
+                ? refOf(row, target!.title, target!.subtitle, target!.idField)
+                : { id, title: String(id) }
+              setPicked(ref)
+              setSearch(optionLabel(ref))
+              onChange(id, ref)
+            }
+          })
+          return
+        }
         const ref = v == null ? null : (refs.find((r) => String(r.id) === v) ?? null)
         setPicked(ref)
         onChange(ref?.id ?? null, ref)

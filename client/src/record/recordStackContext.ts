@@ -8,8 +8,15 @@ import type { Id } from '../api/types'
  * record without owning a modal.
  */
 export interface RecordStackApi {
-  /** Opens a record (null: a new one) over what is open. Answers the entry's key. */
-  open(resourceKey: string, id: Id | null, options?: { onClose?: () => void }): number
+  /**
+   * Opens a record (null: a new one) over what is open. Answers the entry's key.
+   * `onCreated`: a new one was created (its first save), with its id.
+   */
+  open(
+    resourceKey: string,
+    id: Id | null,
+    options?: { onClose?: () => void; onCreated?: (id: Id) => void }
+  ): number
   /** Closes an entry, without its onClose (the caller is going away itself). */
   remove(key: number): void
 }
