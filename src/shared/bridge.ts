@@ -110,7 +110,40 @@ export type MenuCommand =
   | 'customizeMenu'
   | 'changePassword'
   | 'signOut'
+  /** Help > Copy Diagnostics was done by the main process: say so. */
+  | 'diagnosticsCopied'
   | `page:${string}`
+
+/**
+ * What a window tells the main process about itself, for "Copy Diagnostics"
+ * (the main process reads the page from the window's URL). Never user data.
+ */
+export interface DiagnosticsContext {
+  apiVersion: number | null
+  language: string | null
+  /** The company's code, as /meta names it. */
+  company: string | null
+  zoom: number
+  density: string
+}
+
+/** Short texts only: what a window may say about itself, and a note on a copy. */
+export const MAX_DIAGNOSTICS_NOTE = 4000
+
+export function isDiagnosticsContext(v: unknown): v is DiagnosticsContext {
+  const c = v as DiagnosticsContext | null
+  const shortOrNull = (x: unknown): boolean =>
+    x === null || (typeof x === 'string' && x.length <= 100)
+  return (
+    !!c &&
+    (c.apiVersion === null || typeof c.apiVersion === 'number') &&
+    shortOrNull(c.language) &&
+    shortOrNull(c.company) &&
+    typeof c.zoom === 'number' &&
+    typeof c.density === 'string' &&
+    c.density.length <= 40
+  )
+}
 
 /** What the preload script exposes as `window.stempy`. */
 export interface StempyBridge {
@@ -162,6 +195,17 @@ export interface StempyBridge {
   clipboard: {
     write(content: ClipboardContent): Promise<void>
   }
+  /** The app's log and "Copy Diagnostics". */
+  diagnostics: {
+    /** This window's state, sent again whenever it changes; null once signed out. */
+    setContext(context: DiagnosticsContext | null): void
+    /**
+     * Copies the diagnostics (app, system, server, session, windows, last failed
+     * requests, last log lines) to the clipboard. A note (an error shown on screen)
+     * goes first.
+     */
+    copy(note?: string): Promise<void>
+  }
 }
 
 /** IPC channel names. */
@@ -180,5 +224,7 @@ export const IPC = {
   sessionChanged: 'stempy:session:changed',
   windowOpen: 'stempy:window:open',
   menuCommand: 'stempy:menu:command',
-  displayZoom: 'stempy:display:zoom'
+  displayZoom: 'stempy:display:zoom',
+  diagnosticsContext: 'stempy:diagnostics:context',
+  diagnosticsCopy: 'stempy:diagnostics:copy'
 } as const

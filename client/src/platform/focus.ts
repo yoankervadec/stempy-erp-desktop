@@ -28,3 +28,15 @@ export function focusPageTarget(root: ParentNode): boolean {
   el.focus({ preventScroll: true })
   return document.activeElement === el
 }
+
+/**
+ * Something that held the focus closed (a record's modal): the focus goes back to
+ * what had it when it opened, if that is still on screen and nothing else took
+ * it. Mantine's own return does not run for a modal that unmounts as it closes.
+ */
+export function returnFocusTo(opener: Element | null): void {
+  setTimeout(() => {
+    if (!isFocusLost()) return
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+  }, 0)
+}

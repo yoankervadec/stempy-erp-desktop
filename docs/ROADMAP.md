@@ -34,11 +34,22 @@ packaging for distribution.
       opens (a list its grid, a report its first parameter) and again when the last
       modal over it closes and left it nowhere; a record opens on its first editable
       field (or the field the user was in, after a create); the command bar gives
-      the focus back after a command. Covered by `e2e/focus.spec.ts`.
+      the focus back after a command; a record's modal gives it back to what opened
+      it (Mantine's return does not run for a modal that unmounts). Covered by
+      `e2e/focus.spec.ts`.
 - [ ] **Unsaved-changes guard** on every route change, window close and company switch,
       not only at quit.
-- [ ] **Diagnostics.** Log file in the main process (rotated), "Copy diagnostics"
-      command (app version, OS, server URL, last request ids and errors).
+- [x] **Diagnostics** (`src/main/log.ts`, `src/main/diagnostics.ts`). The main
+      process writes `main.log` in the OS's logs folder (macOS
+      `~/Library/Logs/<app>`, Windows `%APPDATA%\<app>\logs`), rotated at 1 MB to
+      `main.old.log`: every request (method, path, status, time, request id, error
+      code; never a query string, a body or a token), sign-ins, windows, and every
+      error a window logs or a crash. Help > Copy Diagnostics (also in the command
+      bar) copies the app, system, server, session, each window's page, the last
+      failed requests and the last log lines; Help > Show Log File. Error alerts
+      worth sending to support (not a refused value or a wrong password) have
+      "Copy details": the error first, then the diagnostics. Covered by
+      `e2e/diagnostics.spec.ts`.
 - [ ] **Signing and auto-update.**
   - macOS: Apple Developer Program, Developer ID certificate, notarization in
     electron-builder.

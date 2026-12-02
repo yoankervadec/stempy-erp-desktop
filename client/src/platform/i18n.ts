@@ -205,6 +205,12 @@ const TEXTS = {
     en: 'Show hidden warnings again'
   },
   goForward: { fr: 'Suivant', en: 'Forward' },
+  copyDiagnostics: { fr: 'Copier les diagnostics', en: 'Copy diagnostics' },
+  copyDetails: { fr: 'Copier les détails', en: 'Copy details' },
+  diagnosticsCopied: {
+    fr: 'Diagnostics copiés. Collez-les dans votre message au soutien.',
+    en: 'Diagnostics copied. Paste them into your message to support.'
+  },
   openInNewWindow: { fr: 'Ouvrir dans une nouvelle fenêtre', en: 'Open in a new window' },
   openTableWindow: {
     fr: 'Ouvrir la table dans sa propre fenêtre',

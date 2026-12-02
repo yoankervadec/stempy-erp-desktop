@@ -37,7 +37,10 @@ const TEXTS = {
     zoomReset: 'Actual Size',
     devTools: 'Developer Tools',
     reload: 'Reload',
-    window: 'Window'
+    window: 'Window',
+    help: 'Help',
+    copyDiagnostics: 'Copy Diagnostics',
+    showLogFile: 'Show Log File'
   },
   fr: {
     about: 'À propos de Stempy ERP',
@@ -66,7 +69,10 @@ const TEXTS = {
     zoomReset: 'Taille réelle',
     devTools: 'Outils de développement',
     reload: 'Recharger',
-    window: 'Fenêtre'
+    window: 'Fenêtre',
+    help: 'Aide',
+    copyDiagnostics: 'Copier les diagnostics',
+    showLogFile: 'Afficher le fichier journal'
   }
 } as const
 
@@ -78,6 +84,9 @@ export interface MenuState {
   dev: boolean
   /** File > New Window: a full app window on its home page. */
   newWindow: () => void
+  /** Help > Copy Diagnostics: works signed in or not, from any window. */
+  copyDiagnostics: () => void
+  showLogFile: () => void
 }
 
 /** Tells the window in front to run a command. */
@@ -185,7 +194,15 @@ export function installMenu(state: MenuState): void {
         item(t.home, 'home', { ...signedIn, accelerator: 'CmdOrCtrl+Shift+H' })
       ]
     },
-    { role: 'windowMenu', label: t.window }
+    { role: 'windowMenu', label: t.window },
+    {
+      role: 'help',
+      label: t.help,
+      submenu: [
+        { label: t.copyDiagnostics, click: state.copyDiagnostics },
+        { label: t.showLogFile, click: state.showLogFile }
+      ]
+    }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

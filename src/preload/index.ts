@@ -52,6 +52,10 @@ const bridge: StempyBridge = {
   },
   clipboard: {
     write: (content) => ipcRenderer.invoke(IPC.clipboardWrite, content)
+  },
+  diagnostics: {
+    setContext: (context) => ipcRenderer.send(IPC.diagnosticsContext, context),
+    copy: (note) => ipcRenderer.invoke(IPC.diagnosticsCopy, note)
   }
 }
 

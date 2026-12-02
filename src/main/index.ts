@@ -4,6 +4,14 @@ import { pathToFileURL } from 'url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { IPC, isWindowPath, type WindowKind } from '../shared/bridge'
+import {
+  copyDiagnostics,
+  registerDiagnosticsIpc,
+  showLogFile,
+  watchMainProcess,
+  watchWindow
+} from './diagnostics'
+import { log, openLog } from './log'
 import { installMenu } from './menu'
 import {
   chromeLanguage,
@@ -125,6 +133,8 @@ function createWindow(kind: WindowKind = 'main', path?: string): void {
   })
 
   if (kind === 'main') trackWindowState(mainWindow)
+  watchWindow(mainWindow)
+  log('info', 'window', `opened ${kind}${path ? ` ${path.split('?')[0]}` : ''}`)
   mainWindow.on('ready-to-show', () => mainWindow.show())
 
   // Links to the outside open in the system browser; nothing opens inside the app.
@@ -186,8 +196,17 @@ function registerWindowIpc(): void {
   })
 }
 
+watchMainProcess()
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.electron')
+  // macOS ~/Library/Logs/<app>, Windows %APPDATA%\<app>\logs.
+  openLog(app.getPath('logs'))
+  log(
+    'info',
+    'app',
+    `started ${app.getVersion()}${app.isPackaged ? '' : ' (development)'} on ${process.platform} ${process.getSystemVersion()}`
+  )
 
   // F12 opens DevTools in development; Cmd/Ctrl+R is ignored in production.
   app.on('browser-window-created', (_, window) => {
@@ -202,13 +221,19 @@ app.whenReady().then(() => {
   if (!DEV_URL) serveRenderer()
   registerSessionIpc(isTrustedUrl)
   registerWindowIpc()
+  registerDiagnosticsIpc(isTrustedUrl)
   // The menu follows the user's language and whether someone is signed in.
   const menu = (): void =>
     installMenu({
       language: chromeLanguage(),
       signedIn: isSignedIn(),
       dev: is.dev,
-      newWindow: () => createWindow('app', '/')
+      newWindow: () => createWindow('app', '/'),
+      copyDiagnostics: () => {
+        copyDiagnostics()
+        BrowserWindow.getFocusedWindow()?.webContents.send(IPC.menuCommand, 'diagnosticsCopied')
+      },
+      showLogFile
     })
   menu()
   onSessionChange(menu)
@@ -218,6 +243,8 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+app.on('will-quit', () => log('info', 'app', 'quit'))
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

@@ -17,6 +17,7 @@ import {
   type SessionResult
 } from '../shared/bridge'
 import { checkRequest, send } from './http'
+import { log } from './log'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
 
 /**
@@ -57,6 +58,7 @@ function acceptLanguage(): string {
 
 function endSession(): void {
   if (!session) return
+  log('warn', 'session', `${session.info.user.userNo}: the server ended the session (401)`)
   session = null
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.sessionEnded)
@@ -94,6 +96,7 @@ async function login(userNo: string, password: string): Promise<SessionResult> {
     { acceptLanguage: acceptLanguage() }
   )
   if (response.status !== 200 || !isLoginBody(response.body)) {
+    log('warn', 'session', `${userNo}: sign-in refused (${response.status})`)
     return { response, session: null }
   }
   const body = response.body
@@ -107,6 +110,11 @@ async function login(userNo: string, password: string): Promise<SessionResult> {
       expiresAt: body.expiresAt
     }
   }
+  log(
+    'info',
+    'session',
+    `${body.user.userNo}: signed in, company ${session.info.companyId ?? 'not chosen'}`
+  )
   // The token stays in this process.
   return { response: { ...response, body: null }, session: session.info }
 }
@@ -115,6 +123,7 @@ async function logout(): Promise<void> {
   if (!session) return
   const current = session
   session = null
+  log('info', 'session', `${current.info.user.userNo}: signed out`)
   // Best effort: the session is gone on this side whatever the server says.
   await send({ method: 'POST', path: '/auth/logout' }, { token: current.token }).catch(() => {})
 }
@@ -125,6 +134,7 @@ function setCompany(companyId: number): SessionInfo {
     throw new Error(`Not one of the user's companies: ${companyId}`)
   }
   session.info = { ...session.info, companyId }
+  log('info', 'session', `${session.info.user.userNo}: company ${companyId}`)
   return session.info
 }
 
@@ -145,6 +155,15 @@ export function onSessionChange(listener: () => void): void {
 
 function sessionChanged(): void {
   for (const l of sessionListeners) l()
+}
+
+/** Who is signed in and where, for "Copy Diagnostics" (never the token). */
+export function sessionSummary(): string {
+  if (!session) return 'not signed in'
+  const { user, companies, companyId, expiresAt } = session.info
+  const company = companies.find((c) => c.id === companyId)
+  const where = company ? `company ${company.code} (id ${company.id})` : 'no company chosen'
+  return `${user.userNo} (id ${user.id}), ${where}, language ${user.language ?? 'company default'}, session until ${expiresAt}`
 }
 
 /** Whether someone is signed in. */
