@@ -100,6 +100,8 @@ export function isWindowPath(path: unknown): path is string {
 export type MenuCommand =
   | 'commandBar'
   | 'home'
+  | 'back'
+  | 'forward'
   | 'pinMenu'
   | 'customizeMenu'
   | 'changePassword'

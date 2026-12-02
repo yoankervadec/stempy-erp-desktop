@@ -12,7 +12,8 @@ import {
 } from '../platform/commands'
 import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
 import { ApiError } from '../api/client'
-import { isEditable } from '../platform/hotkeys'
+import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
+import { isAnyModalOpen } from '../platform/modalStack'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { leaveTo, parseLink, useOpenLink } from '../platform/links'
 import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platform/menu'
@@ -292,6 +293,7 @@ export function AppLayout(): React.JSX.Element {
 function MainLayout(): React.JSX.Element {
   const t = useText()
   const navigate = useNavigate()
+  const router = useRouter()
   const here = useLocation()
   const [pinned, setPinned] = usePreference('shell.menuPinned', true, isBoolean)
   // Unpinned, the bar shows over the page until a page is chosen or the user looks away.
@@ -322,11 +324,40 @@ function MainLayout(): React.JSX.Element {
     return () => window.removeEventListener('paste', onPaste)
   })
 
+  // Back and forward through the pages: the system's keys and the mouse's side buttons.
+  // Not over an open record: leaving it would drop a value still being typed.
+  useEffect(() => {
+    const go = (step: -1 | 1): void => {
+      if (isAnyModalOpen()) return
+      if (step < 0) router.history.back()
+      else router.history.forward()
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      const step = historyStep(e)
+      if (step === 0) return
+      e.preventDefault()
+      go(step)
+    }
+    const onMouse = (e: MouseEvent): void => {
+      if (e.button !== 3 && e.button !== 4) return
+      e.preventDefault()
+      go(e.button === 3 ? -1 : 1)
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('mouseup', onMouse)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mouseup', onMouse)
+    }
+  }, [router])
+
   // The application menu's items (File, View...), for this window when it is in front.
   const menuActions = useRef<Partial<Record<MenuCommand, () => void>>>({})
   useEffect(() => {
     menuActions.current = {
       home: () => void navigate({ to: '/' }),
+      back: () => router.history.back(),
+      forward: () => router.history.forward(),
       pinMenu: () => {
         setPinned((p) => !p)
         setShown(false)
@@ -347,6 +378,19 @@ function MainLayout(): React.JSX.Element {
 
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
+    {
+      id: 'app:back',
+      label: t('goBack'),
+      hotkey: BACK_HOTKEY,
+      disabled: !router.history.canGoBack(),
+      run: () => router.history.back()
+    },
+    {
+      id: 'app:forward',
+      label: t('goForward'),
+      hotkey: FORWARD_HOTKEY,
+      run: () => router.history.forward()
+    },
     {
       id: 'app:newWindow',
       label: t('openInNewWindow'),

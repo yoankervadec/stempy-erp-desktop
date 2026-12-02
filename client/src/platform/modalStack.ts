@@ -18,6 +18,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** Whether a modal (a record, a dialog) is open now. */
+export function isAnyModalOpen(): boolean {
+  return stack.length > 0
+}
+
 /** Registers a modal while `open`; answers whether it is the front one. */
 export function useIsTopModal(open = true): boolean {
   const [id] = useState(() => ++nextId)
