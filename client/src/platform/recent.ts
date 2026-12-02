@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { usePreference } from './preferences'
 import { useSessionInfo } from './session'
 
@@ -34,10 +34,13 @@ export function useRecentPages(): {
   remember: (path: string, label: string) => void
 } {
   const { companyId } = useSessionInfo()
-  const [recent, setRecent] = usePreference(`shell.recent.${companyId ?? 0}`, NONE, isRecentList)
+  const [stored, setRecent] = usePreference(`shell.recent.${companyId ?? 0}`, NONE, isRecentList)
+  // A blank new record is never worth going back to (an older client may have kept one).
+  const recent = useMemo(() => stored.filter((r) => !r.path.endsWith('/new')), [stored])
   const remember = useCallback(
     (path: string, label: string) =>
       setRecent((list) => {
+        if (path.endsWith('/new')) return list
         if (list[0]?.path === path && list[0].label === label) return list
         return [{ path, label }, ...list.filter((x) => x.path !== path)].slice(0, MAX_RECENT)
       }),

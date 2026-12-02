@@ -1,0 +1,49 @@
+# Testing
+
+Two kinds of tests. Run the unit tests before every merge; run the end-to-end
+tests when a change touches screens, keyboard paths or saving.
+
+## Unit tests (Vitest)
+
+```bash
+npm test            # once
+npm run test:watch  # while working
+```
+
+Next to the code as `*.test.ts` (config: `vitest.config.mts`, jsdom). They cover
+the client's own logic, where a mistake would be silent:
+
+| File | What it guards |
+|---|---|
+| `grid/clipboard.test.ts` | copy formats: HTML table, tab-separated text, numbers for spreadsheets |
+| `record/linePaste.test.ts` | spreadsheet paste: TSV parsing, numbers in English and French formats |
+| `record/values.test.ts` | what a save sends: changed fields only, lines by id, trailing empty lines left out |
+| `platform/links.test.ts` | deep links: what is a link, round trips |
+| `platform/format.test.ts` | formatting: exact decimals, money, dates never shifted by the time zone |
+| `platform/useAutosave.test.ts` | autosave timing: debounce, one write at a time, refused changes not resent |
+| `platform/hotkeys.test.ts` | back / forward keys per system |
+
+Shared fixtures (fields, a document resource, rows, the OS locale) are in
+`client/src/test/fixtures.ts`.
+
+## End-to-end tests (Playwright, Electron)
+
+```bash
+export STEMPY_E2E_USER=U1
+export STEMPY_E2E_PASSWORD=...        # never in a file of the repository
+npm run test:e2e                      # builds, then runs e2e/
+
+STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
+```
+
+- They launch the built app and sign in against the server the build points at
+  (`MAIN_VITE_SERVER_URL` in `.env`). Without credentials, or with the server
+  unreachable, every test is skipped, never failed.
+- `e2e/smoke.spec.ts` is read-only: sign-in and menu, a list with selection and
+  copy, a record and a stacked reference, a report with totals, back / forward,
+  a pasted deep link. It needs the dev data (customers, invoices, GL postings).
+- `e2e/autosave.spec.ts` writes: it changes the first customer's Contact and
+  puts it back (two history entries more). Only with `STEMPY_E2E_WRITE=1`.
+- On a failure, `test-results/` holds what the page showed (git-ignored).
+- What they cannot see: native window chrome (traffic lights, the Windows
+  buttons) and the macOS menu bar. Check those by hand.

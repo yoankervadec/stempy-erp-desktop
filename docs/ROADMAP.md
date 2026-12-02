@@ -24,10 +24,12 @@ packaging for distribution.
 
 ## Phase 0: foundations
 
-- [ ] **Tests.** Vitest for pure logic (`platform/format.ts`, `list/filters.ts`,
-      `record/values.ts`, `list/useListEditor.ts`). Playwright `_electron` smoke tests:
-      sign in, open a list, filter, edit a record, post an invoice. Runs against the dev
-      server; skipped when it is unreachable.
+- [x] **Tests** (docs/TESTING.md). Vitest unit tests for the client's logic (copy,
+      paste, save bodies, links, formatting, autosave timing, keys): `npm test`.
+      Playwright Electron smoke tests against the dev server, read-only unless
+      `STEMPY_E2E_WRITE=1`, skipped without credentials: `npm run test:e2e`.
+  - [ ] More e2e paths as features land (list edit mode, document lines, reports'
+        copy, table windows, display settings).
 - [ ] **Focus management.** Focus returns to the opener when a modal closes; the first
       editable field is focused when a page opens; the grid cursor survives a refetch;
       focus never falls to `<body>`.

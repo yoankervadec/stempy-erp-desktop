@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { field } from '../test/fixtures'
+import { formatDate, formatValue } from './format'
+
+describe('formatDate', () => {
+  it('shows the calendar day as sent, whatever the time zone', () => {
+    expect(formatDate('2026-01-01', 'en')).toMatch(/Jan 1, 2026/)
+    expect(formatDate('2026-12-31', 'en')).toMatch(/Dec 31, 2026/)
+  })
+})
+
+describe('formatValue', () => {
+  it('formats a decimal string exactly (no float rounding)', () => {
+    const f = field('x', 'decimal', { scale: 2 })
+    expect(formatValue(f, '0.105', {}, 'en')).toBe('0.11')
+    expect(formatValue(f, '12345678901234.25', {}, 'en')).toBe('12,345,678,901,234.25')
+  })
+  it('shows money in the currency the row names, with French separators', () => {
+    const f = field('t', 'decimal', { scale: 2, format: 'money', currencyField: 'currencyId' })
+    const row = { currencyId: 1, _refs: { currencyId: { id: 1, title: 'CAD' } } }
+    expect(formatValue(f, '1234.5', row, 'fr')).toMatch(/^1\s234,50\s\$$/)
+  })
+  it('names references and enums, and says yes / no in the language', () => {
+    expect(
+      formatValue(field('c', 'reference'), 4, { _refs: { c: { id: 4, title: 'CA000001' } } }, 'en')
+    ).toBe('CA000001')
+    expect(
+      formatValue(field('s', 'enum', { values: [{ value: 'D', label: 'Draft' }] }), 'D', {}, 'en')
+    ).toBe('Draft')
+    expect(formatValue(field('b', 'boolean'), true, {}, 'fr')).toBe('Oui')
+  })
+  it('shows nothing for an empty value', () => {
+    expect(formatValue(field('x', 'string'), null, {}, 'en')).toBe('')
+  })
+})

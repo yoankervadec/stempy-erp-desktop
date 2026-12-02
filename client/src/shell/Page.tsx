@@ -33,6 +33,11 @@ export interface PageAction {
 /** Groups of actions, separated by a rule; empty groups are dropped. */
 export type ActionGroups = PageAction[][]
 
+/** "/r/salesInvoice/4", "/r/salesInvoice/new": a record's route, shown as its list and a modal. */
+function isRecordRoute(pathname: string): boolean {
+  return /^\/r\/[^/]+\/[^/]+$/.test(pathname)
+}
+
 export function ActionButton({ action }: { action: PageAction }): React.JSX.Element {
   return (
     <Button
@@ -114,8 +119,13 @@ export function Page({
   const { pathname, searchStr } = useLocation()
   const copyLink = useCopyLink()
   // Recent pages: this one, once it has a name (not the home page, not a table window).
+  // On a record's route the page is the list under it: the record's modal is what
+  // was opened, and it remembers itself under its own title.
   const { remember } = useRecentPages()
-  const recentLabel = typeof title === 'string' && !bare && pathname !== '/' ? title : null
+  const recentLabel =
+    typeof title === 'string' && !bare && pathname !== '/' && !isRecordRoute(pathname)
+      ? title
+      : null
   useEffect(() => {
     if (recentLabel && isLinkable(pathname)) remember(`${pathname}${searchStr}`, recentLabel)
   }, [recentLabel, pathname, searchStr, remember])
