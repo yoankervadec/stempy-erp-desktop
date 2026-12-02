@@ -13,6 +13,8 @@ import { usePersonalMenu } from '../platform/menu'
 import { useRecentPages } from '../platform/recent'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { useMeta } from '../platform/meta'
+import { isFocusLost } from '../platform/focus'
+import { isAnyModalOpen } from '../platform/modalStack'
 import { formatHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
 import classes from './CommandBar.module.css'
@@ -248,8 +250,11 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
   }
   const [sections, setSections] = useState<Section[] | null>(null)
 
+  /** What had the focus when the bar opened: it gets it back after a command. */
+  const opener = useRef<HTMLElement | null>(null)
   const open = (): void => {
     if (sections) return
+    opener.current = document.activeElement as HTMLElement | null
     // The pages opened last come first: the way back to what one was doing.
     const here = `${pathname}${searchStr}`
     const recentCommands: Command[] = recent
@@ -270,6 +275,23 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
 
   // The page's shortcuts; not while the bar itself is open.
   useCommandHotkeys(sections === null)
+
+  // Closed: the focus goes back where it was, unless the command took it somewhere
+  // (a dialog it opened, a page it went to, which focuses itself).
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (sections) {
+      wasOpen.current = true
+      return
+    }
+    if (!wasOpen.current) return
+    wasOpen.current = false
+    const timer = setTimeout(() => {
+      const el = opener.current
+      if (el?.isConnected && isFocusLost() && !isAnyModalOpen()) el.focus({ preventScroll: true })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [sections])
 
   // View > Search Pages and Commands, in the application menu.
   const openRef = useRef(open)

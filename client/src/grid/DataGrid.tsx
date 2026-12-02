@@ -457,6 +457,8 @@ export function DataGrid<T>({
           data-fixed={fixed || undefined}
           data-editing={editing || undefined}
           tabIndex={0}
+          // What a page focuses when it opens: the arrows work at once.
+          data-page-focus
           onKeyDown={onKeyDown}
           aria-rowcount={rows.length}
         >

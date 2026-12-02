@@ -18,6 +18,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** Told when a modal opens or closes (the page takes the focus back once none is left). */
+export function onModalStackChange(listener: () => void): () => void {
+  return subscribe(listener)
+}
+
 /** Whether a modal (a record, a dialog) is open now. */
 export function isAnyModalOpen(): boolean {
   return stack.length > 0

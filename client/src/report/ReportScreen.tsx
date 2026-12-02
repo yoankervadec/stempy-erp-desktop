@@ -233,8 +233,13 @@ export function ReportScreen({
             }}
           >
             <Group gap="sm" align="flex-start" wrap="wrap">
-              {report.params.map((p) => (
-                <div key={p.name} className={p.type === 'boolean' ? classes.check : classes.param}>
+              {report.params.map((p, i) => (
+                <div
+                  key={p.name}
+                  className={p.type === 'boolean' ? classes.check : classes.param}
+                  // The page opens on its first parameter.
+                  data-page-focus={i === 0 || undefined}
+                >
                   <FieldInput
                     field={p}
                     value={values[p.name]}
