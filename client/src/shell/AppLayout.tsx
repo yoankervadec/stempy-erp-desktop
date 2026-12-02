@@ -15,6 +15,8 @@ import { ApiError } from '../api/client'
 import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
 import { isAnyModalOpen } from '../platform/modalStack'
 import { useHiddenNotices } from '../platform/notices'
+import { useDisplay } from '../platform/display'
+import { DisplayDialog } from './DisplayDialog'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { leaveTo, parseLink, useOpenLink } from '../platform/links'
 import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platform/menu'
@@ -79,7 +81,13 @@ function CompanyMenu(): React.JSX.Element | null {
   )
 }
 
-function UserMenu({ onChangePassword }: { onChangePassword: () => void }): React.JSX.Element {
+function UserMenu({
+  onChangePassword,
+  onDisplay
+}: {
+  onChangePassword: () => void
+  onDisplay: () => void
+}): React.JSX.Element {
   const t = useText()
   const info = useSessionInfo()
   const { setLanguage, logout } = useSession()
@@ -107,6 +115,7 @@ function UserMenu({ onChangePassword }: { onChangePassword: () => void }): React
           </Menu.Item>
         ))}
         <Menu.Divider />
+        <Menu.Item onClick={onDisplay}>{t('display')}</Menu.Item>
         <Menu.Item onClick={onChangePassword}>{t('changePassword')}</Menu.Item>
         <Menu.Item color="red" onClick={() => logout()}>
           {t('signOut')}
@@ -275,14 +284,18 @@ function TableWindowHotkeys(): null {
   useCommandHotkeys()
   const commands = useContext(CommandContext)
   const { logout } = useSession()
-  // The application menu's items that make sense here: the list's own commands.
+  const { stepZoom } = useDisplay()
+  // The application menu's items that make sense here: the list's own commands, zoom.
   useEffect(
     () =>
       window.stempy.menu.onCommand((command) => {
         if (command.startsWith('page:')) runCommand(commands, command.slice(5))
         else if (command === 'signOut') void logout()
+        else if (command === 'zoomIn') stepZoom(1)
+        else if (command === 'zoomOut') stepZoom(-1)
+        else if (command === 'zoomReset') stepZoom(0)
       }),
-    [commands, logout]
+    [commands, logout, stepZoom]
   )
   return null
 }
@@ -305,6 +318,8 @@ function MainLayout(): React.JSX.Element {
   const [commands] = useState(() => new CommandStore())
   const [customizing, setCustomizing] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [displaying, setDisplaying] = useState(false)
+  const { stepZoom } = useDisplay()
   const customize = (): void => {
     setShown(false)
     setCustomizing(true)
@@ -365,6 +380,10 @@ function MainLayout(): React.JSX.Element {
       },
       customizeMenu: customize,
       changePassword: () => setChangingPassword(true),
+      display: () => setDisplaying(true),
+      zoomIn: () => stepZoom(1),
+      zoomOut: () => stepZoom(-1),
+      zoomReset: () => stepZoom(0),
       signOut: () => void logout()
     }
   })
@@ -408,6 +427,7 @@ function MainLayout(): React.JSX.Element {
     },
     { id: 'app:customizeMenu', label: t('customizeMenu'), run: customize },
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
+    { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
     ...(notices.hidden.length > 0
       ? [{ id: 'app:showNotices', label: t('showHiddenNotices'), run: notices.showAll }]
       : []),
@@ -455,7 +475,10 @@ function MainLayout(): React.JSX.Element {
               <CommandBar appCommands={appCommands} />
               <Group gap={2} wrap="nowrap">
                 <CompanyMenu />
-                <UserMenu onChangePassword={() => setChangingPassword(true)} />
+                <UserMenu
+                  onChangePassword={() => setChangingPassword(true)}
+                  onDisplay={() => setDisplaying(true)}
+                />
               </Group>
             </Group>
             {barVisible && (
@@ -480,6 +503,7 @@ function MainLayout(): React.JSX.Element {
         </AppShell>
         <CustomizeMenu opened={customizing} onClose={() => setCustomizing(false)} />
         {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
+        {displaying && <DisplayDialog onClose={() => setDisplaying(false)} />}
       </CustomizeMenuContext.Provider>
     </CommandContext.Provider>
   )

@@ -13,6 +13,7 @@ import { LoginPage } from './shell/LoginPage'
 import { Splash } from './shell/Splash'
 import { TitleBand } from './shell/TitleBand'
 import { isTableWindow } from './platform/windowKind'
+import { useApplyDisplay } from './platform/display'
 import { UpdateRequired } from './shell/UpdateRequired'
 
 /** Signed in, in a company: load /meta, then the screens. */
@@ -60,10 +61,17 @@ function SignedIn(): React.JSX.Element {
   return (
     <MetaContext.Provider value={meta.data}>
       <PreferencesContext.Provider value={preferences.data}>
+        <ApplyDisplay />
         <RouterProvider router={router} />
       </PreferencesContext.Provider>
     </MetaContext.Provider>
   )
+}
+
+/** The user's zoom and density, on this window while they are signed in. */
+function ApplyDisplay(): null {
+  useApplyDisplay()
+  return null
 }
 
 /** A screen without the app header: the title bar band above it. */

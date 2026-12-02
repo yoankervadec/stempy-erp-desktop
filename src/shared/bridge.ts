@@ -102,6 +102,10 @@ export type MenuCommand =
   | 'home'
   | 'back'
   | 'forward'
+  | 'display'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
   | 'pinMenu'
   | 'customizeMenu'
   | 'changePassword'
@@ -130,6 +134,11 @@ export interface StempyBridge {
   /** Other windows of the app, sharing this session. */
   window: {
     open(path: string, kind: Exclude<WindowKind, 'main'>): Promise<void>
+  }
+  /** How this window draws the app. */
+  display: {
+    /** The page's zoom (1 = 100 %), from the user's display settings. */
+    setZoom(factor: number): void
   }
   /** The application menu's items, for this window when it is in front. */
   menu: {
@@ -170,5 +179,6 @@ export const IPC = {
   clipboardWrite: 'stempy:clipboard:write',
   sessionChanged: 'stempy:session:changed',
   windowOpen: 'stempy:window:open',
-  menuCommand: 'stempy:menu:command'
+  menuCommand: 'stempy:menu:command',
+  displayZoom: 'stempy:display:zoom'
 } as const

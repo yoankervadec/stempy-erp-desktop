@@ -31,6 +31,10 @@ const TEXTS = {
     filters: 'Show or Hide Filters',
     refresh: 'Refresh',
     pinMenu: 'Pin or Unpin the Menu Bar',
+    display: 'Display...',
+    zoomIn: 'Zoom In',
+    zoomOut: 'Zoom Out',
+    zoomReset: 'Actual Size',
     devTools: 'Developer Tools',
     reload: 'Reload',
     window: 'Window'
@@ -56,6 +60,10 @@ const TEXTS = {
     filters: 'Afficher ou masquer les filtres',
     refresh: 'Actualiser',
     pinMenu: 'Épingler ou détacher la barre de menus',
+    display: 'Affichage...',
+    zoomIn: 'Zoom avant',
+    zoomOut: 'Zoom arrière',
+    zoomReset: 'Taille réelle',
     devTools: 'Outils de développement',
     reload: 'Recharger',
     window: 'Fenêtre'
@@ -150,10 +158,12 @@ export function installMenu(state: MenuState): void {
         item(t.refresh, 'page:refresh', { ...signedIn, accelerator: 'F5' }),
         { type: 'separator' },
         item(t.pinMenu, 'pinMenu', signedIn),
+        // The user's zoom, kept with their preferences (Electron's own is not kept).
+        item(t.display, 'display', signedIn),
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        item(t.zoomReset, 'zoomReset', { ...signedIn, accelerator: 'CmdOrCtrl+0' }),
+        item(t.zoomIn, 'zoomIn', { ...signedIn, accelerator: 'CmdOrCtrl+=' }),
+        item(t.zoomOut, 'zoomOut', { ...signedIn, accelerator: 'CmdOrCtrl+-' }),
         { type: 'separator' },
         { role: 'togglefullscreen' },
         ...(state.dev

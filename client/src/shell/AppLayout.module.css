@@ -17,8 +17,9 @@
 }
 
 /* !important: Mantine's px prop on the header row sets its padding inline. */
+/* The traffic lights keep their real size whatever the zoom: so does their gap. */
 :global(html[data-platform='mac']) .titleBar {
-  padding-left: 78px !important;
+  padding-left: calc(78px / var(--app-zoom, 1)) !important;
 }
 
 :global(html[data-platform='other']) .titleBar {

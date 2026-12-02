@@ -189,6 +189,15 @@ const TEXTS = {
   recent: { fr: 'Récents', en: 'Recent' },
   goBack: { fr: 'Précédent', en: 'Back' },
   goToField: { fr: 'Aller au champ', en: 'Go to the field' },
+  display: { fr: 'Affichage', en: 'Display' },
+  zoom: { fr: 'Zoom', en: 'Zoom' },
+  zoomHint: {
+    fr: 'Aussi Cmd/Ctrl + = , - et 0.',
+    en: 'Also Cmd/Ctrl + = , - and 0.'
+  },
+  density: { fr: 'Densité', en: 'Density' },
+  densityCompact: { fr: 'Compacte', en: 'Compact' },
+  densityComfortable: { fr: 'Aérée', en: 'Comfortable' },
   dontShowAgain: { fr: 'Ne plus afficher', en: "Don't show again" },
   dismiss: { fr: 'Masquer', en: 'Dismiss' },
   showHiddenNotices: {
