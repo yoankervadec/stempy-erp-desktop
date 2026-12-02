@@ -26,6 +26,24 @@ export const DELETE_HOTKEY = isMac ? 'mod+backspace' : 'mod+delete'
 export const LINE_INSERT_HOTKEY = isMac ? 'mod+shift+enter' : 'ctrl+insert'
 export const LINE_DELETE_HOTKEY = isMac ? 'mod+shift+backspace' : 'ctrl+delete'
 
+/** Back and forward through the pages: the browser keys of each system, as shown. */
+export const BACK_HOTKEY = isMac ? 'mod+[' : 'alt+arrowleft'
+export const FORWARD_HOTKEY = isMac ? 'mod+]' : 'alt+arrowright'
+
+/**
+ * Back (-1), forward (1) or neither (0). Matched on the physical key: "[" is
+ * elsewhere on a French layout, and Option+Left moves by word in a text field
+ * on a Mac (so the Mac keys are Cmd+[ and Cmd+]).
+ */
+export function historyStep(e: KeyboardEvent): -1 | 0 | 1 {
+  if (isMac) {
+    if (!e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return 0
+    return e.code === 'BracketLeft' ? -1 : e.code === 'BracketRight' ? 1 : 0
+  }
+  if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return 0
+  return e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+}
+
 /** Typing in a field: keys that edit text there must keep doing so. */
 export function isEditable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null

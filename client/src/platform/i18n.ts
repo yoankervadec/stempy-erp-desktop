@@ -186,6 +186,9 @@ const TEXTS = {
   copyLines: { fr: 'Copier les lignes', en: 'Copy lines' },
   openRecord: { fr: 'Ouvrir la fiche', en: 'Open record' },
   newOf: { fr: 'Nouveau : {label}', en: 'New {label}' },
+  recent: { fr: 'Récents', en: 'Recent' },
+  goBack: { fr: 'Précédent', en: 'Back' },
+  goForward: { fr: 'Suivant', en: 'Forward' },
   openInNewWindow: { fr: 'Ouvrir dans une nouvelle fenêtre', en: 'Open in a new window' },
   openTableWindow: {
     fr: 'Ouvrir la table dans sa propre fenêtre',

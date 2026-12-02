@@ -10,6 +10,8 @@ import {
 } from '../platform/commands'
 import { describeLink, parseLink, useOpenLink } from '../platform/links'
 import { usePersonalMenu } from '../platform/menu'
+import { useRecentPages } from '../platform/recent'
+import { useLocation, useRouter } from '@tanstack/react-router'
 import { useMeta } from '../platform/meta'
 import { formatHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
@@ -228,6 +230,9 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
   const t = useText()
   const store = useContext(CommandContext)
   const pages = usePageCommands()
+  const { recent } = useRecentPages()
+  const router = useRouter()
+  const { pathname, searchStr } = useLocation()
   const meta = useMeta()
   const openLink = useOpenLink()
   const linkCommand = (query: string): Command | null => {
@@ -245,7 +250,18 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
 
   const open = (): void => {
     if (sections) return
+    // The pages opened last come first: the way back to what one was doing.
+    const here = `${pathname}${searchStr}`
+    const recentCommands: Command[] = recent
+      .filter((r) => r.path !== here)
+      .slice(0, 8)
+      .map((r) => ({
+        id: `recent:${r.path}`,
+        label: r.label,
+        run: () => router.history.push(r.path)
+      }))
     setSections([
+      { title: t('recent'), commands: recentCommands },
       { title: t('commandsThisPage'), commands: store?.current() ?? [] },
       { title: t('commandsGoTo'), commands: pages },
       { title: t('commandsApp'), commands: appCommands }

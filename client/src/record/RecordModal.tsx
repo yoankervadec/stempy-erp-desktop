@@ -1,7 +1,8 @@
 import { Group, Modal, ScrollArea, Text } from '@mantine/core'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
+import { useRecentPages } from '../platform/recent'
 import { useIsTopModal } from '../platform/modalStack'
 import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
 import { SaveDot } from '../shell/SaveDot'
@@ -12,6 +13,15 @@ import { CommandLayer } from '../shell/CommandBar'
 import { ActionBar } from '../shell/Page'
 import classes from './RecordModal.module.css'
 import { RecordView } from './RecordView'
+
+/** Adds a record to the recent pages while its modal is open. */
+function RememberRecent({ path, label }: { path: string; label: string }): null {
+  const { remember } = useRecentPages()
+  useEffect(() => {
+    remember(path, label)
+  }, [remember, path, label])
+  return null
+}
 
 /**
  * A record in a modal: every record opens this way (record/RecordStack.tsx), over
@@ -87,6 +97,10 @@ export function RecordModal({
             // Only the front modal: one Escape closes one modal.
             closeOnEscape={top && !asking}
           >
+            {/* Recent pages: a stored record, once its title is in (not while it loads). */}
+            {id != null && title !== resource.labelOne && (
+              <RememberRecent path={`/r/${resource.key}/${id}`} label={title} />
+            )}
             <CommandLayer
               actions={actions}
               level="modal"

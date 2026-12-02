@@ -1,9 +1,10 @@
 import { Anchor, Box, Button, Divider, Group, Text } from '@mantine/core'
 import { useLocation } from '@tanstack/react-router'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useEffect, type ReactNode } from 'react'
 import type { Command } from '../platform/commands'
 import { formatHotkey } from '../platform/hotkeys'
 import { isLinkable, useCopyLink } from '../platform/links'
+import { useRecentPages } from '../platform/recent'
 import { usePersonalMenu } from '../platform/menu'
 import { useText } from '../platform/useText'
 import { CommandLayer } from './CommandBar'
@@ -112,6 +113,12 @@ export function Page({
   const menu = usePersonalMenu()
   const { pathname, searchStr } = useLocation()
   const copyLink = useCopyLink()
+  // Recent pages: this one, once it has a name (not the home page, not a table window).
+  const { remember } = useRecentPages()
+  const recentLabel = typeof title === 'string' && !bare && pathname !== '/' ? title : null
+  useEffect(() => {
+    if (recentLabel && isLinkable(pathname)) remember(`${pathname}${searchStr}`, recentLabel)
+  }, [recentLabel, pathname, searchStr, remember])
   // A link to what is on screen; named after the page when its title is plain text.
   const linkCommand: Command[] = isLinkable(pathname)
     ? [

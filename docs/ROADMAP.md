@@ -110,7 +110,10 @@ packaging for distribution.
       It opens a blank record in a modal over the current one; once created (its
       first autosave), it becomes the picker's value. Not in filters.
 - [ ] **GL manual journal entry** override (API_GUIDE section 9).
-- [ ] **Recent pages and back / forward** history (Alt+Left / Alt+Right).
+- [x] **Back / forward and recent pages:** Cmd+[ / Cmd+] (macOS), Alt+Left /
+      Alt+Right (Windows), the mouse's side buttons, a Go menu and the command bar;
+      not over an open record. The last 20 pages and records opened (per user and
+      company, in the preferences) come first in the command bar and on Home.
 - [ ] **Density and zoom** setting per user (text size, row height).
 - [ ] **Notifications bar** for non-blocking warnings (stored-draft warnings first).
 

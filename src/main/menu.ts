@@ -25,6 +25,9 @@ const TEXTS = {
     view: 'View',
     commandBar: 'Search Pages and Commands...',
     home: 'Home',
+    go: 'Go',
+    back: 'Back',
+    forward: 'Forward',
     filters: 'Show or Hide Filters',
     refresh: 'Refresh',
     pinMenu: 'Pin or Unpin the Menu Bar',
@@ -47,6 +50,9 @@ const TEXTS = {
     view: 'Présentation',
     commandBar: 'Rechercher des pages et des commandes...',
     home: 'Accueil',
+    go: 'Aller',
+    back: 'Précédent',
+    forward: 'Suivant',
     filters: 'Afficher ou masquer les filtres',
     refresh: 'Actualiser',
     pinMenu: 'Épingler ou détacher la barre de menus',
@@ -139,7 +145,6 @@ export function installMenu(state: MenuState): void {
       label: t.view,
       submenu: [
         item(t.commandBar, 'commandBar', { ...signedIn, accelerator: 'CmdOrCtrl+K' }),
-        item(t.home, 'home', { ...signedIn, accelerator: 'CmdOrCtrl+Shift+H' }),
         { type: 'separator' },
         item(t.filters, 'page:filters', { ...signedIn, accelerator: 'Shift+F3' }),
         item(t.refresh, 'page:refresh', { ...signedIn, accelerator: 'F5' }),
@@ -158,6 +163,16 @@ export function installMenu(state: MenuState): void {
               { role: 'toggleDevTools', label: t.devTools }
             ] as MenuItemConstructorOptions[])
           : [])
+      ]
+    },
+    {
+      // Back and forward through the pages, with each system's browser keys.
+      label: t.go,
+      submenu: [
+        item(t.back, 'back', { ...signedIn, accelerator: mac ? 'Cmd+[' : 'Alt+Left' }),
+        item(t.forward, 'forward', { ...signedIn, accelerator: mac ? 'Cmd+]' : 'Alt+Right' }),
+        { type: 'separator' },
+        item(t.home, 'home', { ...signedIn, accelerator: 'CmdOrCtrl+Shift+H' })
       ]
     },
     { role: 'windowMenu', label: t.window }
