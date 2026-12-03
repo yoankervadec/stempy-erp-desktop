@@ -159,6 +159,20 @@ packaging for distribution.
   - [x] The access screens autosave too (role permissions, members), through
         `platform/useAutosave.ts`: shortly after each change, one write at a time,
         a refused change kept with its error until changed or discarded.
+  - [x] **Editable filters and NAV filter syntax** (`list/filterExpression.ts`). A
+        filter in the pane opens again on a click (its form, prefilled). The pane's
+        Advanced mode (kept per user) types each filter as NAV text: `a|b`, `a&b`,
+        `<>a`, `a..b`, `..b`, `>a`, `*a*`, `a*`, `''`, `'quoted'`, grouping, and
+        dates `t`, `t-7`, `t+1m`, `cw` / `cm` / `cy`, `2026-12`, `2026`, `15`, `12-24`.
+        The client reads it and sends the server's `and` / `or` / `not` conditions;
+        a reference is typed by its target's title (a customer number), looked up
+        first (at most 100 matches). Kept as text in saved views, so `t` is the day
+        the list is opened. Wildcards elsewhere (`w*od`, `*ood`, `wo?d`) are sent as
+        `like` once `/meta` offers it on the field (see Server asks); until then
+        they are refused with a message saying so.
+  - [x] **Cheatsheets** (`shell/HelpSheets.tsx`): keyboard shortcuts (Help menu,
+        Cmd/Ctrl+/, command bar), listing the screen's own shortcuts first; filter
+        syntax (Help menu, command bar, the filter pane's "?").
 
 ## Phase 2: NAV ergonomics (mostly needs the server)
 
@@ -232,6 +246,7 @@ the server's ARCHITECTURE.md when it is picked up.
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
 | Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
 | Quick entry | `quickEntry: false` on fields Enter should skip (header fields and line columns), `true` on a multi-line text that should be a stop. The client reads it already (`MetaField.quickEntry`). E.g. an invoice's credited invoice, a customer's address line 2. |
+| Filter patterns | A `like` operator for string fields, so a typed filter can put wildcards anywhere (`w*od`, `*ood`, `wo?d`). Value: a pattern where `*` is any run of characters, `?` exactly one, and `\` takes the next character literally (`\*`, `\?`, `\\`); everything else is literal, `%` and `_` included. Server side: add `LIKE("like")` to `Operator`, offer it on `STRING` in `FieldType` (so `/meta` lists it in `operators`), and in `QueryTranslator` turn the pattern into SQL `LIKE ? ESCAPE '!'`: `*` -> `%`, `?` -> `_`, then escape `!`, `%`, `_` as `escapeLike` does; case-insensitive like `contains`. Errors: `INVALID_VALUE` for a non-string or a trailing lone `\`. The client already sends it for any field whose `operators` list `like`; until then `*x*` and `x*` go as `contains` / `startsWith` and other patterns are refused with a message. |
 | Presentation | The client opens every record in a modal now: `presentation` in `/meta` can go (or stay ignored). |
 | Report money | `currencyField` on report columns and figures (a path in the answer, e.g. `currency`): the GL reports answer `"currency": "CAD"` but amounts show as plain numbers until a column names it. |
 | Report lookups | String params that name a record (`accountNo`, `dimension`, `value`) could say what they look up, e.g. `lookup: { resource: "glAccount", field: "accountNo" }`, so the form offers a picker instead of a free text box. |

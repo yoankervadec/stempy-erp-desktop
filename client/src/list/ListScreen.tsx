@@ -15,7 +15,7 @@ import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-
 import { useBlocker } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
-import { queryList, sortOrDefault } from '../api/query'
+import { sortOrDefault } from '../api/query'
 import type { Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
 import { useRecordStack } from '../record/recordStackContext'
 import { isTableWindow, openWindow } from '../platform/windowKind'
@@ -24,7 +24,7 @@ import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
 import { gridCommands } from '../grid/gridCommands'
 import { alignOf, formatValue } from '../platform/format'
 import { resourcePageId } from '../platform/menu'
-import { useLanguage } from '../platform/meta'
+import { useLanguage, useMeta } from '../platform/meta'
 import { isBoolean, usePreference } from '../platform/preferences'
 import { useSessionInfo } from '../platform/session'
 import { useText } from '../platform/useText'
@@ -33,6 +33,8 @@ import { ErrorAlert } from '../shell/ErrorAlert'
 import { Page, type ActionGroups } from '../shell/Page'
 import { ColumnsPanel } from './ColumnsPanel'
 import { FilterPane } from './FilterPane'
+import { FilterError, localToday, type Plan } from './filterExpression'
+import { queryFiltered } from './filterLookup'
 import type { ViewsControl } from './ViewsSection'
 import {
   EMPTY_VIEWS,
@@ -68,7 +70,7 @@ import {
   filterableFields,
   filterChoices,
   MAX_FILTERS,
-  toWhere,
+  toPlan,
   type AppliedFilter,
   type FilterChoice
 } from './filters'
@@ -153,8 +155,19 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
     setOffset(0)
   }
 
-  const spec: QuerySpec = {
-    where: toWhere(filters),
+  // The filters as conditions: an expression that cannot be read (a saved view
+  // the resource has changed under) stops the list with its message.
+  const meta = useMeta()
+  const today = localToday()
+  const planned = useMemo((): { plan?: Plan; error?: string } => {
+    try {
+      return { plan: toPlan(resource, filters, { today, resources: meta.resources }) }
+    } catch (e) {
+      return { error: e instanceof FilterError ? t(e.key, e.params) : String(e) }
+    }
+  }, [resource, filters, today, meta.resources, t])
+
+  const spec: Omit<QuerySpec, 'where'> = {
     sort: sortOrDefault(
       resource,
       sorting.map((s) => ({ field: s.id, dir: s.desc ? 'desc' : 'asc' }))
@@ -164,8 +177,10 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
   }
 
   const list = useQuery({
-    queryKey: ['list', resource.key, spec],
-    queryFn: () => queryList(resource, spec),
+    queryKey: ['list', resource.key, spec, planned.plan ?? null],
+    queryFn: () =>
+      queryFiltered(resource, meta.resources, spec, planned.plan, (e) => t(e.key, e.params)),
+    enabled: !planned.error,
     placeholderData: keepPreviousData
   })
 
@@ -501,6 +516,11 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
         />
       )}
       <Stack gap="sm" className={classes.content}>
+        {planned.error && (
+          <Alert color="red" p="xs">
+            {planned.error}
+          </Alert>
+        )}
         {list.isError && <ErrorAlert error={list.error} onRetry={() => list.refetch()} />}
 
         {editor.problems.length > 0 && (

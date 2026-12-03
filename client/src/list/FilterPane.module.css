@@ -24,6 +24,31 @@
 .filterText {
   flex: 1;
   min-width: 0;
+  text-align: left;
+}
+
+/* A row opens for change on a click. */
+.filterText:hover:not(:disabled) {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/* Advanced: the field over its typed expression. */
+.expression {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 6px 8px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.expression input {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* Simple / Advanced, and the syntax help. */
+.mode {
+  padding: 6px 4px 6px 8px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
 }
 
 .form {

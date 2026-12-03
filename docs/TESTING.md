@@ -22,6 +22,7 @@ the client's own logic, where a mistake would be silent:
 | `platform/format.test.ts` | formatting: exact decimals, money, dates never shifted by the time zone |
 | `platform/useAutosave.test.ts` | autosave timing: debounce, one write at a time, refused changes not resent |
 | `platform/hotkeys.test.ts` | back / forward keys per system |
+| `list/filterExpression.test.ts` | typed filters: reading, dates, the conditions sent, lookups, guided filters written back as text |
 | `platform/diagnostics.test.ts` | which errors offer "Copy details", the note an error gives |
 | `src/main/log.test.ts` | the log file: line format, rotation to two files, failed requests kept |
 
@@ -46,6 +47,11 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   a pasted deep link. It needs the dev data (customers, invoices, GL postings).
 - `e2e/focus.spec.ts` is read-only: where the focus goes when a list, a record,
   a stacked record, the command bar and a report open and close.
+- `e2e/filters.spec.ts` is read-only: a guided filter opened again and changed,
+  typed filters (or, wildcards, empty, a refused one), a reference typed by its
+  number, a pattern the server cannot take yet, both cheatsheets. It puts the
+  pane back in Simple mode. Needs customers CA000001 and
+  CA000002.
 - `e2e/diagnostics.spec.ts` is read-only (one GET on a path the server lacks):
   "Copy Diagnostics" from the command bar and the Help menu, and the log file
   (sign-in and requests in it, never the password).

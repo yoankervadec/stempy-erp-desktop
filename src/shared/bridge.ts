@@ -110,6 +110,9 @@ export type MenuCommand =
   | 'customizeMenu'
   | 'changePassword'
   | 'signOut'
+  /** Help: the cheatsheets. */
+  | 'shortcuts'
+  | 'filterSyntax'
   /** Help > Copy Diagnostics was done by the main process: say so. */
   | 'diagnosticsCopied'
   | `page:${string}`

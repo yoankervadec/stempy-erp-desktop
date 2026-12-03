@@ -1,5 +1,6 @@
 import type { FilterNode, MetaField, MetaResource, OperatorName } from '../api/types'
 import type { TextKey } from '../platform/i18n'
+import { compileExpression, type FilterContext, type Plan } from './filterExpression'
 
 /** The server's limit on conditions in one QUERY (API_GUIDE section 6). */
 export const MAX_FILTERS = 20
@@ -10,13 +11,21 @@ export const MAX_FILTERS = 20
  */
 export type FilterChoice = Exclude<OperatorName, 'isNull'> | 'isEmpty' | 'isNotEmpty'
 
-/** One applied condition, with the text to show for its value. */
+/**
+ * One applied condition, with the text to show for its value. "expression": a
+ * filter typed as text (filterExpression.ts); its value is that text.
+ */
 export interface AppliedFilter {
   id: string
   field: string
-  choice: FilterChoice
+  choice: FilterChoice | 'expression'
   value: unknown
   display: string
+}
+
+/** A filter written as text, as the advanced mode shows and edits it. */
+export function expressionFilter(id: string, field: string, text: string): AppliedFilter {
+  return { id, field, choice: 'expression', value: text, display: text }
 }
 
 /** What the user may pick for a field: the server's operators, minus what has no editor yet. */
@@ -48,6 +57,7 @@ const CHOICE_LABELS: Record<FilterChoice, TextKey> = {
   in: 'op.in',
   contains: 'op.contains',
   startsWith: 'op.startsWith',
+  like: 'op.like',
   isEmpty: 'op.isEmpty',
   isNotEmpty: 'op.isNotEmpty'
 }
@@ -77,17 +87,117 @@ export function needsValue(choice: FilterChoice): boolean {
   return choice !== 'isEmpty' && choice !== 'isNotEmpty'
 }
 
-function toCondition(f: AppliedFilter): FilterNode {
+function toCondition(f: AppliedFilter & { choice: FilterChoice }): FilterNode {
   if (f.choice === 'isEmpty') return { field: f.field, op: 'isNull', value: true }
   if (f.choice === 'isNotEmpty') return { field: f.field, op: 'isNull', value: false }
   return { field: f.field, op: f.choice, value: f.value }
 }
 
-/** The QUERY "where": every condition must hold. */
-export function toWhere(filters: AppliedFilter[]): FilterNode | undefined {
-  if (filters.length === 0) return undefined
-  if (filters.length === 1) return toCondition(filters[0])
-  return { and: filters.map(toCondition) }
+/**
+ * The QUERY "where", every filter holding, before its lookups (a reference typed
+ * by its title). Throws a FilterError for an expression that cannot be read.
+ */
+export function toPlan(
+  resource: MetaResource,
+  filters: AppliedFilter[],
+  ctx: FilterContext
+): Plan | undefined {
+  const parts: Plan[] = []
+  for (const f of filters) {
+    if (f.choice !== 'expression') {
+      parts.push(toCondition(f as AppliedFilter & { choice: FilterChoice }))
+      continue
+    }
+    const field = resource.fields.find((x) => x.name === f.field)
+    if (!field) continue
+    const plan = compileExpression(field, String(f.value ?? ''), ctx)
+    if (plan) parts.push(plan)
+  }
+  if (parts.length === 0) return undefined
+  return parts.length === 1 ? parts[0] : { and: parts }
+}
+
+/** Characters that mean something in an expression: a value holding one is quoted. */
+const SPECIAL = /[|&()*?'@<>=]|\.\.|^\s|\s$/
+
+function quoted(text: string): string {
+  return SPECIAL.test(text) || text === '' ? `'${text.replaceAll("'", "''")}'` : text
+}
+
+/** A timestamp as local "YYYY-MM-DD HH:MM", which the expression reads back. */
+function localMinute(iso: string): string {
+  const d = new Date(iso)
+  const p = (n: number): string => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** A "like" pattern as typed text: its wildcards as they are, escaped characters quoted. */
+function likeExpression(pattern: string): string {
+  let out = ''
+  let literal = ''
+  const flush = (): void => {
+    if (literal) out += quoted(literal)
+    literal = ''
+  }
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]
+    if (ch === '\\' && i + 1 < pattern.length) literal += pattern[++i]
+    else if (ch === '*' || ch === '?') {
+      flush()
+      out += ch
+    } else literal += ch
+  }
+  flush()
+  return out
+}
+
+/**
+ * A filter as the text the advanced mode shows: a guided filter written as an
+ * expression meaning the same. A reference is named by its title (as shown),
+ * an enum by its label.
+ */
+export function toExpression(field: MetaField, f: AppliedFilter): string {
+  if (f.choice === 'expression') return String(f.value ?? '')
+  const one = (v: unknown, shown?: string): string => {
+    if (field.type === 'reference' || field.type === 'boolean') return quoted(shown ?? String(v))
+    if (field.type === 'enum') {
+      return quoted(field.values?.find((e) => e.value === v)?.label ?? String(v))
+    }
+    if (field.type === 'timestamp' && typeof v === 'string') return localMinute(v)
+    return quoted(String(v))
+  }
+  const v = f.value
+  switch (f.choice) {
+    case 'isEmpty':
+      return "''"
+    case 'isNotEmpty':
+      return "<>''"
+    case 'equals':
+      return one(v, f.display)
+    case 'notEquals':
+      return `<>${one(v, f.display)}`
+    case 'greaterThan':
+      return `>${one(v, f.display)}`
+    case 'greaterThanOrEquals':
+      return `>=${one(v, f.display)}`
+    case 'lessThan':
+      return `<${one(v, f.display)}`
+    case 'lessThanOrEquals':
+      return `<=${one(v, f.display)}`
+    case 'in': {
+      const values = Array.isArray(v) ? v : []
+      const shown = f.display.split(', ')
+      return values
+        .map((x, i) => one(x, values.length === shown.length ? shown[i] : undefined))
+        .join('|')
+    }
+    case 'contains':
+      return `*${quoted(String(v))}*`
+    case 'startsWith':
+      return `${quoted(String(v))}*`
+    case 'like':
+      return likeExpression(String(v))
+  }
 }
 
 /**
