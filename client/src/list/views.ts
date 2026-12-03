@@ -12,7 +12,8 @@ import { filterableFields, filterChoices, type AppliedFilter, type FilterChoice 
 
 export interface SavedFilter {
   field: string
-  choice: FilterChoice
+  /** "expression": typed as text, kept as text ("t" stays today). */
+  choice: FilterChoice | 'expression'
   value?: unknown
   display: string
 }
@@ -64,7 +65,9 @@ export function readViews(resource: MetaResource, stored: ListViews): ListViews 
         typeof f.field === 'string' &&
         typeof f.display === 'string' &&
         fields.has(f.field) &&
-        filterChoices(fields.get(f.field)!).includes(f.choice as FilterChoice)
+        (f.choice === 'expression'
+          ? typeof f.value === 'string'
+          : filterChoices(fields.get(f.field)!).includes(f.choice as FilterChoice))
     )
     const sort = Array.isArray(v.sort)
       ? v.sort.filter(

@@ -53,13 +53,13 @@ test('Help > Copy Diagnostics works from the application menu', async () => {
     const help = Menu.getApplicationMenu()?.items.find((i) => i.role === 'help')
     return help?.submenu?.items.map((i) => i.label) ?? []
   })
-  expect(labels.length).toBe(2)
+  expect(labels).toContain('Copy Diagnostics')
   await app.evaluate(({ clipboard }) => clipboard.writeText(''))
   await page.bringToFront()
   await app.evaluate(({ BrowserWindow, Menu }) => {
     BrowserWindow.getAllWindows()[0].focus()
     const help = Menu.getApplicationMenu()?.items.find((i) => i.role === 'help')
-    help?.submenu?.items[0].click()
+    help?.submenu?.items.find((i) => i.label === 'Copy Diagnostics')?.click()
   })
   await expect.poll(() => clipboardText(app)).toMatch(/^Stempy ERP diagnostics/)
 })

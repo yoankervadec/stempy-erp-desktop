@@ -16,15 +16,39 @@ export interface FilterValue {
 interface Props {
   field: MetaField
   choice: FilterChoice
+  /** The value it starts with: a filter being edited. */
+  initial?: unknown
   /** null: nothing valid entered yet. */
   onChange: (value: FilterValue | null) => void
 }
 
+/** A stored value as the text input holds it (datetime-local: local wall time). */
+function rawOf(field: MetaField, value: unknown): string {
+  if (value === undefined || value === null || Array.isArray(value)) return ''
+  if (field.type === 'timestamp' && typeof value === 'string') {
+    const d = new Date(value)
+    if (Number.isNaN(d.getTime())) return ''
+    const p = (n: number): string => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+  return String(value)
+}
+
 /** The value editor for one field and operator. Remount it (key) when either changes. */
-export function FilterValueInput({ field, choice, onChange }: Props): React.JSX.Element | null {
+export function FilterValueInput({
+  field,
+  choice,
+  initial,
+  onChange
+}: Props): React.JSX.Element | null {
   const t = useText()
   const language = useLanguage()
-  const [raw, setRaw] = useState('')
+  const [raw, setRaw] = useState(() => rawOf(field, initial))
+  const list = Array.isArray(initial) ? initial.map(String) : undefined
+  const one =
+    initial === undefined || initial === null || Array.isArray(initial)
+      ? undefined
+      : String(initial)
   const [invalid, setInvalid] = useState(false)
   const label = t('value')
   const show = (value: unknown): string => formatValue(field, value, undefined, language)
@@ -36,6 +60,7 @@ export function FilterValueInput({ field, choice, onChange }: Props): React.JSX.
       return (
         <MultiSelect
           label={label}
+          defaultValue={list}
           data={(field.values ?? []).map((v) => ({ value: v.value, label: v.label }))}
           onChange={(values) =>
             onChange(values.length ? { value: values, display: values.map(show).join(', ') } : null)
@@ -47,6 +72,7 @@ export function FilterValueInput({ field, choice, onChange }: Props): React.JSX.
     return (
       <TagsInput
         label={label}
+        defaultValue={list}
         description={t('valuesHint')}
         maxTags={100}
         error={invalid ? t('invalidValue') : undefined}
@@ -67,6 +93,7 @@ export function FilterValueInput({ field, choice, onChange }: Props): React.JSX.
       return (
         <Select
           label={label}
+          defaultValue={one}
           data={(field.values ?? []).map((v) => ({ value: v.value, label: v.label }))}
           onChange={(v) => onChange(v == null ? null : { value: v, display: show(v) })}
           comboboxProps={{ withinPortal: false }}
@@ -76,6 +103,7 @@ export function FilterValueInput({ field, choice, onChange }: Props): React.JSX.
       return (
         <Select
           label={label}
+          defaultValue={one}
           data={[
             { value: 'true', label: t('yes') },
             { value: 'false', label: t('no') }

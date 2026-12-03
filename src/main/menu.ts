@@ -39,6 +39,8 @@ const TEXTS = {
     reload: 'Reload',
     window: 'Window',
     help: 'Help',
+    shortcuts: 'Keyboard Shortcuts',
+    filterSyntax: 'Filter Syntax',
     copyDiagnostics: 'Copy Diagnostics',
     showLogFile: 'Show Log File'
   },
@@ -71,6 +73,8 @@ const TEXTS = {
     reload: 'Recharger',
     window: 'Fenêtre',
     help: 'Aide',
+    shortcuts: 'Raccourcis clavier',
+    filterSyntax: 'Syntaxe des filtres',
     copyDiagnostics: 'Copier les diagnostics',
     showLogFile: 'Afficher le fichier journal'
   }
@@ -199,6 +203,9 @@ export function installMenu(state: MenuState): void {
       role: 'help',
       label: t.help,
       submenu: [
+        item(t.shortcuts, 'shortcuts', { ...signedIn, accelerator: 'CmdOrCtrl+/' }),
+        item(t.filterSyntax, 'filterSyntax', signedIn),
+        { type: 'separator' },
         { label: t.copyDiagnostics, click: state.copyDiagnostics },
         { label: t.showLogFile, click: state.showLogFile }
       ]

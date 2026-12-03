@@ -269,6 +269,8 @@ export type OperatorName =
   | 'in'
   | 'contains'
   | 'startsWith'
+  /** Not sent by the server yet (asked for in docs/ROADMAP.md): `*` any run, `?` one character, `\` escapes. */
+  | 'like'
   | 'isNull'
 
 export interface EnumValue {

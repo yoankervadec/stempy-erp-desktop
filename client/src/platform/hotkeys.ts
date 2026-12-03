@@ -12,7 +12,16 @@ const NAMES: Record<string, string> = {
   delete: 'Delete',
   backspace: 'Backspace',
   enter: 'Enter',
-  escape: 'Esc'
+  escape: 'Esc',
+  arrowup: 'Up',
+  arrowdown: 'Down',
+  arrowleft: 'Left',
+  arrowright: 'Right',
+  pageup: 'Page Up',
+  pagedown: 'Page Down',
+  home: 'Home',
+  end: 'End',
+  insert: 'Insert'
 }
 
 /** Delete a record: Ctrl+Delete as in NAV; a Mac keyboard's Delete key is Backspace. */

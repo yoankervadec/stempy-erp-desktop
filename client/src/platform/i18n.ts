@@ -205,6 +205,36 @@ const TEXTS = {
     en: 'Show hidden warnings again'
   },
   goForward: { fr: 'Suivant', en: 'Forward' },
+  filterSyntax: {
+    fr: 'Filtre illisible : {text}. Mettez une valeur entre apostrophes pour la prendre telle quelle.',
+    en: "Can't read this filter: {text}. Put a value in single quotes to take it as typed."
+  },
+  filterBadValue: {
+    fr: '{text} : valeur invalide pour {field}',
+    en: '{text} is not a valid {field}'
+  },
+  filterNotOffered: {
+    fr: '{field} ne peut pas être filtré ainsi : {text}',
+    en: '{field} cannot be filtered this way: {text}'
+  },
+  filterWildcard: {
+    fr: '{text} : utilisez texte* (commence par) ou *texte* (contient), sur un champ texte',
+    en: '{text}: use text* (starts with) or *text* (contains), on a text field'
+  },
+  filterNeedsServer: {
+    fr: "{text} : un * ou un ? à cet endroit demande une mise à jour du serveur. Pour l'instant : texte* ou *texte*.",
+    en: '{text}: a * or ? there needs a server update. For now: text* or *text*.'
+  },
+  filterTooManyMatches: {
+    fr: 'Plus de {max} fiches correspondent à {text} : précisez le filtre.',
+    en: 'More than {max} records match {text}: narrow the filter down.'
+  },
+  filterModeSimple: { fr: 'Simple', en: 'Simple' },
+  filterModeAdvanced: { fr: 'Avancé', en: 'Advanced' },
+  filterMode: { fr: 'Mode de saisie des filtres', en: 'How filters are entered' },
+  editFilter: { fr: 'Modifier le filtre', en: 'Edit filter' },
+  filterHelp: { fr: 'Syntaxe des filtres', en: 'Filter syntax' },
+  keyboardShortcuts: { fr: 'Raccourcis clavier', en: 'Keyboard shortcuts' },
   copyDiagnostics: { fr: 'Copier les diagnostics', en: 'Copy diagnostics' },
   copyDetails: { fr: 'Copier les détails', en: 'Copy details' },
   diagnosticsCopied: {
@@ -292,6 +322,7 @@ const TEXTS = {
   'op.isNotEmpty': { fr: "n'est pas vide", en: 'is not empty' },
   // Dates and times read better as before / after.
   'op.date.greaterThan': { fr: 'après le', en: 'after' },
+  'op.like': { fr: 'correspond au modèle', en: 'matches' },
   'op.date.greaterThanOrEquals': { fr: 'depuis le', en: 'on or after' },
   'op.date.lessThan': { fr: 'avant le', en: 'before' },
   'op.date.lessThanOrEquals': { fr: "jusqu'au", en: 'on or before' }

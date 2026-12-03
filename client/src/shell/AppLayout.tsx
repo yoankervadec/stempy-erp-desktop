@@ -28,6 +28,8 @@ import classes from './AppLayout.module.css'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { CommandBar } from './CommandBar'
 import { CustomizeMenu } from './CustomizeMenu'
+import { openHelp } from '../platform/help'
+import { HelpSheets } from './HelpSheets'
 import { RecordStackProvider } from '../record/RecordStack'
 
 function showError(error: unknown, requestIdLabel: string): void {
@@ -273,6 +275,7 @@ function TableWindowLayout(): React.JSX.Element {
   return (
     <CommandContext.Provider value={commands}>
       <TableWindowHotkeys />
+      <HelpSheets />
       <RecordStackProvider>
         <Outlet />
       </RecordStackProvider>
@@ -296,6 +299,8 @@ function TableWindowHotkeys(): null {
         else if (command === 'zoomIn') stepZoom(1)
         else if (command === 'zoomOut') stepZoom(-1)
         else if (command === 'zoomReset') stepZoom(0)
+        else if (command === 'shortcuts') openHelp('shortcuts')
+        else if (command === 'filterSyntax') openHelp('filters')
         else if (command === 'diagnosticsCopied')
           notifications.show({ message: t('diagnosticsCopied') })
       }),
@@ -390,6 +395,8 @@ function MainLayout(): React.JSX.Element {
       zoomOut: () => stepZoom(-1),
       zoomReset: () => stepZoom(0),
       diagnosticsCopied: () => notifications.show({ message: t('diagnosticsCopied') }),
+      shortcuts: () => openHelp('shortcuts'),
+      filterSyntax: () => openHelp('filters'),
       signOut: () => void logout()
     }
   })
@@ -435,6 +442,13 @@ function MainLayout(): React.JSX.Element {
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
     {
+      id: 'app:shortcuts',
+      label: t('keyboardShortcuts'),
+      hotkey: 'mod+/',
+      run: () => openHelp('shortcuts')
+    },
+    { id: 'app:filterSyntax', label: t('filterHelp'), run: () => openHelp('filters') },
+    {
       id: 'app:copyDiagnostics',
       label: t('copyDiagnostics'),
       run: () => void copyDiagnostics(t('diagnosticsCopied'))
@@ -448,6 +462,7 @@ function MainLayout(): React.JSX.Element {
   return (
     <CommandContext.Provider value={commands}>
       <CustomizeMenuContext.Provider value={customize}>
+        <HelpSheets />
         <AppShell
           header={{ height: pinned ? HEADER_HEIGHT + BAR_HEIGHT : HEADER_HEIGHT }}
           padding={0}
