@@ -321,6 +321,15 @@ const TEXTS = {
   },
   tooManyViews: { fr: 'Au plus {max} vues', en: 'At most {max} views' },
   ok: { fr: 'OK', en: 'OK' },
+  presets: { fr: 'Paramètres enregistrés', en: 'Saved parameters' },
+  presetNone: { fr: 'Aucun', en: 'None' },
+  presetName: { fr: 'Nom des paramètres', en: 'Name of the parameters' },
+  deletePresetTitle: { fr: 'Supprimer ces paramètres?', en: 'Delete these parameters?' },
+  deletePresetBody: {
+    fr: 'Les paramètres « {name} » seront supprimés.',
+    en: 'The parameters "{name}" will be deleted.'
+  },
+  tooManyPresets: { fr: 'Au plus {max} jeux de paramètres', en: 'At most {max} sets' },
   'op.equals': { fr: 'est', en: 'is' },
   'op.notEquals': { fr: "n'est pas", en: 'is not' },
   'op.greaterThan': { fr: 'plus grand que', en: 'greater than' },

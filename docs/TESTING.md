@@ -21,6 +21,7 @@ the client's own logic, where a mistake would be silent:
 | `platform/links.test.ts` | deep links: what is a link, round trips |
 | `platform/format.test.ts` | formatting: exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
+| `report/presets.test.ts` | report presets: per company, unreadable or stale values dropped, compared exactly |
 | `fields/paramLookup.test.ts` | param pickers: the conditions narrowing them, dependent params emptied |
 | `platform/useAutosave.test.ts` | autosave timing: debounce, one write at a time, refused changes not resent |
 | `platform/hotkeys.test.ts` | back / forward keys per system |
@@ -62,6 +63,9 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   the preview window, a list saved as a PDF. Needs the server's PDF service.
 - `e2e/unsaved.spec.ts` is read-only (its change is one the server refuses): leaving
   a page with it asks; Cancel stays, Discard leaves; nothing unsaved, no question.
+- `e2e/presets.spec.ts` writes the user's preferences only (on the server): a
+  report's parameters saved, picked back, run, deleted; it removes its own
+  presets afterwards, even on failure.
 - `e2e/diagnostics.spec.ts` is read-only (one GET on a path the server lacks):
   "Copy Diagnostics" from the command bar and the Help menu, and the log file
   (sign-in and requests in it, never the password).

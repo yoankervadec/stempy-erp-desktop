@@ -81,7 +81,13 @@ Missing: emailing a PDF, receipts (POS), packaging for distribution.
       (`fields/paramLookup.ts`). Action dialogs do the same.
   - Not yet seen with real data: indentation and bold headings (the dev chart has
     no heading accounts).
-  - [ ] Saved parameter sets per report (named, like list views).
+  - [x] Saved parameter sets per report (`report/presets.ts`, `report/PresetsBar.tsx`):
+        named, per user, report and company (preference
+        `reportPresets.<report>@<company>`); picking one fills the form without
+        running it (picked again, it puts its values back); Save, Save as,
+        Rename, Delete, "(modified)" when the form differs. Dates are kept as
+        typed: a "this month" set would need relative dates (`t`, `cm`) in report
+        date params, not done.
   - [ ] Drill-down from a row to another report (needs the server, see below).
 - [x] **Row selection and copy** (lists and reports; document lines: "Copy lines" copies all).
   - Selection in `DataGrid`: Shift+arrows / Shift+click for a range of rows,
