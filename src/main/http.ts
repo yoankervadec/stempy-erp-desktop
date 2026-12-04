@@ -1,5 +1,12 @@
 import { randomUUID } from 'crypto'
-import { API_METHODS, type ApiRequest, type ApiResponse } from '../shared/bridge'
+import {
+  API_METHODS,
+  MAX_UPLOAD_BYTES,
+  UPLOAD_TYPES,
+  type ApiRequest,
+  type ApiResponse,
+  type UploadBody
+} from '../shared/bridge'
 import { FILE_TIMEOUT_MS, REQUEST_TIMEOUT_MS, SERVER_URL } from './config'
 import { fileNameFrom } from './fileName'
 import { logRequest } from './log'
@@ -103,11 +110,30 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** One call to the server. Never throws for HTTP errors: the status says what happened. */
-export async function send(request: ApiRequest, server: ServerHeaders): Promise<ApiResponse> {
+/** Refuses a raw body that is not one of the images the server takes, or too large. */
+export function checkUpload(body: UploadBody): void {
+  if (!body || !UPLOAD_TYPES.includes(body.contentType)) {
+    throw new Error(`Upload type not allowed: ${String(body?.contentType)}`)
+  }
+  if (!(body.bytes instanceof Uint8Array) || body.bytes.length > MAX_UPLOAD_BYTES) {
+    throw new Error('Upload body must be bytes, at most 2 MB')
+  }
+}
+
+/**
+ * One call to the server. Never throws for HTTP errors: the status says what happened.
+ * With `raw`, the body is that file instead of the request's JSON.
+ */
+export async function send(
+  request: ApiRequest,
+  server: ServerHeaders,
+  raw?: UploadBody
+): Promise<ApiResponse> {
   checkRequest(request)
+  if (raw) checkUpload(raw)
   const requestId = randomUUID()
   const headers = headersFor(request, server, requestId, 'application/json')
+  if (raw) headers['Content-Type'] = raw.contentType
   const hasBody = request.body !== undefined
 
   const started = Date.now()
@@ -116,7 +142,7 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
     res = await fetch(buildUrl(request), {
       method: request.method,
       headers,
-      body: hasBody ? JSON.stringify(request.body) : undefined,
+      body: raw ? Buffer.from(raw.bytes) : hasBody ? JSON.stringify(request.body) : undefined,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
   } catch (e) {
@@ -144,11 +170,11 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
   }
 }
 
-/** A file the server answered: its bytes and its name. */
+/** A file the server answered: its bytes, its name and type. */
 export interface FileAnswer {
   response: ApiResponse
   /** With a 2xx. */
-  file?: { name: string; bytes: Buffer }
+  file?: { name: string; contentType: string; bytes: Buffer }
 }
 
 /**
@@ -194,5 +220,6 @@ export async function sendFile(request: ApiRequest, server: ServerHeaders): Prom
   }
   if (!ok) return { response }
   const name = fileNameFrom(res.headers.get('Content-Disposition')) ?? 'export'
-  return { response, file: { name, bytes } }
+  const contentType = res.headers.get('Content-Type')?.split(';')[0].trim() ?? ''
+  return { response, file: { name, contentType, bytes } }
 }

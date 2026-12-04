@@ -12,14 +12,17 @@ import {
   type ApiRequest,
   type ApiResponse,
   type ClipboardContent,
+  type BytesResult,
   type DownloadResult,
+  type UploadBody,
+  MAX_UPLOAD_BYTES,
   isDownloadTarget,
   type LanguageChoice,
   type SessionInfo,
   type SessionResult
 } from '../shared/bridge'
 import { deliver } from './download'
-import { checkRequest, send, sendFile, type FileAnswer } from './http'
+import { checkRequest, checkUpload, send, sendFile, type FileAnswer } from './http'
 import { log } from './log'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
 
@@ -88,6 +91,21 @@ async function authorized(request: ApiRequest): Promise<ApiResponse> {
     token: current.token,
     companyId: current.info.companyId
   })
+  if (response.status === 401 && session === current) endSession()
+  return response
+}
+
+/** A signed-in call whose body is a file (a logo), with the same 401 handling. */
+async function authorizedUpload(request: ApiRequest, body: UploadBody): Promise<ApiResponse> {
+  checkRequest(request)
+  checkUpload(body)
+  if (!session) return NOT_SIGNED_IN
+  const current = session
+  const response = await send(
+    request,
+    { token: current.token, companyId: current.info.companyId },
+    body
+  )
   if (response.status === 401 && session === current) endSession()
   return response
 }
@@ -251,6 +269,17 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
       if (!answer.file) return { response: answer.response }
       return { response: answer.response, ...(await deliver(answer.file, target, event.sender)) }
     }
+  )
+  handle(IPC.apiFetchBytes, async (request: unknown): Promise<BytesResult> => {
+    const answer = await authorizedFile(request as ApiRequest)
+    if (!answer.file) return { response: answer.response }
+    if (answer.file.bytes.length > MAX_UPLOAD_BYTES)
+      throw new Error('The file is too large to show')
+    const { contentType, bytes } = answer.file
+    return { response: answer.response, file: { contentType, bytes: new Uint8Array(bytes) } }
+  })
+  handle(IPC.apiUpload, (request: unknown, body: unknown) =>
+    authorizedUpload(request as ApiRequest, body as UploadBody)
   )
 
   // Local preferences belong to the signed-in user: none without a session.

@@ -1,14 +1,25 @@
 import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import type { ApiRequest, DownloadTarget } from '../../../src/shared/bridge'
+import { ApiError } from '../api/client'
 import { download } from '../api/download'
 import type { PageAction } from '../shell/Page'
 import { useText } from './useText'
 
 /** The export formats a screen may offer (the server's names). */
-export type ExportFormat = 'xlsx' | 'csv'
+export type ExportFormat = 'xlsx' | 'csv' | 'pdf'
 
-const FORMATS: ExportFormat[] = ['xlsx', 'csv']
+const FORMATS: ExportFormat[] = ['xlsx', 'csv', 'pdf']
+
+/**
+ * A PDF the server cannot make: too many rows for one, or its PDF service is
+ * down. The xlsx is offered instead.
+ */
+export function pdfRefused(e: unknown): boolean {
+  if (!(e instanceof ApiError)) return false
+  const codes = [e.code, ...(e.problem.errors ?? []).map((x) => x.code)]
+  return codes.includes('PDF_UNAVAILABLE') || codes.includes('TOO_MANY_ROWS')
+}
 
 /**
  * What to ask the server for one format: the export request, or null when the
@@ -23,6 +34,8 @@ export interface ExportControl {
   error: unknown
   retry: () => void
   clear: () => void
+  /** A PDF refused (see pdfRefused): the same as an xlsx, opened in Excel. */
+  fallback: { label: string; onClick: () => void } | null
 }
 
 /**
@@ -30,7 +43,7 @@ export interface ExportControl {
  * process saves it (Save dialog) or opens it (Excel). One at a time.
  *
  * `offered`: the formats the screen may export, in the server's names; others
- * (pdf, until printing is built) are left out.
+ * are left out. A PDF is shown in a preview window (print, save) or saved.
  */
 export function useExport(
   offered: readonly string[],
@@ -75,13 +88,23 @@ export function useExport(
     formats.length === 0
       ? []
       : [
+          ...(formats.includes('pdf')
+            ? [
+                {
+                  key: 'print',
+                  label: t('printPreview'),
+                  hotkey: 'mod+p',
+                  disabled: disabled || busy,
+                  onClick: () => void run('pdf', 'preview')
+                }
+              ]
+            : []),
           ...(formats.includes('xlsx')
             ? [
                 {
                   key: 'openInExcel',
                   label: t('openInExcel'),
-                  disabled,
-                  loading: busy,
+                  disabled: disabled || busy,
                   onClick: () => void run('xlsx', 'open')
                 }
               ]
@@ -105,6 +128,10 @@ export function useExport(
     retry: () => {
       if (last) void run(last.format, last.target)
     },
-    clear: () => setError(null)
+    clear: () => setError(null),
+    fallback:
+      last?.format === 'pdf' && formats.includes('xlsx') && pdfRefused(error)
+        ? { label: t('openInExcel'), onClick: () => void run('xlsx', 'open') }
+        : null
   }
 }

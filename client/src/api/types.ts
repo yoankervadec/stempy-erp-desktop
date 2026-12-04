@@ -362,7 +362,15 @@ export interface MetaResource {
   /** Base path of the routes: "/masterdata/products". */
   path: string
   /** Permissions only; a record's state is in its _meta. */
-  can: { read: true; create: boolean; update: boolean; delete: boolean; history: boolean }
+  can: {
+    read: true
+    create: boolean
+    update: boolean
+    delete: boolean
+    history: boolean
+    /** GET {path}/{id}/pdf prints a record (absent on an older server: false). */
+    print?: boolean
+  }
   idField: string
   versionField: string | null
   /** Field naming a row (pickers, modal titles). Falls back to the id field. */

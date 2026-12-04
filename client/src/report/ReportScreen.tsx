@@ -286,7 +286,12 @@ export function ReportScreen({
 
         {otherProblems && <ErrorAlert error={error} onRetry={() => answer.refetch()} />}
         {exporter.error != null && (
-          <ErrorAlert error={exporter.error} onRetry={exporter.retry} onClose={exporter.clear} />
+          <ErrorAlert
+            error={exporter.error}
+            onRetry={exporter.retry}
+            onClose={exporter.clear}
+            alternative={exporter.fallback}
+          />
         )}
 
         {!ran && (

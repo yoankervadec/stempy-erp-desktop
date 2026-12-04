@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { LayoutTab, MetaResource, MetaScreen, ResourceKey, Row } from '../api/types'
+import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
 import { RolePermissionsPanel } from './RolePermissionsPanel'
 
@@ -40,6 +41,11 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
     // role's version) and are written with PATCH { version, permissions }.
     // API_GUIDE section 12.
     tabs: { permissions: RolePermissionsPanel }
+  },
+  company: {
+    // The logo is an image, not a field: GET / PUT (the file as the body, its
+    // type in Content-Type) / DELETE {path}/{id}/logo. CLIENT_UPDATES 2026-12-04.
+    tabs: { logo: LogoPanel }
   }
 }
 

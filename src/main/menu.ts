@@ -30,6 +30,7 @@ const TEXTS = {
     forward: 'Forward',
     filters: 'Show or Hide Filters',
     refresh: 'Refresh',
+    print: 'Print...',
     pinMenu: 'Pin or Unpin the Menu Bar',
     display: 'Display...',
     zoomIn: 'Zoom In',
@@ -64,6 +65,7 @@ const TEXTS = {
     forward: 'Suivant',
     filters: 'Afficher ou masquer les filtres',
     refresh: 'Actualiser',
+    print: 'Imprimer...',
     pinMenu: 'Épingler ou détacher la barre de menus',
     display: 'Affichage...',
     zoomIn: 'Zoom avant',
@@ -135,6 +137,9 @@ export function installMenu(state: MenuState): void {
       label: t.file,
       submenu: [
         { label: t.newWindow, accelerator: 'CmdOrCtrl+Shift+N', click: state.newWindow },
+        { type: 'separator' },
+        // The page's own print: a list's or report's preview, a record's print dialog.
+        item(t.print, 'page:print', { ...signedIn, accelerator: 'CmdOrCtrl+P' }),
         { type: 'separator' },
         { role: 'close', label: t.closeWindow },
         { type: 'separator' },

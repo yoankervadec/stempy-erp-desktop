@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
+import { PrintDialog } from './PrintDialog'
 import { ApiError } from '../api/client'
 import {
   calculateRecord,
@@ -168,6 +169,7 @@ function RecordEditor({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [action, setAction] = useState<{ action: MetaAction; confirm: string | null } | null>(null)
+  const [printing, setPrinting] = useState(false)
   const [tab, setTab] = useState<string | null>('details')
 
   const headerFields = sectionFields(resource)
@@ -544,7 +546,20 @@ function RecordEditor({
       disabled: dirty,
       title: dirty ? t('saveFirst') : undefined,
       onClick: () => setAction(a)
-    }))
+    })),
+    // The server prints what is stored: changes not saved yet would be missing.
+    resource.can.print && !creating && id != null
+      ? [
+          {
+            key: 'print',
+            label: `${t('print')}...`,
+            hotkey: 'mod+p',
+            disabled: dirty,
+            title: dirty ? t('saveFirst') : undefined,
+            onClick: () => setPrinting(true)
+          }
+        ]
+      : []
   ]
 
   const summary = resource.layout.summary
@@ -793,6 +808,9 @@ function RecordEditor({
       >
         {t('deleteBody', { name: titleText || resource.labelOne })}
       </ConfirmDialog>
+      {printing && id != null && (
+        <PrintDialog resource={resource} id={id} title={title} onClose={() => setPrinting(false)} />
+      )}
       {action && (
         <ActionDialog
           action={action.action}

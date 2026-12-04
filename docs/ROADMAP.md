@@ -20,9 +20,7 @@ Built: shell (sign-in, company, language, menu bar, favourites, command bar), li
 row selection and clipboard, override registry (members, role permissions), NAV
 shortcuts and grid cell cursor, unit and e2e tests.
 
-Missing: printing (the server has it since 2026-12-04, see
-`../stempy-erp-server/docs/CLIENT_UPDATES.md`), the company logo override, packaging
-for distribution.
+Missing: emailing a PDF, receipts (POS), packaging for distribution.
 
 ## Phase 0: foundations
 
@@ -191,8 +189,17 @@ for distribution.
       dialog. The main process fetches the file (`api.download`, `src/main/download.ts`),
       named by the server's `Content-Disposition`. A refusal (`TOO_MANY_ROWS`) shows
       as a closable error with Retry.
-- [ ] **Printing:** PDF preview window, print, save, email. Report and list PDFs,
-      `GET {path}/{id}/pdf` where `can.print`, the company's logo tab. Server ready.
+- [x] **Printing.** A PDF opens in a preview window of its own (`src/main/preview.ts`:
+      Chromium's viewer, with its print and save buttons; sandboxed, no bridge,
+      no navigation). Lists and reports: "Print preview" (Cmd/Ctrl+P, File > Print)
+      and PDF in the Export menu; a PDF refused (`TOO_MANY_ROWS`, `PDF_UNAVAILABLE`)
+      offers "Open in Excel". Records whose resource has `can.print` (sales
+      invoices): "Print..." opens a dialog choosing the printout's language (the
+      user's by default), then Preview or Save as PDF (`record/PrintDialog.tsx`).
+      The company's logo is a custom tab (`overrides/LogoPanel.tsx`): shown, uploaded
+      as a raw PUT body (PNG / JPEG, 500 KB checked first), removed after a
+      confirmation.
+  - [ ] Email a PDF (needs the server).
 - [ ] **Bulk actions** on selected rows (post, print).
 - [ ] **Role Center home:** cues (counts that open a filtered list), KPIs, shortcuts.
 - [ ] **FactBoxes:** side panel with related facts on lists and records.
