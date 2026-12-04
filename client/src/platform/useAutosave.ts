@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useUnsavedGuard } from './unsaved'
 
 export interface Autosave {
   /** A write is running. */
@@ -69,6 +70,9 @@ export function useAutosave<T>(
     const timer = setTimeout(() => void run(), delay)
     return () => clearTimeout(timer)
   }, [key, delay, run])
+
+  // Leaving the screen saves what is pending (or asks, if it was refused).
+  useUnsavedGuard({ dirty: () => latest.current.key != null, save: run })
 
   const clearError = useCallback(() => {
     refused.current = null

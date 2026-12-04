@@ -24,6 +24,7 @@ import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platfor
 import { isBoolean, usePreference } from '../platform/preferences'
 import { useSession, useSessionInfo } from '../platform/session'
 import { useText } from '../platform/useText'
+import { UnsavedGuardHost } from './UnsavedGuardHost'
 import classes from './AppLayout.module.css'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { CommandBar } from './CommandBar'
@@ -311,7 +312,12 @@ function TableWindowHotkeys(): null {
 
 export function AppLayout(): React.JSX.Element {
   useDiagnosticsContext()
-  return isTableWindow ? <TableWindowLayout /> : <MainLayout />
+  return (
+    <>
+      {isTableWindow ? <TableWindowLayout /> : <MainLayout />}
+      <UnsavedGuardHost />
+    </>
+  )
 }
 
 function MainLayout(): React.JSX.Element {

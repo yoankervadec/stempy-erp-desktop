@@ -13,7 +13,8 @@ export function ConfirmDialog({
   danger,
   loading,
   onConfirm,
-  onCancel
+  onCancel,
+  zIndex
 }: {
   opened: boolean
   title: string
@@ -23,11 +24,21 @@ export function ConfirmDialog({
   loading?: boolean
   onConfirm: () => void
   onCancel: () => void
+  /** Above every modal, for a question asked from outside them (Mantine's default is 200). */
+  zIndex?: number
 }): React.JSX.Element {
   const t = useText()
   const top = useIsTopModal(opened)
   return (
-    <Modal opened={opened} onClose={onCancel} title={title} centered size="sm" closeOnEscape={top}>
+    <Modal
+      opened={opened}
+      onClose={onCancel}
+      title={title}
+      centered
+      size="sm"
+      closeOnEscape={top}
+      zIndex={zIndex}
+    >
       {/* No page shortcut may act under this question. */}
       {opened && <CommandLayer actions={[]} level="modal" />}
       {typeof children === 'string' ? <Text size="sm">{children}</Text> : children}
