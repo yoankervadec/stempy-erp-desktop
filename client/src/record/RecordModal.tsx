@@ -6,6 +6,7 @@ import { useRecentPages } from '../platform/recent'
 import { returnFocusTo } from '../platform/focus'
 import { useIsTopModal } from '../platform/modalStack'
 import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
+import { useUnsavedGuard } from '../platform/unsaved'
 import { SaveDot } from '../shell/SaveDot'
 import { inlineCollections } from './values'
 import { useText } from '../platform/useText'
@@ -68,6 +69,11 @@ export function RecordModal({
     dirty.current = d
   }, [])
   const saveRef = useRef<(() => Promise<boolean>) | null>(null)
+  // Leaving the page, the company or the language takes this modal away: save first.
+  useUnsavedGuard({
+    dirty: () => dirty.current,
+    save: async () => (saveRef.current ? saveRef.current() : true)
+  })
   // Closing saves what is left (autosave); only a refused save asks before discarding.
   const requestClose = async (): Promise<void> => {
     if (!dirty.current) return onClose()

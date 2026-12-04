@@ -37,8 +37,15 @@ Missing: emailing a PDF, receipts (POS), packaging for distribution.
       the focus back after a command; a record's modal gives it back to what opened
       it (Mantine's return does not run for a modal that unmounts). Covered by
       `e2e/focus.spec.ts`.
-- [ ] **Unsaved-changes guard** on every route change, window close and company switch,
-      not only at quit.
+- [x] **Unsaved-changes guard** (`platform/unsaved.ts`, `shell/UnsavedGuardHost.tsx`).
+      What saves by itself registers a guard: record modals, a list in edit mode,
+      panels on `useAutosave`. Before another page, company or language, or signing
+      out (from anywhere: menus, command bar, links, back / forward), every pending
+      change is saved; what cannot be (refused, a record not complete enough to
+      create) is given up only after one question. Closing or reloading a window
+      asks natively (Leave / Stay) and saves what it can meanwhile. Not covered:
+      another window switching the company (the session follows it at once).
+      Covered by `platform/unsaved.test.ts` and `e2e/unsaved.spec.ts`.
 - [x] **Diagnostics** (`src/main/log.ts`, `src/main/diagnostics.ts`). The main
       process writes `main.log` in the OS's logs folder (macOS
       `~/Library/Logs/<app>`, Windows `%APPDATA%\<app>\logs`), rotated at 1 MB to

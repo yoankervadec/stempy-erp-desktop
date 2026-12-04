@@ -12,7 +12,6 @@ import {
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
-import { useBlocker } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { sortOrDefault } from '../api/query'
@@ -28,8 +27,8 @@ import { useLanguage, useMeta } from '../platform/meta'
 import { isBoolean, usePreference } from '../platform/preferences'
 import { useSessionInfo } from '../platform/session'
 import { useExport } from '../platform/useExport'
+import { useUnsavedGuard } from '../platform/unsaved'
 import { useText } from '../platform/useText'
-import { ConfirmDialog } from '../shell/ConfirmDialog'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import { Page, type ActionGroups } from '../shell/Page'
 import { ColumnsPanel } from './ColumnsPanel'
@@ -197,7 +196,7 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
   // What the grid shows: each row as last saved here, if newer than the list's copy.
   const data = useMemo(() => listRows.map(editor.shown), [listRows, editor.shown])
 
-  // Read by callbacks that must keep their identity (the grid's, the router's blocker).
+  // Read by callbacks that must keep their identity (the grid's, the unsaved guard's).
   const editorRef = useRef(editor)
   useEffect(() => {
     editorRef.current = editor
@@ -214,11 +213,11 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
     if (ed.editing && previous && previous !== key) void ed.saveRow(previous)
   }, [])
 
-  const blocker = useBlocker({
-    shouldBlockFn: () => editorRef.current.dirty,
-    // Default true: refuse every unload (closing the window, quitting), changes or not.
-    enableBeforeUnload: () => editorRef.current.dirty,
-    withResolver: true
+  // Leaving the list (another page, company, language) saves its edited rows first.
+  useUnsavedGuard({
+    dirty: () => editorRef.current.dirty,
+    save: () => editorRef.current.saveAll(),
+    discard: () => editorRef.current.discard()
   })
 
   const leaveEditMode = async (): Promise<void> => {
@@ -670,16 +669,6 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
             }}
           />
         )}
-        <ConfirmDialog
-          opened={blocker.status === 'blocked'}
-          title={t('discardTitle')}
-          confirmLabel={t('discard')}
-          danger
-          onConfirm={() => blocker.proceed?.()}
-          onCancel={() => blocker.reset?.()}
-        >
-          {t('discardBody')}
-        </ConfirmDialog>
       </Stack>
     </Page>
   )
