@@ -136,7 +136,11 @@ Missing: emailing a PDF, receipts (POS), packaging for distribution.
       action dialogs end with "+ New <record>" when `/meta` lets the user create one.
       It opens a blank record in a modal over the current one; once created (its
       first autosave), it becomes the picker's value. Not in filters.
-- [ ] **GL manual journal entry** override (API_GUIDE section 9).
+- [ ] **GL manual journal entry** override (API_GUIDE section 9). Waits on the
+      "Journal entry form" server ask: `/meta` says nothing yet about who may post,
+      and has no words for the form. Decided 2026-12-04: an explicit **Post** button
+      (the one exception to autosave: a posted entry is final), with a confirmation
+      first, and a new `Idempotency-Key` per entry (kept across retries of it).
 - [x] **Back / forward and recent pages:** Cmd+[ / Cmd+] (macOS), Alt+Left /
       Alt+Right (Windows), the mouse's side buttons, a Go menu and the command bar;
       not over an open record. The last 20 pages and records opened (per user and
@@ -269,6 +273,7 @@ server (2026-12-03): lists and records refresh on demand (F5).
 | Navigate | `GET {path}/{id}/entries`: the ledger entries a posted document created, grouped by resource. |
 | Field importance | `importance: promoted\|standard\|additional` per field in a layout section. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
+| Journal entry form | The manual entry (`POST /gl/journal-entries`) described in `/meta`, so the client's override renders it without its own texts, rules or permission check. On the `glJournalEntry` resource, only when the caller holds `gl.journal.post`: `"customCreate": { "name": "manualEntry", "label": "New entry", "fields": [MetaParam...], "lines": { "name": "lines", "min": 2, "max": 1000, "columns": [MetaParam...], "dimensions": true }, "calculate": true, "texts": {...} }`. `label` is the list's button (absent `customCreate`: no button). `fields`: `postingDate` (date, required), `description` (string, 255), in the MetaParam format of actions. `lines.columns`: `accountNo` (string, required, with a `lookup` on `glAccount` / `accountNo` and `where` `isHeading` false, `manualPosting` true, `isEnabled` true), `description`, `debit` and `credit` (decimal, `format: money`, `scale` of the company's currency). `dimensions: true`: each line takes a `dimensions` map; the client adds one column per enabled `glDimension`, its values picked with the same lookup as the reports' (`glDimensionValue` / `code` where `dimension.code` is the column's). **`POST /gl/journal-entries/calculate`** with the same body as the post: never posts, answers `{ "currency", "totalDebit", "totalCredit", "difference" }` (decimal strings) and the 422 the post would give (`UNBALANCED`, `HEADING_ACCOUNT`, `DIMENSION_REQUIRED`... with `lines[i].field` paths), so the form shows totals and problems before Post (debounced, like documents). `texts`, in the user's language: `post` ("Post"), `totalDebit`, `totalCredit`, `difference`, `dimensions`, `addLine`, `confirm` ("Post this entry of {total} dated {postingDate}?": the client puts in the total and date, formatted), `posted` ("Entry {entryNo} posted"). After a post, the client opens the answered entry (its `id`) in the record modal. |
 | Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
 | Report drill-down | Per report column or row: the report (or list) to open and the params to pass, e.g. trial balance row -> `glAccountLedger` with `accountNo`, `from`, `to`. |
 | POS | Stores and registers; register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; barcode lookup; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |
