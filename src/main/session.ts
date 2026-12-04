@@ -12,11 +12,14 @@ import {
   type ApiRequest,
   type ApiResponse,
   type ClipboardContent,
+  type DownloadResult,
+  isDownloadTarget,
   type LanguageChoice,
   type SessionInfo,
   type SessionResult
 } from '../shared/bridge'
-import { checkRequest, send } from './http'
+import { deliver } from './download'
+import { checkRequest, send, sendFile, type FileAnswer } from './http'
 import { log } from './log'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
 
@@ -66,20 +69,20 @@ function endSession(): void {
   sessionChanged()
 }
 
+/** Without a session: the answer the server would give, without a round trip. */
+const NOT_SIGNED_IN: ApiResponse = {
+  status: 401,
+  requestId: '',
+  etag: null,
+  location: null,
+  idempotentReplayed: false,
+  body: { status: 401, title: 'Unauthorized', code: 'UNAUTHENTICATED' }
+}
+
 /** A signed-in call. A 401 means the token is no longer valid: drop it and tell the renderer. */
 async function authorized(request: ApiRequest): Promise<ApiResponse> {
   checkRequest(request)
-  if (!session) {
-    // Same answer the server would give, without a round trip.
-    return {
-      status: 401,
-      requestId: '',
-      etag: null,
-      location: null,
-      idempotentReplayed: false,
-      body: { status: 401, title: 'Unauthorized', code: 'UNAUTHENTICATED' }
-    }
-  }
+  if (!session) return NOT_SIGNED_IN
   const current = session
   const response = await send(request, {
     token: current.token,
@@ -87,6 +90,19 @@ async function authorized(request: ApiRequest): Promise<ApiResponse> {
   })
   if (response.status === 401 && session === current) endSession()
   return response
+}
+
+/** A signed-in call that answers a file, with the same 401 handling. */
+async function authorizedFile(request: ApiRequest): Promise<FileAnswer> {
+  checkRequest(request)
+  if (!session) return { response: NOT_SIGNED_IN }
+  const current = session
+  const answer = await sendFile(request, {
+    token: current.token,
+    companyId: current.info.companyId
+  })
+  if (answer.response.status === 401 && session === current) endSession()
+  return answer
 }
 
 async function login(userNo: string, password: string): Promise<SessionResult> {
@@ -225,6 +241,17 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     return setLanguage(language)
   })
   handle(IPC.apiRequest, (request: unknown) => authorized(request as ApiRequest))
+  // The file goes next to the window that asked (its Save dialog), so the event is kept.
+  ipcMain.handle(
+    IPC.apiDownload,
+    async (event, request: unknown, target: unknown): Promise<DownloadResult> => {
+      fromOurRenderer(event, isTrusted)
+      if (!isDownloadTarget(target)) throw new Error(`Not a download target: ${String(target)}`)
+      const answer = await authorizedFile(request as ApiRequest)
+      if (!answer.file) return { response: answer.response }
+      return { response: answer.response, ...(await deliver(answer.file, target, event.sender)) }
+    }
+  )
 
   // Local preferences belong to the signed-in user: none without a session.
   const userId = (): number => {

@@ -460,6 +460,11 @@ export interface MetaReport {
   columns: ReportColumn[]
   /** Dotted path of the totals object in the answer. */
   totals: string | null
+  /**
+   * The files GET {path}/export?format=...&<params> makes of it. Absent on an
+   * older server: no export.
+   */
+  export?: Array<'csv' | 'xlsx' | 'pdf'>
 }
 
 export interface ReportFigure {

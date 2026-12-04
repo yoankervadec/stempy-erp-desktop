@@ -43,7 +43,8 @@ const bridge: StempyBridge = {
     }
   },
   api: {
-    request: (request) => ipcRenderer.invoke(IPC.apiRequest, request)
+    request: (request) => ipcRenderer.invoke(IPC.apiRequest, request),
+    download: (request, target) => ipcRenderer.invoke(IPC.apiDownload, request, target)
   },
   localPreferences: {
     read: () => ipcRenderer.invoke(IPC.prefsRead),

@@ -9,10 +9,13 @@ import { useText } from '../platform/useText'
  */
 export function ErrorAlert({
   error,
-  onRetry
+  onRetry,
+  onClose
 }: {
   error: unknown
   onRetry?: () => void
+  /** A close button: the error is about something done once (an export), not the page. */
+  onClose?: () => void
 }): React.JSX.Element {
   const t = useText()
   const reportable = worthReporting(error)
@@ -30,7 +33,13 @@ export function ErrorAlert({
     title = error instanceof Error ? error.message : String(error)
   }
   return (
-    <Alert color="red" title={title}>
+    <Alert
+      color="red"
+      title={title}
+      withCloseButton={!!onClose}
+      onClose={onClose}
+      closeButtonLabel={t('close')}
+    >
       {detail && <Text size="sm">{detail}</Text>}
       {fieldErrors.length > 0 && (
         <List size="sm" mt={4}>

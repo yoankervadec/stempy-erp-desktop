@@ -96,6 +96,16 @@ const TEXTS = {
   // Lists
   search: { fr: 'Rechercher', en: 'Search' },
   refresh: { fr: 'Actualiser', en: 'Refresh' },
+  openInExcel: { fr: 'Ouvrir dans Excel', en: 'Open in Excel' },
+  export: { fr: 'Exporter', en: 'Export' },
+  'export.xlsx': { fr: 'Excel (.xlsx)...', en: 'Excel (.xlsx)...' },
+  'export.csv': { fr: 'CSV (.csv)...', en: 'CSV (.csv)...' },
+  exportNothing: { fr: 'Aucune fiche à exporter.', en: 'No records to export.' },
+  fileSaved: { fr: 'Enregistré : {name}', en: 'Saved: {name}' },
+  fileNotOpened: {
+    fr: "{name} n'a pas pu être ouvert : {reason}",
+    en: '{name} could not be opened: {reason}'
+  },
   columns: { fr: 'Colonnes', en: 'Columns' },
   moveLeft: { fr: 'Vers la gauche', en: 'Move left' },
   moveRight: { fr: 'Vers la droite', en: 'Move right' },
