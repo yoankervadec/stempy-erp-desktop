@@ -20,6 +20,11 @@ describe('formatValue', () => {
     const row = { currencyId: 1, _refs: { currencyId: { id: 1, title: 'CAD' } } }
     expect(formatValue(f, '1234.5', row, 'fr')).toMatch(/^1\s234,50\s\$$/)
   })
+  it('shows money in a currency code given directly (a report)', () => {
+    const f = field('t', 'decimal', { scale: 2, format: 'money' })
+    expect(formatValue({ ...f, currency: 'CAD' }, '-12.5', undefined, 'en')).toBe('-$12.50')
+    expect(formatValue({ ...f, currency: 'nope' }, '12.5', undefined, 'en')).toBe('12.50')
+  })
   it('names references and enums, and says yes / no in the language', () => {
     expect(
       formatValue(field('c', 'reference'), 4, { _refs: { c: { id: 4, title: 'CA000001' } } }, 'en')

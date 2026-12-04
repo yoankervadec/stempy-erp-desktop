@@ -59,13 +59,19 @@ function matches(c: Command, terms: string[]): boolean {
   return terms.every((t) => text.includes(t))
 }
 
-/** Pages whose label starts with what was typed come first. */
+/**
+ * Pages whose label starts with all that was typed come first ("account ledger"
+ * before "Accounts", whose module hint holds "ledger"), then those whose label
+ * starts with its first word.
+ */
 function rank(commands: Command[], terms: string[]): Command[] {
   if (terms.length === 0) return commands
-  const first = terms[0]
-  return [...commands].sort(
-    (a, b) => Number(!fold(a.label).startsWith(first)) - Number(!fold(b.label).startsWith(first))
-  )
+  const whole = terms.join(' ')
+  const score = (c: Command): number => {
+    const label = fold(c.label)
+    return label.startsWith(whole) ? 0 : label.startsWith(terms[0]) ? 1 : 2
+  }
+  return [...commands].sort((a, b) => score(a) - score(b))
 }
 
 /**

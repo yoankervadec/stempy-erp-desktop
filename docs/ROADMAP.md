@@ -16,11 +16,13 @@ Written 2026-12-01. Update it as items land or plans change.
 
 Built: shell (sign-in, company, language, menu bar, favourites, command bar), lists
 (server-side sort, filter pane, saved views, column layout, edit list), record screen
-(modal or page, documents with lines, calculate, actions, history), action dialogs,
-override registry (members, role permissions), NAV shortcuts and grid cell cursor.
+(modals, documents with lines, calculate, actions, history), action dialogs, reports,
+row selection and clipboard, override registry (members, role permissions), NAV
+shortcuts and grid cell cursor, unit and e2e tests.
 
-Missing: the report screen (placeholder), printing, row selection and clipboard, tests,
-packaging for distribution.
+Missing: export and printing (the server has them since 2026-12-04, see
+`../stempy-erp-server/docs/CLIENT_UPDATES.md`), the company logo override, packaging
+for distribution.
 
 ## Phase 0: foundations
 
@@ -66,7 +68,12 @@ packaging for distribution.
       inline request page, figures, rows in the shared grid (cursor, selection, copy),
       `level` indentation on the first column, `emphasis` rows in bold, totals in the
       footer. A run's parameters are in the URL (links, back / forward); the last ones
-      used fill the form when a report opens, without running it.
+      used fill the form when a report opens, without running it. Money columns and
+      figures in the currency the answer names (`currencyField`, a path from the
+      answer's root to a currency code, unlike a field's). A string param with a
+      `lookup` is a text box offering the rows of its resource (`fields/LookupInput.tsx`),
+      narrowed by its `where`; a param it depends on empties it when changed
+      (`fields/paramLookup.ts`). Action dialogs do the same.
   - Not yet seen with real data: indentation and bold headings (the dev chart has
     no heading accounts).
   - [ ] Saved parameter sets per report (named, like list views).
@@ -168,8 +175,7 @@ packaging for distribution.
         a reference is typed by its target's title (a customer number), looked up
         first (at most 100 matches). Kept as text in saved views, so `t` is the day
         the list is opened. Wildcards elsewhere (`w*od`, `*ood`, `wo?d`) are sent as
-        `like` once `/meta` offers it on the field (see Server asks); until then
-        they are refused with a message saying so.
+        `like`; `*x*` and `x*` still go as `contains` / `startsWith`.
   - [x] **Cheatsheets** (`shell/HelpSheets.tsx`): keyboard shortcuts (Help menu,
         Cmd/Ctrl+/, command bar), listing the screen's own shortcuts first; filter
         syntax (Help menu, command bar, the filter pane's "?").
@@ -178,9 +184,10 @@ packaging for distribution.
 
 - [ ] **Multi-window:** open a record or list in its own window (Shift+Enter / context
       menu), each window with its own router but sharing the main-process session.
-- [ ] **Export to Excel / CSV** from any list with its current filters.
-- [ ] **Printing:** PDF preview window, print, save, email.
-- [ ] **Live refresh** of open lists and records.
+- [ ] **Export to Excel / CSV** from any list with its current filters, and from
+      reports (`/meta.reports[].export`). Server ready.
+- [ ] **Printing:** PDF preview window, print, save, email. Report and list PDFs,
+      `GET {path}/{id}/pdf` where `can.print`, the company's logo tab. Server ready.
 - [ ] **Bulk actions** on selected rows (post, print).
 - [ ] **Role Center home:** cues (counts that open a filtered list), KPIs, shortcuts.
 - [ ] **FactBoxes:** side panel with related facts on lists and records.
@@ -230,13 +237,12 @@ Always online, several stores, macOS and Windows.
 ## Server asks
 
 Each item is what the client needs from `../stempy-erp-server`. Write the full spec in
-the server's ARCHITECTURE.md when it is picked up.
+the server's ARCHITECTURE.md when it is picked up. Delivered asks leave this table; the
+server notes them in its `docs/CLIENT_UPDATES.md`. Live refresh was dropped by the
+server (2026-12-03): lists and records refresh on demand (F5).
 
 | For | Ask |
 |---|---|
-| Printing | `GET {path}/{id}/pdf` (planned, 23.11), translated; `/meta` says which resources print. |
-| Export | `QUERY {path}/export?format=csv\|xlsx` (planned, 23.10). |
-| Live refresh | `GET /events/stream` SSE relaying `EntityChanged` (planned, 23.10). |
 | Bulk actions | Actions with scope `bulk`, `{ ids: [...] }`, one result per id (planned, 23.10). |
 | Role Center | `/meta.home` per role: cues (label, resource, `QUERY` filter, count route), KPIs (figure + format), shortcuts. |
 | FactBoxes | In the layout: `factbox` entries naming a figure route or a related list, per resource. |
@@ -245,10 +251,5 @@ the server's ARCHITECTURE.md when it is picked up.
 | Field importance | `importance: promoted\|standard\|additional` per field in a layout section. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
 | Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
-| Quick entry | `quickEntry: false` on fields Enter should skip (header fields and line columns), `true` on a multi-line text that should be a stop. The client reads it already (`MetaField.quickEntry`). E.g. an invoice's credited invoice, a customer's address line 2. |
-| Filter patterns | A `like` operator for string fields, so a typed filter can put wildcards anywhere (`w*od`, `*ood`, `wo?d`). Value: a pattern where `*` is any run of characters, `?` exactly one, and `\` takes the next character literally (`\*`, `\?`, `\\`); everything else is literal, `%` and `_` included. Server side: add `LIKE("like")` to `Operator`, offer it on `STRING` in `FieldType` (so `/meta` lists it in `operators`), and in `QueryTranslator` turn the pattern into SQL `LIKE ? ESCAPE '!'`: `*` -> `%`, `?` -> `_`, then escape `!`, `%`, `_` as `escapeLike` does; case-insensitive like `contains`. Errors: `INVALID_VALUE` for a non-string or a trailing lone `\`. The client already sends it for any field whose `operators` list `like`; until then `*x*` and `x*` go as `contains` / `startsWith` and other patterns are refused with a message. |
-| Presentation | The client opens every record in a modal now: `presentation` in `/meta` can go (or stay ignored). |
-| Report money | `currencyField` on report columns and figures (a path in the answer, e.g. `currency`): the GL reports answer `"currency": "CAD"` but amounts show as plain numbers until a column names it. |
-| Report lookups | String params that name a record (`accountNo`, `dimension`, `value`) could say what they look up, e.g. `lookup: { resource: "glAccount", field: "accountNo" }`, so the form offers a picker instead of a free text box. |
 | Report drill-down | Per report column or row: the report (or list) to open and the params to pass, e.g. trial balance row -> `glAccountLedger` with `accountNo`, `from`, `to`. |
 | POS | Stores and registers; register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; barcode lookup; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |

@@ -10,7 +10,7 @@ import { pastedNumber } from '../record/linePaste'
  *   10..20           from 10 to 20        ..20 / 10..    up to / from
  *   >10  >=10  <10  <=10                  comparisons
  *   *bolt*  bolt*    contains / starts with (case is ignored)
- *   w*od  *ood  wo?d   anywhere: sent as "like", once the server offers it
+ *   w*od  *ood  wo?d   anywhere: sent as "like"
  *   ''  <>''         empty / not empty     'a|b'          quoted: taken as typed
  *   a&b  (a|b)&c     and, grouping
  *   t  t-7  t+1m     today, days / weeks / months / years from today
@@ -533,8 +533,8 @@ function compilePattern(
   } else if ((field.operators ?? []).includes('like')) {
     node = { field: field.name, op: 'like', value: likePattern(text, positions) }
   } else {
-    // w*od, *ood, wo?d: the server has no operator for these yet (docs/ROADMAP.md).
-    throw new FilterError('filterNeedsServer', { text })
+    // w*od, *ood, wo?d: only "like" says these, and every text field offers it.
+    throw new FilterError('filterNotOffered', { text, field: field.label })
   }
   return op === '<>' ? { not: node } : node
 }

@@ -161,13 +161,26 @@ test('a reference is filtered by its number: the target is looked up', async () 
   await pane(page).getByRole('button', { name: 'Remove this filter' }).click()
 })
 
-test('a pattern the server cannot take yet says so; the cheatsheets open', async () => {
+test('a pattern with wildcards anywhere is sent as like; the cheatsheets open', async () => {
   await goTo(page, 'Customers')
   await openPane(page)
   await mode(page, 'Advanced')
   const name = await label(page, 'customer', 'name')
+  const names = await page.evaluate(async () => {
+    const r = await window.stempy.api.request({
+      method: 'QUERY',
+      path: '/masterdata/customers',
+      body: { page: { limit: 200 } }
+    })
+    return (r.body as { data: { name: string }[] }).data.map((x) => x.name)
+  })
+  const expected = names.filter((n) => /adec$/i.test(n)).length
   await typeFilter(page, name, '*adec')
-  await expect(pane(page).getByText('needs a server update')).toBeVisible()
+  if (expected === 0) {
+    await expect(page.getByText('No records', { exact: false })).toBeVisible()
+  } else {
+    await expect(rows(page)).toHaveCount(Math.min(expected, 50))
+  }
   const input = pane(page).getByRole('textbox', { name, exact: true })
   await input.fill('')
   await input.press('Enter')

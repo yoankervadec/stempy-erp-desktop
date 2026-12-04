@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 import { runAction } from '../api/records'
 import type { Id, MetaAction, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
+import { lookupWhere, withParam } from '../fields/paramLookup'
 import { useText } from '../platform/useText'
 import { useIsTopModal } from '../platform/modalStack'
 import { toInput, toWire } from '../record/values'
@@ -97,7 +98,8 @@ export function ActionDialog({
               field={p}
               value={values[p.name]}
               error={fieldErrors[p.name]}
-              onChange={(v) => setValues((old) => ({ ...old, [p.name]: v }))}
+              lookupWhere={p.lookup && lookupWhere(p.lookup, action.params, values)}
+              onChange={(v) => setValues((old) => withParam(action.params, old, p.name, v))}
             />
           ))}
           {action.params.length === 0 && !confirmText && <Text size="sm">{action.label}</Text>}
