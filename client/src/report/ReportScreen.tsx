@@ -14,12 +14,29 @@ import { alignOf, formatValue, type Formattable } from '../platform/format'
 import { reportPageId } from '../platform/menu'
 import { useLanguage } from '../platform/meta'
 import { usePreference } from '../platform/preferences'
+import { useSessionInfo } from '../platform/session'
 import { useExport } from '../platform/useExport'
 import { useText } from '../platform/useText'
 import { toInput, toWire } from '../record/values'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import { Page } from '../shell/Page'
+import { PresetsBar, type PresetsControl } from './PresetsBar'
+import {
+  EMPTY_PRESETS,
+  isReportPresets,
+  newPresetId,
+  presetsKey,
+  readPresets,
+  samePreset,
+  type ReportPreset
+} from './presets'
 import classes from './ReportScreen.module.css'
+
+/**
+ * The preset last picked on each report, for this window's life: a run remounts
+ * the screen, and two presets may hold the same values.
+ */
+const pickedPresets = new Map<string, string | null>()
 
 /** The parameters as the URL and the server carry them: text by name. */
 export type ReportQuery = Record<string, string>
@@ -125,6 +142,66 @@ export function ReportScreen({
     const from = Object.keys(asked).length > 0 ? asked : remembered
     return Object.fromEntries(report.params.map((p) => [p.name, fromQuery(p, from[p.name])]))
   })
+
+  // Saved parameter sets, per company (a parameter may name the company's own data).
+  const { companyId } = useSessionInfo()
+  const [storedPresets, setStoredPresets] = usePreference(
+    presetsKey(report.key, companyId ?? 0),
+    EMPTY_PRESETS,
+    isReportPresets
+  )
+  const presets = useMemo(() => readPresets(report, storedPresets), [report, storedPresets])
+  // A run remounts this screen (ReportPage keys it by its parameters): the preset
+  // the form holds is picked again from its values.
+  const [activePresetId, setActive] = useState<string | null>(() => {
+    const form = toQuery(report.params, values)
+    const picked = presets.find((p) => p.id === pickedPresets.get(report.key))
+    if (picked && samePreset(picked, form)) return picked.id
+    return presets.find((p) => samePreset(p, form))?.id ?? null
+  })
+  const setActivePresetId = (id: string | null): void => {
+    pickedPresets.set(report.key, id)
+    setActive(id)
+  }
+  const activePreset = presets.find((p) => p.id === activePresetId)
+  const formQuery = toQuery(report.params, values)
+  // The last one deleted: the preference goes too.
+  const writePresets = (next: ReportPreset[]): void =>
+    setStoredPresets(next.length > 0 ? { presets: next } : undefined)
+  const presetsControl: PresetsControl = {
+    presets,
+    activeId: activePreset?.id ?? null,
+    modified: !!activePreset && !samePreset(activePreset, formQuery),
+    select: (id) => {
+      const preset = presets.find((p) => p.id === id)
+      setActivePresetId(preset?.id ?? null)
+      if (preset) {
+        setValues(
+          Object.fromEntries(
+            report.params.map((p) => [p.name, fromQuery(p, preset.params[p.name])])
+          )
+        )
+      }
+    },
+    saveAs: (name) => {
+      const preset: ReportPreset = { id: newPresetId(), name, params: formQuery }
+      setActivePresetId(preset.id)
+      writePresets([...presets, preset])
+    },
+    save: () => {
+      if (!activePreset) return
+      writePresets(presets.map((p) => (p.id === activePreset.id ? { ...p, params: formQuery } : p)))
+    },
+    rename: (name) => {
+      if (!activePreset) return
+      writePresets(presets.map((p) => (p.id === activePreset.id ? { ...p, name } : p)))
+    },
+    remove: () => {
+      if (!activePreset) return
+      setActivePresetId(null)
+      writePresets(presets.filter((p) => p.id !== activePreset.id))
+    }
+  }
 
   const answer = useQuery({
     queryKey: ['report', report.key, asked],
@@ -260,6 +337,7 @@ export function ReportScreen({
               run()
             }}
           >
+            <PresetsBar control={presetsControl} />
             <Group gap="sm" align="flex-start" wrap="wrap">
               {report.params.map((p, i) => (
                 <div

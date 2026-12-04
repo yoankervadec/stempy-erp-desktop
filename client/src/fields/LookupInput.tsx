@@ -85,6 +85,8 @@ export function LookupInput({
       {...(target?.searchable ? { filter: ({ options: o }) => o } : {})}
       value={value}
       onChange={onChange}
+      // A page opens on its first parameter: the list waits for typing (or Alt+Down).
+      openOnFocus={false}
       renderOption={({ option }) => {
         const name = options.get(option.value)
         return (
