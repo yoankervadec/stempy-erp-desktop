@@ -45,19 +45,40 @@ export interface ApiResponse {
 
 /**
  * Where a downloaded file goes: "save" asks where (a Save dialog), "open" writes
- * it to a temporary folder and opens it in its app (Excel).
+ * it to a temporary folder and opens it in its app (Excel), "preview" shows a PDF
+ * in a window of its own (Chromium's viewer: print, save).
  */
-export type DownloadTarget = 'save' | 'open'
+export type DownloadTarget = 'save' | 'open' | 'preview'
 
 export function isDownloadTarget(v: unknown): v is DownloadTarget {
-  return v === 'save' || v === 'open'
+  return v === 'save' || v === 'open' || v === 'preview'
+}
+
+/** The images the server takes as a raw body (a company's logo). */
+export const UPLOAD_TYPES = ['image/png', 'image/jpeg'] as const
+export type UploadType = (typeof UPLOAD_TYPES)[number]
+
+/** A raw body may not be larger (the server's own limits are lower). */
+export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+
+/** A raw request body: a file's bytes and their type. */
+export interface UploadBody {
+  contentType: UploadType
+  bytes: Uint8Array
+}
+
+/** A small file the renderer shows itself (a logo), at most MAX_UPLOAD_BYTES. */
+export interface BytesResult {
+  response: ApiResponse
+  /** With a 2xx. */
+  file?: { contentType: string; bytes: Uint8Array }
 }
 
 /** A file the server answered (an export): what became of it. */
 export interface DownloadResult {
   /** The server's answer; on success its body is null (the file stayed in the main process). */
   response: ApiResponse
-  /** With a 2xx: saved, opened, or the Save dialog was cancelled. */
+  /** With a 2xx: saved, opened (or previewed), or the Save dialog was cancelled. */
   outcome?: 'saved' | 'opened' | 'canceled'
   /** The file's name, from Content-Disposition. */
   fileName?: string
@@ -209,6 +230,10 @@ export interface StempyBridge {
      * saves or opens the file. An error answer comes back as from request().
      */
     download(request: ApiRequest, target: DownloadTarget): Promise<DownloadResult>
+    /** A small file's bytes, for the renderer to show (a logo image). */
+    fetchBytes(request: ApiRequest): Promise<BytesResult>
+    /** A call whose body is a file (PUT a logo); it answers JSON as request() does. */
+    upload(request: ApiRequest, body: UploadBody): Promise<ApiResponse>
   }
   /**
    * The signed-in user's preferences kept on this machine, while the server does
@@ -248,6 +273,8 @@ export const IPC = {
   sessionEnded: 'stempy:session:ended',
   apiRequest: 'stempy:api:request',
   apiDownload: 'stempy:api:download',
+  apiFetchBytes: 'stempy:api:fetchBytes',
+  apiUpload: 'stempy:api:upload',
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
   prefsClear: 'stempy:prefs:clear',

@@ -57,9 +57,14 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/export.spec.ts` is read-only: a list saved as xlsx and a report as csv, the
   Save dialog answered by the test (stubbed in the main process). "Open in Excel"
   is not run (it would open Excel).
+- `e2e/print.spec.ts` is read-only: a report's PDF and an invoice's (in French) in
+  the preview window, a list saved as a PDF. Needs the server's PDF service.
 - `e2e/diagnostics.spec.ts` is read-only (one GET on a path the server lacks):
   "Copy Diagnostics" from the command bar and the Help menu, and the log file
   (sign-in and requests in it, never the password).
+- `e2e/logo.spec.ts` writes: it gives the first company a logo, checks a refused
+  file, and removes it (two history entries more). Only with `STEMPY_E2E_WRITE=1`,
+  on a company without a logo.
 - `e2e/autosave.spec.ts` writes: it changes the first customer's Contact and
   puts it back (two history entries more). Only with `STEMPY_E2E_WRITE=1`.
 - On a failure, `test-results/` holds what the page showed (git-ignored).

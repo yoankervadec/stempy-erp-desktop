@@ -100,6 +100,12 @@ const TEXTS = {
   export: { fr: 'Exporter', en: 'Export' },
   'export.xlsx': { fr: 'Excel (.xlsx)...', en: 'Excel (.xlsx)...' },
   'export.csv': { fr: 'CSV (.csv)...', en: 'CSV (.csv)...' },
+  'export.pdf': { fr: 'PDF (.pdf)...', en: 'PDF (.pdf)...' },
+  printPreview: { fr: 'Aperçu avant impression', en: 'Print preview' },
+  print: { fr: 'Imprimer', en: 'Print' },
+  printLanguage: { fr: "Langue de l'impression", en: 'Language of the printout' },
+  preview: { fr: 'Aperçu', en: 'Preview' },
+  saveAsPdf: { fr: 'Enregistrer en PDF...', en: 'Save as PDF...' },
   exportNothing: { fr: 'Aucune fiche à exporter.', en: 'No records to export.' },
   fileSaved: { fr: 'Enregistré : {name}', en: 'Saved: {name}' },
   fileNotOpened: {

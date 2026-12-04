@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from 'fs/promises'
 import { join } from 'path'
 import type { DownloadResult, DownloadTarget } from '../shared/bridge'
 import { log } from './log'
+import { openPdfPreview } from './preview'
 
 /** The folder the last file was saved in, for the next Save dialog (this run only). */
 let lastFolder: string | null = null
@@ -11,10 +12,10 @@ let lastFolder: string | null = null
  * Puts a file the server answered where the user asked: through a Save dialog
  * over the window that asked, or into a folder of its own under the system's
  * temporary folder (so an earlier copy still open in Excel is not in the way),
- * then opened in its app.
+ * then opened in its app, or (a PDF) in a preview window.
  */
 export async function deliver(
-  file: { name: string; bytes: Buffer },
+  file: { name: string; contentType: string; bytes: Buffer },
   target: DownloadTarget,
   sender: WebContents
 ): Promise<Omit<DownloadResult, 'response'>> {
@@ -30,9 +31,16 @@ export async function deliver(
     log('info', 'download', `saved ${file.bytes.length} bytes`)
     return { outcome: 'saved', fileName: file.name }
   }
+  const pdf = file.contentType === 'application/pdf'
   const folder = await mkdtemp(join(app.getPath('temp'), 'stempy-'))
-  const path = join(folder, file.name)
+  // The viewer knows a local file by its extension.
+  const name = pdf && !/\.pdf$/i.test(file.name) ? `${file.name}.pdf` : file.name
+  const path = join(folder, name)
   await writeFile(path, file.bytes)
+  if (target === 'preview' && pdf) {
+    openPdfPreview(path, name, BrowserWindow.fromWebContents(sender))
+    return { outcome: 'opened', fileName: name }
+  }
   // An empty string when it opened; otherwise why not (no app for the type).
   const openError = await shell.openPath(path)
   if (openError)

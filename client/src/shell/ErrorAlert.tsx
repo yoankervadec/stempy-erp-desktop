@@ -10,12 +10,15 @@ import { useText } from '../platform/useText'
 export function ErrorAlert({
   error,
   onRetry,
-  onClose
+  onClose,
+  alternative
 }: {
   error: unknown
   onRetry?: () => void
   /** A close button: the error is about something done once (an export), not the page. */
   onClose?: () => void
+  /** Another way to get there (a PDF refused: Open in Excel), first among the buttons. */
+  alternative?: { label: string; onClick: () => void } | null
 }): React.JSX.Element {
   const t = useText()
   const reportable = worthReporting(error)
@@ -55,8 +58,13 @@ export function ErrorAlert({
           {t('requestId')}: {requestId}
         </Text>
       )}
-      {(onRetry || reportable) && (
+      {(onRetry || reportable || alternative) && (
         <Group mt="sm" gap="xs">
+          {alternative && (
+            <Button size="xs" variant="light" color="red" onClick={alternative.onClick}>
+              {alternative.label}
+            </Button>
+          )}
           {onRetry && (
             <Button size="xs" variant="light" color="red" onClick={onRetry}>
               {t('retry')}

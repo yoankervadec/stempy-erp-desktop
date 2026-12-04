@@ -369,7 +369,7 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
   // The list as it is filtered, searched, sorted and shown (its visible columns
   // in their order), as a file: every matching row, not only this page.
   const exporter = useExport(
-    ['xlsx', 'csv'],
+    ['xlsx', 'csv', 'pdf'],
     async (format) => {
       const where = await resolveWhere(meta.resources, planned.plan, (e) => t(e.key, e.params))
       if (where === 'none') return null
@@ -550,7 +550,12 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
         )}
         {list.isError && <ErrorAlert error={list.error} onRetry={() => list.refetch()} />}
         {exporter.error != null && (
-          <ErrorAlert error={exporter.error} onRetry={exporter.retry} onClose={exporter.clear} />
+          <ErrorAlert
+            error={exporter.error}
+            onRetry={exporter.retry}
+            onClose={exporter.clear}
+            alternative={exporter.fallback}
+          />
         )}
 
         {editor.problems.length > 0 && (
