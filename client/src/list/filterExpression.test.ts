@@ -275,12 +275,13 @@ describe('compileExpression', () => {
     expect(errorKey(status, 'CLOSED')).toBe('filterBadValue')
   })
 
-  it('refuses what the field does not offer, and wildcards it cannot send', () => {
+  it('refuses what the field does not offer, and misplaced wildcards', () => {
     expect(errorKey(enabled, '>yes')).toBe('filterNotOffered')
     expect(errorKey(qty, '*5*')).toBe('filterWildcard')
-    expect(errorKey(code, '*bolt')).toBe('filterNeedsServer')
-    expect(errorKey(code, 'b*lt')).toBe('filterNeedsServer')
-    expect(errorKey(code, 'wo?d')).toBe('filterNeedsServer')
+    // A text field without "like" (none today): only *x* and x* can be sent.
+    expect(errorKey(code, '*bolt')).toBe('filterNotOffered')
+    expect(errorKey(code, 'b*lt')).toBe('filterNotOffered')
+    expect(errorKey(code, 'wo?d')).toBe('filterNotOffered')
     expect(errorKey(code, '>*a*')).toBe('filterWildcard')
     expect(errorKey(code, "'*a*'")).toBe('none')
   })

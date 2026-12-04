@@ -315,8 +315,7 @@ export interface MetaField extends TypedInput {
   writable: { create: boolean; update: boolean }
   /**
    * false: Enter skips the field (NAV's QuickEntry); Tab still reaches it. Absent:
-   * a quick-entry field, except a multi-line text (true makes it one). Not sent by
-   * the server yet (asked for in docs/ROADMAP.md).
+   * a quick-entry field, except a multi-line text (true makes it one).
    */
   quickEntry?: boolean
 }
@@ -325,7 +324,28 @@ export interface MetaField extends TypedInput {
 export interface MetaParam extends TypedInput {
   /** Action params: a value to mask and never keep (a password). */
   secret?: boolean
+  /**
+   * A string param naming a record by one of its fields: offer a picker over
+   * that resource. Absent when the caller cannot read it (keep the text box).
+   */
+  lookup?: ParamLookup
 }
+
+/** What a param's picker lists, and the field of the chosen row it puts in the param. */
+export interface ParamLookup {
+  resource: ResourceKey
+  /** Path of the field to put in the param; may go through a relation. */
+  field: string
+  /** Equals conditions narrowing the picker. */
+  where: ParamLookupCondition[]
+}
+
+/**
+ * { field, value }: a fixed value. { field, param }: the current value of another
+ * param of the same form, left out while that param is empty.
+ */
+export type ParamLookupCondition =
+  { field: string; value: string | number | boolean } | { field: string; param: string }
 
 export interface SortKey {
   field: string
@@ -351,7 +371,6 @@ export interface MetaResource {
   listColumns: string[]
   /** Send it as the QUERY sort on first load. */
   defaultSort: SortKey[]
-  presentation: 'modal' | 'page'
   /** QUERY "search" works. */
   searchable: boolean
   fields: MetaField[]
@@ -449,6 +468,8 @@ export interface ReportFigure {
   label: string
   type: Exclude<FieldTypeName, 'reference'>
   format?: FieldFormat
+  /** With format "money": see ReportColumn.currencyField. */
+  currencyField?: string
 }
 
 export interface ReportColumn {
@@ -459,6 +480,12 @@ export interface ReportColumn {
   scale?: number
   format?: FieldFormat
   values?: EnumValue[]
+  /**
+   * With format "money": dotted path, from the root of the report's answer, of a
+   * currency CODE ("currency" -> "CAD"), the same for every row. Not the
+   * MetaField meaning (a currency id on the row). Absent: the company's currency.
+   */
+  currencyField?: string
   /** Dotted path of this column's total inside `totals`, or null. */
   total: string | null
 }

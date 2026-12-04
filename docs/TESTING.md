@@ -19,7 +19,8 @@ the client's own logic, where a mistake would be silent:
 | `record/linePaste.test.ts` | spreadsheet paste: TSV parsing, numbers in English and French formats |
 | `record/values.test.ts` | what a save sends: changed fields only, lines by id, trailing empty lines left out |
 | `platform/links.test.ts` | deep links: what is a link, round trips |
-| `platform/format.test.ts` | formatting: exact decimals, money, dates never shifted by the time zone |
+| `platform/format.test.ts` | formatting: exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
+| `fields/paramLookup.test.ts` | param pickers: the conditions narrowing them, dependent params emptied |
 | `platform/useAutosave.test.ts` | autosave timing: debounce, one write at a time, refused changes not resent |
 | `platform/hotkeys.test.ts` | back / forward keys per system |
 | `list/filterExpression.test.ts` | typed filters: reading, dates, the conditions sent, lookups, guided filters written back as text |

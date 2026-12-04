@@ -4,8 +4,9 @@ import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { ApiError, callJson } from '../api/client'
-import type { MetaParam, MetaReport, Row } from '../api/types'
+import type { MetaParam, MetaReport, ReportColumn, ReportFigure, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
+import { lookupWhere, withParam } from '../fields/paramLookup'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type GridHandle } from '../grid/DataGrid'
 import { gridCommands } from '../grid/gridCommands'
@@ -35,6 +36,19 @@ function at(value: unknown, path: string): unknown {
         o !== null && typeof o === 'object' ? (o as Record<string, unknown>)[key] : undefined,
       value
     )
+}
+
+/**
+ * A report's money is in the currency code its answer names at `currencyField`
+ * (from the answer's root, the same for every row). Without one: plain numbers.
+ */
+function currencyIn(
+  answer: unknown,
+  c: ReportColumn | ReportFigure
+): Pick<Formattable, 'currency'> {
+  if (c.format !== 'money' || !c.currencyField) return {}
+  const code = at(answer, c.currencyField)
+  return typeof code === 'string' ? { currency: code } : {}
 }
 
 function isReportQuery(value: unknown): value is ReportQuery {
@@ -158,7 +172,8 @@ export function ReportScreen({
         type: c.type,
         scale: c.scale,
         format: c.format,
-        values: c.values
+        values: c.values,
+        ...currencyIn(data, c)
       }
       const indented = index === 0 && !!report.level
       const footer =
@@ -186,7 +201,7 @@ export function ReportScreen({
         ...(footer !== undefined ? { footer } : {})
       }
     })
-  }, [report, totals, language, t])
+  }, [report, data, totals, language, t])
 
   // TanStack Table returns a mutable instance the React Compiler can't memoize; it
   // re-renders correctly without memoization, so the compiler skipping this is fine.
@@ -244,7 +259,8 @@ export function ReportScreen({
                     field={p}
                     value={values[p.name]}
                     error={fieldErrors[p.name]}
-                    onChange={(v) => setValues((old) => ({ ...old, [p.name]: v }))}
+                    lookupWhere={p.lookup && lookupWhere(p.lookup, report.params, values)}
+                    onChange={(v) => setValues((old) => withParam(report.params, old, p.name, v))}
                   />
                 </div>
               ))}
@@ -272,7 +288,7 @@ export function ReportScreen({
                 </Text>
                 <Text fw={600} className={classes.figureValue}>
                   {formatValue(
-                    { name: f.path, type: f.type, format: f.format },
+                    { name: f.path, type: f.type, format: f.format, ...currencyIn(data, f) },
                     at(data, f.path),
                     undefined,
                     language

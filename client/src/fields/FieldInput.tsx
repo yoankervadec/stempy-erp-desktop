@@ -7,13 +7,14 @@ import {
   TextInput,
   type MantineSize
 } from '@mantine/core'
-import type { MetaField, MetaParam, Row } from '../api/types'
+import type { FilterNode, MetaField, MetaParam, Row } from '../api/types'
 import { formatValue } from '../platform/format'
 import { useContext } from 'react'
 import { MetaContext, useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { useRecordStack } from '../record/recordStackContext'
 import { toWire } from '../record/values'
+import { LookupInput } from './LookupInput'
 import { ReferencePicker } from './ReferencePicker'
 
 /** An arrow out of a box: open the record a reference names. */
@@ -84,6 +85,11 @@ export interface FieldInputProps {
    * text: shown as a hint, never put into the form, so the field stays left out.
    */
   filled?: string
+  /**
+   * A param with a lookup: the conditions narrowing its picker, with the form's
+   * other values (see lookupWhere).
+   */
+  lookupWhere?: FilterNode
   /** In a grid cell: no label, smaller. */
   compact?: boolean
   size?: MantineSize
@@ -104,6 +110,7 @@ export function FieldInput({
   row,
   parent,
   filled,
+  lookupWhere,
   compact,
   size
 }: FieldInputProps): React.JSX.Element {
@@ -194,6 +201,18 @@ export function FieldInput({
         />
       )
     case 'string':
+      if ('lookup' in field && field.lookup) {
+        return (
+          <LookupInput
+            {...common}
+            lookup={field.lookup}
+            where={lookupWhere}
+            value={(value as string) ?? ''}
+            onChange={onChange}
+            maxLength={field.maxLength}
+          />
+        )
+      }
       if (secret) {
         return (
           <PasswordInput

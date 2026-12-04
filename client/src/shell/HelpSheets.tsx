@@ -231,8 +231,8 @@ const FILTERS: Section<SyntaxRow>[] = [
       {
         syntax: '*ood  w*od  wo?d',
         label: T(
-          "n'importe où (* plusieurs caractères, ? un seul) : demande une mise à jour du serveur",
-          'anywhere (* any characters, ? exactly one): needs a server update'
+          "n'importe où (* plusieurs caractères, ? un seul)",
+          'anywhere (* any characters, ? exactly one)'
         )
       },
       { syntax: "''", label: T('vide', 'empty') },

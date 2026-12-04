@@ -221,10 +221,6 @@ const TEXTS = {
     fr: '{text} : utilisez texte* (commence par) ou *texte* (contient), sur un champ texte',
     en: '{text}: use text* (starts with) or *text* (contains), on a text field'
   },
-  filterNeedsServer: {
-    fr: "{text} : un * ou un ? à cet endroit demande une mise à jour du serveur. Pour l'instant : texte* ou *texte*.",
-    en: '{text}: a * or ? there needs a server update. For now: text* or *text*.'
-  },
   filterTooManyMatches: {
     fr: 'Plus de {max} fiches correspondent à {text} : précisez le filtre.',
     en: 'More than {max} records match {text}: narrow the filter down.'

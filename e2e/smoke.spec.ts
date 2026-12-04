@@ -54,6 +54,27 @@ test('a report runs from its parameters, with totals', async () => {
   await expect(grid(page).locator('tbody tr').first()).toBeVisible()
   await expect(grid(page).locator('tfoot')).toContainText('Total')
   expect(await page.evaluate(() => location.hash)).toContain('from=2026-01-01')
+  // Money in the currency the answer names (CAD in the dev company).
+  await expect(grid(page).locator('tfoot')).toContainText('$')
+})
+
+test("a report's account is picked from the accounts that aren't headings", async () => {
+  await goTo(page, 'Account ledger')
+  const account = page.getByLabel('Account no.', { exact: true })
+  await account.fill('1')
+  const options = page.getByRole('option')
+  await expect(options.first()).toBeVisible()
+  // An option reads "1100 Receivables"; picking it puts the number in the param.
+  const shown = await options.first().innerText()
+  await options.first().click()
+  await expect(account).not.toHaveValue('1')
+  const picked = await account.inputValue()
+  expect(picked).not.toBe('')
+  expect(shown.startsWith(picked)).toBe(true)
+  expect(shown.length).toBeGreaterThan(picked.length)
+  // Typing by hand still works.
+  await account.fill('9999')
+  await expect(account).toHaveValue('9999')
 })
 
 test('back and forward between pages', async () => {

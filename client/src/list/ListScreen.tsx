@@ -106,7 +106,7 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
 
   const [action, setAction] = useState<MetaAction | null>(null)
   const listActions = resource.actions.filter((a) => a.scope === 'resource')
-  /** Every record opens in a modal over the list (the server's `presentation` is not used). */
+  /** Every record opens in a modal over the list. */
   const open = (id: Id | null): void => {
     stack?.open(resource.key, id)
   }

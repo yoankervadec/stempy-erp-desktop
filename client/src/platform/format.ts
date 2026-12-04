@@ -8,7 +8,13 @@ export interface Formattable {
   values?: EnumValue[]
   scale?: number
   format?: FieldFormat
+  /** A field's: the path of a currency id on the row (see currencyOf). */
   currencyField?: string
+  /**
+   * The currency code itself ("CAD"), when the caller already knows it: a report
+   * reads it once from its answer. Wins over currencyField.
+   */
+  currency?: string
 }
 
 const CURRENCY_CODE = /^[A-Z]{3}$/
@@ -24,6 +30,7 @@ function currencyOf(
   row: Row | undefined,
   parent: Row | undefined
 ): string | undefined {
+  if (f.currency !== undefined) return CURRENCY_CODE.test(f.currency) ? f.currency : undefined
   if (!f.currencyField) return undefined
   const dot = f.currencyField.indexOf('.')
   const owner = dot < 0 ? row : parent
