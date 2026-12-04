@@ -20,7 +20,7 @@ Built: shell (sign-in, company, language, menu bar, favourites, command bar), li
 row selection and clipboard, override registry (members, role permissions), NAV
 shortcuts and grid cell cursor, unit and e2e tests.
 
-Missing: export and printing (the server has them since 2026-12-04, see
+Missing: printing (the server has it since 2026-12-04, see
 `../stempy-erp-server/docs/CLIENT_UPDATES.md`), the company logo override, packaging
 for distribution.
 
@@ -184,8 +184,13 @@ for distribution.
 
 - [ ] **Multi-window:** open a record or list in its own window (Shift+Enter / context
       menu), each window with its own router but sharing the main-process session.
-- [ ] **Export to Excel / CSV** from any list with its current filters, and from
-      reports (`/meta.reports[].export`). Server ready.
+- [x] **Export to Excel / CSV** (`platform/useExport.ts`): lists (their filters,
+      search, sort and visible columns; every matching row) and reports (the run
+      shown, the formats `/meta.reports[].export` names). "Open in Excel" writes to
+      a temporary folder and opens it; "Export" offers xlsx and csv through a Save
+      dialog. The main process fetches the file (`api.download`, `src/main/download.ts`),
+      named by the server's `Content-Disposition`. A refusal (`TOO_MANY_ROWS`) shows
+      as a closable error with Retry.
 - [ ] **Printing:** PDF preview window, print, save, email. Report and list PDFs,
       `GET {path}/{id}/pdf` where `can.print`, the company's logo tab. Server ready.
 - [ ] **Bulk actions** on selected rows (post, print).

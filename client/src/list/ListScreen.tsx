@@ -27,6 +27,7 @@ import { resourcePageId } from '../platform/menu'
 import { useLanguage, useMeta } from '../platform/meta'
 import { isBoolean, usePreference } from '../platform/preferences'
 import { useSessionInfo } from '../platform/session'
+import { useExport } from '../platform/useExport'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import { ErrorAlert } from '../shell/ErrorAlert'
@@ -34,7 +35,7 @@ import { Page, type ActionGroups } from '../shell/Page'
 import { ColumnsPanel } from './ColumnsPanel'
 import { FilterPane } from './FilterPane'
 import { FilterError, localToday, type Plan } from './filterExpression'
-import { queryFiltered } from './filterLookup'
+import { queryFiltered, resolveWhere } from './filterLookup'
 import type { ViewsControl } from './ViewsSection'
 import {
   EMPTY_VIEWS,
@@ -365,6 +366,31 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
     ]
   })()
 
+  // The list as it is filtered, searched, sorted and shown (its visible columns
+  // in their order), as a file: every matching row, not only this page.
+  const exporter = useExport(
+    ['xlsx', 'csv'],
+    async (format) => {
+      const where = await resolveWhere(meta.resources, planned.plan, (e) => t(e.key, e.params))
+      if (where === 'none') return null
+      return {
+        method: 'QUERY',
+        path: `${resource.path}/export`,
+        query: { format },
+        body: {
+          ...(where === 'all' ? {} : { where }),
+          sort: spec.sort,
+          ...(spec.search ? { search: spec.search } : {}),
+          columns: table
+            .getVisibleLeafColumns()
+            .map((c) => c.id)
+            .slice(0, 100)
+        }
+      }
+    },
+    !!planned.error
+  )
+
   const actions: ActionGroups = [
     resource.can.create
       ? [{ key: 'new', label: t('new'), hotkey: 'mod+n', onClick: () => open(null) }]
@@ -397,6 +423,7 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
             }
           ]
       : [],
+    exporter.actions,
     [
       {
         key: 'refresh',
@@ -522,6 +549,9 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
           </Alert>
         )}
         {list.isError && <ErrorAlert error={list.error} onRetry={() => list.refetch()} />}
+        {exporter.error != null && (
+          <ErrorAlert error={exporter.error} onRetry={exporter.retry} onClose={exporter.clear} />
+        )}
 
         {editor.problems.length > 0 && (
           <Alert color="red" title={t('rowsNotSaved')} p="xs">

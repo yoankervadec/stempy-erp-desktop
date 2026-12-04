@@ -1,4 +1,4 @@
-import { Anchor, Box, Button, Divider, Group, Text } from '@mantine/core'
+import { Anchor, Box, Button, Divider, Group, Menu, Text } from '@mantine/core'
 import { useLocation } from '@tanstack/react-router'
 import { Fragment, useEffect, useRef, type ReactNode } from 'react'
 import { focusPageTarget, isFocusLost } from '../platform/focus'
@@ -30,6 +30,11 @@ export interface PageAction {
   /** The page's main action (Save): drawn filled. Others are flat. */
   primary?: boolean
   danger?: boolean
+  /**
+   * A menu instead of a command (Export: Excel, CSV): the button opens it, and
+   * the command bar offers each item as "<label>: <item>". onClick is not used.
+   */
+  items?: PageAction[]
 }
 
 /** Groups of actions, separated by a rule; empty groups are dropped. */
@@ -41,6 +46,36 @@ function isRecordRoute(pathname: string): boolean {
 }
 
 export function ActionButton({ action }: { action: PageAction }): React.JSX.Element {
+  if (action.items) {
+    return (
+      <Menu position="bottom-start" disabled={action.disabled}>
+        <Menu.Target>
+          <Button
+            variant="subtle"
+            color="dark"
+            disabled={action.disabled}
+            loading={action.loading}
+            title={action.title}
+            className={classes.flat}
+          >
+            {action.label}
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {action.items.map((item) => (
+            <Menu.Item
+              key={item.key}
+              disabled={item.disabled}
+              title={item.title}
+              onClick={item.onClick}
+            >
+              {item.label}
+            </Menu.Item>
+          ))}
+        </Menu.Dropdown>
+      </Menu>
+    )
+  }
   return (
     <Button
       variant={action.primary ? 'filled' : 'subtle'}

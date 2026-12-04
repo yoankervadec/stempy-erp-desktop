@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { API_METHODS, type ApiRequest, type ApiResponse } from '../shared/bridge'
-import { REQUEST_TIMEOUT_MS, SERVER_URL } from './config'
+import { FILE_TIMEOUT_MS, REQUEST_TIMEOUT_MS, SERVER_URL } from './config'
+import { fileNameFrom } from './fileName'
 import { logRequest } from './log'
 
 /** Headers the main process adds; the renderer cannot set these. */
@@ -53,11 +54,14 @@ function errorCode(body: unknown): string | undefined {
   return typeof code === 'string' ? code.slice(0, 80) : undefined
 }
 
-/** One call to the server. Never throws for HTTP errors: the status says what happened. */
-export async function send(request: ApiRequest, server: ServerHeaders): Promise<ApiResponse> {
-  checkRequest(request)
-  const requestId = randomUUID()
-  const headers: Record<string, string> = { Accept: 'application/json', 'X-Request-Id': requestId }
+/** The request's headers: the server's, then the few the renderer may set. */
+function headersFor(
+  request: ApiRequest,
+  server: ServerHeaders,
+  requestId: string,
+  accept: string
+): Record<string, string> {
+  const headers: Record<string, string> = { Accept: accept, 'X-Request-Id': requestId }
   if (server.token) headers['Authorization'] = `Bearer ${server.token}`
   if (server.companyId != null) headers['X-Company-Id'] = String(server.companyId)
   if (server.acceptLanguage) headers['Accept-Language'] = server.acceptLanguage
@@ -66,8 +70,45 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
   if (request.headers?.['Idempotency-Key']) {
     headers['Idempotency-Key'] = request.headers['Idempotency-Key']
   }
+  if (request.body !== undefined) headers['Content-Type'] = 'application/json'
+  return headers
+}
+
+/** What fetch could not do (no answer at all), as an answer with status 0. */
+function unreachable(
+  request: ApiRequest,
+  requestId: string,
+  started: number,
+  e: unknown
+): ApiResponse {
+  logRequest(request.method, request.path, 0, Date.now() - started, requestId, reason(e))
+  return {
+    status: 0,
+    requestId,
+    etag: null,
+    location: null,
+    idempotentReplayed: false,
+    body: null,
+    // Name the server tried, so "unreachable" says where (a wrong URL, a stopped server).
+    networkError: `${SERVER_URL}: ${reason(e)}`
+  }
+}
+
+function parseJson(text: string): unknown {
+  if (text.length === 0) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+/** One call to the server. Never throws for HTTP errors: the status says what happened. */
+export async function send(request: ApiRequest, server: ServerHeaders): Promise<ApiResponse> {
+  checkRequest(request)
+  const requestId = randomUUID()
+  const headers = headersFor(request, server, requestId, 'application/json')
   const hasBody = request.body !== undefined
-  if (hasBody) headers['Content-Type'] = 'application/json'
 
   const started = Date.now()
   let res: Response
@@ -79,28 +120,10 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
   } catch (e) {
-    logRequest(request.method, request.path, 0, Date.now() - started, requestId, reason(e))
-    return {
-      status: 0,
-      requestId,
-      etag: null,
-      location: null,
-      idempotentReplayed: false,
-      body: null,
-      // Name the server tried, so "unreachable" says where (a wrong URL, a stopped server).
-      networkError: `${SERVER_URL}: ${reason(e)}`
-    }
+    return unreachable(request, requestId, started, e)
   }
 
-  const text = await res.text()
-  let body: unknown = null
-  if (text.length > 0) {
-    try {
-      body = JSON.parse(text)
-    } catch {
-      body = null
-    }
-  }
+  const body = parseJson(await res.text())
   const answeredId = res.headers.get('X-Request-Id') ?? requestId
   // The path only: a query string or a body may hold what users typed.
   logRequest(
@@ -119,4 +142,57 @@ export async function send(request: ApiRequest, server: ServerHeaders): Promise<
     idempotentReplayed: res.headers.get('Idempotent-Replayed') === 'true',
     body
   }
+}
+
+/** A file the server answered: its bytes and its name. */
+export interface FileAnswer {
+  response: ApiResponse
+  /** With a 2xx. */
+  file?: { name: string; bytes: Buffer }
+}
+
+/**
+ * A call that answers a file (an export, a PDF). An error answer is read as JSON,
+ * as send() does; a 2xx keeps the bytes. Exports take longer than other calls.
+ */
+export async function sendFile(request: ApiRequest, server: ServerHeaders): Promise<FileAnswer> {
+  checkRequest(request)
+  const requestId = randomUUID()
+  const headers = headersFor(request, server, requestId, '*/*')
+  const started = Date.now()
+  let res: Response
+  let bytes: Buffer
+  try {
+    res = await fetch(buildUrl(request), {
+      method: request.method,
+      headers,
+      body: request.body !== undefined ? JSON.stringify(request.body) : undefined,
+      signal: AbortSignal.timeout(FILE_TIMEOUT_MS)
+    })
+    bytes = Buffer.from(await res.arrayBuffer())
+  } catch (e) {
+    return { response: unreachable(request, requestId, started, e) }
+  }
+  const ok = res.status >= 200 && res.status < 300
+  const body = ok ? null : parseJson(bytes.toString('utf8'))
+  const answeredId = res.headers.get('X-Request-Id') ?? requestId
+  logRequest(
+    request.method,
+    request.path,
+    res.status,
+    Date.now() - started,
+    answeredId,
+    ok ? `${bytes.length} bytes` : errorCode(body)
+  )
+  const response: ApiResponse = {
+    status: res.status,
+    requestId: answeredId,
+    etag: null,
+    location: null,
+    idempotentReplayed: false,
+    body
+  }
+  if (!ok) return { response }
+  const name = fileNameFrom(res.headers.get('Content-Disposition')) ?? 'export'
+  return { response, file: { name, bytes } }
 }

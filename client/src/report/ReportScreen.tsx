@@ -14,6 +14,7 @@ import { alignOf, formatValue, type Formattable } from '../platform/format'
 import { reportPageId } from '../platform/menu'
 import { useLanguage } from '../platform/meta'
 import { usePreference } from '../platform/preferences'
+import { useExport } from '../platform/useExport'
 import { useText } from '../platform/useText'
 import { toInput, toWire } from '../record/values'
 import { ErrorAlert } from '../shell/ErrorAlert'
@@ -219,6 +220,17 @@ export function ReportScreen({
   const [selectedCount, setSelectedCount] = useState(0)
   const emphasis = report.emphasis
 
+  // The run shown, as a file: the same parameters, made by the server.
+  const exporter = useExport(
+    report.export ?? [],
+    async (format) => ({
+      method: 'GET',
+      path: `${report.path}/export`,
+      query: { ...asked, format }
+    }),
+    !ran
+  )
+
   return (
     <Page
       title={report.label}
@@ -234,7 +246,8 @@ export function ReportScreen({
             loading: answer.isFetching,
             onClick: () => void answer.refetch()
           }
-        ]
+        ],
+        exporter.actions
       ]}
       commands={report.rows ? gridCommands(t, grid, selectedCount, rows.length) : []}
     >
@@ -272,6 +285,9 @@ export function ReportScreen({
         )}
 
         {otherProblems && <ErrorAlert error={error} onRetry={() => answer.refetch()} />}
+        {exporter.error != null && (
+          <ErrorAlert error={exporter.error} onRetry={exporter.retry} onClose={exporter.clear} />
+        )}
 
         {!ran && (
           <Text size="sm" c="dimmed">

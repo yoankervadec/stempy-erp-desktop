@@ -43,6 +43,28 @@ export interface ApiResponse {
   networkError?: string
 }
 
+/**
+ * Where a downloaded file goes: "save" asks where (a Save dialog), "open" writes
+ * it to a temporary folder and opens it in its app (Excel).
+ */
+export type DownloadTarget = 'save' | 'open'
+
+export function isDownloadTarget(v: unknown): v is DownloadTarget {
+  return v === 'save' || v === 'open'
+}
+
+/** A file the server answered (an export): what became of it. */
+export interface DownloadResult {
+  /** The server's answer; on success its body is null (the file stayed in the main process). */
+  response: ApiResponse
+  /** With a 2xx: saved, opened, or the Save dialog was cancelled. */
+  outcome?: 'saved' | 'opened' | 'canceled'
+  /** The file's name, from Content-Disposition. */
+  fileName?: string
+  /** With "open": the system could not open the file (no app for it), and why. */
+  openError?: string
+}
+
 /** The user's own language choice; null means "each company's default". */
 export type LanguageChoice = 'fr' | 'en' | null
 
@@ -182,6 +204,11 @@ export interface StempyBridge {
   }
   api: {
     request(request: ApiRequest): Promise<ApiResponse>
+    /**
+     * A call that answers a file (an export): the main process keeps the bytes and
+     * saves or opens the file. An error answer comes back as from request().
+     */
+    download(request: ApiRequest, target: DownloadTarget): Promise<DownloadResult>
   }
   /**
    * The signed-in user's preferences kept on this machine, while the server does
@@ -220,6 +247,7 @@ export const IPC = {
   sessionSetLanguage: 'stempy:session:setLanguage',
   sessionEnded: 'stempy:session:ended',
   apiRequest: 'stempy:api:request',
+  apiDownload: 'stempy:api:download',
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
   prefsClear: 'stempy:prefs:clear',

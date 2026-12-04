@@ -31,13 +31,23 @@ export function CommandLayer({
   level?: CommandLevel
 }): null {
   const commands: Command[] = [
-    ...actions.flat().map((a) => ({
-      id: a.key,
-      label: a.label,
-      hotkey: a.hotkey,
-      disabled: a.disabled || a.loading,
-      run: a.onClick
-    })),
+    ...actions.flat().flatMap((a) =>
+      (a.items
+        ? a.items.map((item) => ({
+            ...item,
+            key: `${a.key}:${item.key}`,
+            label: `${a.label}: ${item.label}`,
+            disabled: a.disabled || a.loading || item.disabled
+          }))
+        : [a]
+      ).map((c) => ({
+        id: c.key,
+        label: c.label,
+        hotkey: c.hotkey,
+        disabled: c.disabled || c.loading,
+        run: c.onClick
+      }))
+    ),
     ...extra
   ]
   useCommandLayer(commands, level)
