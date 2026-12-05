@@ -44,6 +44,9 @@ import { ChildList } from './ChildList'
 import { CollectionGrid } from './CollectionGrid'
 import { HistoryTab } from './HistoryTab'
 import { RecordSection } from './RecordSection'
+import { FactBoxPane } from './FactBoxPane'
+import { hasFactBoxes } from './factboxes'
+import classes from './RecordView.module.css'
 import {
   isSectionState,
   NO_SECTION_STATE,
@@ -785,7 +788,7 @@ function RecordEditor({
     />
   )
 
-  const body = (
+  const main = (
     <>
       {tabs.length > 0 ? (
         <Tabs value={tab} onChange={setTab} keepMounted={false}>
@@ -822,6 +825,22 @@ function RecordEditor({
         </Tabs>
       ) : (
         details
+      )}
+    </>
+  )
+  // FactBoxes beside the record as last saved: none while it is new.
+  const factboxes =
+    creating || !hasFactBoxes(resource) ? null : <FactBoxPane resource={resource} record={base} />
+
+  const body = (
+    <>
+      {factboxes ? (
+        <div className={classes.withFactBoxes}>
+          <div className={classes.main}>{main}</div>
+          {factboxes}
+        </div>
+      ) : (
+        main
       )}
       <ConfirmDialog
         opened={confirmDelete}

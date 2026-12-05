@@ -51,9 +51,6 @@ update it as items land or plans change.
 The server's `docs/CLIENT_UPDATES.md` 2026-12-05 entries; the wire types are in
 `client/src/api/types.ts` already. Shortcuts on the Role Center are not offered yet.
 
-- [ ] **Role Center** (`GET /home`: cues, hidden and ordered per user by `key`; KPIs),
-      then **FactBoxes** (`layout.factboxes`: a report's figures or a short list with
-      "See all").
 - [ ] A list's total from `QUERY {path}/count` ("10 000+" when `more`).
 
 ## Client: waits on the server (see Server asks)

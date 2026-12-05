@@ -1,0 +1,82 @@
+/* NAV's FactBox pane: a column of bordered panels on the right of the record. */
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  flex: none;
+}
+
+.box {
+  padding: 6px 8px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-top: 3px solid var(--mantine-primary-color-filled);
+  background-color: var(--mantine-color-body);
+}
+
+.title {
+  margin-bottom: 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.figures {
+  margin: 0;
+}
+
+.figure {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.figure dt {
+  color: var(--mantine-color-dimmed);
+}
+
+.figure dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+/* The link and the amounts stay whole; the other columns share what is left, cut
+   with an ellipsis (whole on hover). */
+.rows td[data-shrink] {
+  max-width: 0;
+}
+
+.rows td {
+  padding: 1px 4px 1px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rows td[data-align='right'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.drill {
+  color: var(--mantine-color-anchor);
+  cursor: pointer;
+  font: inherit;
+}
+
+.drill:hover {
+  text-decoration: underline;
+}
+
+/* Whole columns take only their width; the rest goes to the shrinking ones. */
+.rows td:not([data-shrink]) {
+  width: 1%;
+}

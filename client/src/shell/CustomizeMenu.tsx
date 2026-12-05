@@ -18,7 +18,7 @@ function Arrow({ dir }: { dir: 'up' | 'down' }): React.JSX.Element {
   )
 }
 
-function MoveButtons({
+export function MoveButtons({
   label,
   first,
   last,

@@ -13,6 +13,7 @@ import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import { CommandLayer } from '../shell/CommandBar'
 import { ActionBar } from '../shell/Page'
+import { hasFactBoxes } from './factboxes'
 import classes from './RecordModal.module.css'
 import { RecordView } from './RecordView'
 
@@ -107,7 +108,8 @@ export function RecordModal({
                 {notices}
               </div>
             }
-            size={isDocument ? '90%' : 'xl'}
+            // Room for the FactBox pane beside a card.
+            size={isDocument ? '90%' : hasFactBoxes(resource) ? 1080 : 'xl'}
             scrollAreaComponent={ScrollArea.Autosize}
             // Only the front modal: one Escape closes one modal.
             closeOnEscape={top && !asking}

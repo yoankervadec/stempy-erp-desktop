@@ -1,0 +1,17 @@
+/* The record, then its FactBox pane on the right; the pane goes under it when narrow. */
+.withFactBoxes {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .withFactBoxes {
+    flex-direction: column;
+  }
+}

@@ -82,6 +82,17 @@ there, not with inline styles on a screen.
   Domain actions always come from `/meta`; the client never invents one. A modal record
   shows the same bar at the top of the modal.
 
+- **Home (Role Center):** under the page header (Refresh, Customize home...), one block
+  per module from `GET /home`: its KPIs (a report's figure, an accent bar on the left),
+  then its cues (a count over its label), as square bordered tiles. A tile opens what
+  it counts (Shift+click: a window of its own). "Customize home" ticks cues and KPIs
+  on or off and moves cues within their module: the user preference `home.cues`, by
+  the server's keys. Favourites and recent pages follow.
+- **FactBoxes** (`record/FactBoxPane.tsx`): a 300px column of bordered panels, an
+  accent rule on top, to the right of a saved record's tabs (under them when narrow).
+  A report's figures as label / value lines; a list's first rows, its first column a
+  link, then "See all". Filled from the record as saved, asked again on each save. A
+  card with FactBoxes opens in a wider modal.
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).
