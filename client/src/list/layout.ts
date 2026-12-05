@@ -124,7 +124,10 @@ export function defaultWidth(f: MetaField): number {
     date: 100,
     timestamp: 150,
     enum: 130,
-    reference: 180
+    reference: 180,
+    // Screens only, never in a list; a width in case.
+    json: 240,
+    map: 240
   }
   // Room for the label and a sort arrow.
   const header = f.label.length * 7 + 28

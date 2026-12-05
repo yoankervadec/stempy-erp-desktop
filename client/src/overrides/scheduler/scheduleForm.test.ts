@@ -1,15 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import type { MetaScreen, Schedule } from '../../api/types'
+import type { FieldTypeName, MetaScreen, Schedule, ScreenField } from '../../api/types'
 import {
   createBody,
-  parametersWire,
+  isShown,
   patchBody,
   previewBody,
-  scheduleFields,
+  screenFields,
+  timing,
   toForm,
   valueLabel,
   withJobDefaults
 } from './scheduleForm'
+
+/** A schedule field as /meta describes it (writable on create and update unless said). */
+function sf(name: string, type: FieldTypeName, more: Partial<ScreenField> = {}): ScreenField {
+  return {
+    name,
+    label: name,
+    type,
+    required: false,
+    writable: { create: true, update: true },
+    ...more
+  }
+}
+
+const types = [
+  { value: 'CRON', label: 'At set times (cron)' },
+  { value: 'INTERVAL', label: 'At a fixed interval' }
+]
 
 const screen: MetaScreen = {
   key: 'schedule',
@@ -17,11 +35,24 @@ const screen: MetaScreen = {
   module: 'system.scheduling',
   path: '/scheduler',
   can: { manage: true },
-  texts: { name: 'Name', cronExpression: 'Cron expression' },
-  values: {
-    scheduleType: [
-      { value: 'CRON', label: 'At set times (cron)' },
-      { value: 'INTERVAL', label: 'At a fixed interval' }
+  texts: {},
+  values: { scheduleType: types },
+  fields: {
+    schedule: [
+      sf('name', 'string', { required: true }),
+      sf('description', 'string'),
+      sf('jobKey', 'enum'),
+      sf('scope', 'enum', { writable: { create: true, update: false } }),
+      sf('scheduleType', 'enum', { values: types }),
+      sf('cronExpression', 'string', {
+        visibleWhen: { field: 'scheduleType', values: ['CRON'] }
+      }),
+      sf('interval', 'string', { visibleWhen: { field: 'scheduleType', values: ['INTERVAL'] } }),
+      sf('timeZone', 'string'),
+      sf('parameters', 'json'),
+      sf('isEnabled', 'boolean'),
+      sf('maxRetries', 'integer'),
+      sf('nextRunAt', 'timestamp', { writable: { create: false, update: false } })
     ]
   }
 }
@@ -47,31 +78,50 @@ const stored: Schedule = {
   timeoutSeconds: null,
   maxRetries: 0,
   retryBackoffSeconds: 60,
-  nextRunAt: null,
+  nextRunAt: '2026-12-06T09:00:00Z',
   lastRunAt: null,
   lastStatus: null,
+  lastFailed: false,
   retryAttempt: 0,
   runningOn: null,
   createdAt: '2026-11-24T23:51:31Z',
   createdBy: 2,
   updatedAt: '2026-11-24T23:51:31Z',
-  updatedBy: 2
+  updatedBy: 2,
+  _meta: { can: { update: true }, locked: [] }
 }
 
-const fields = scheduleFields(screen)
+const fields = screenFields(screen, 'schedule')
 
-describe('schedule fields', () => {
-  it('takes labels and values from the screen, the API name when it has none', () => {
-    expect(fields.name.label).toBe('Name')
-    expect(fields.scheduleType.values).toHaveLength(2)
-    expect(fields.maxRetries.label).toBe('maxRetries')
-    expect(fields.scope.writable.update).toBe(false)
+describe('screen fields', () => {
+  it("are the screen's group, by name; an unknown group is empty", () => {
+    expect(fields.cronExpression.type).toBe('string')
+    expect(Object.keys(screenFields(screen, 'other'))).toEqual([])
+    expect(Object.keys(screenFields({ ...screen, fields: undefined }, 'schedule'))).toEqual([])
   })
 
-  it('labels a code, or shows it as is', () => {
-    expect(valueLabel(screen.values.scheduleType, 'CRON')).toBe('At set times (cron)')
-    expect(valueLabel(screen.values.scheduleType, 'OTHER')).toBe('OTHER')
+  it('show a field only while its visibleWhen holds', () => {
+    expect(isShown(fields.cronExpression, { scheduleType: 'CRON' })).toBe(true)
+    expect(isShown(fields.cronExpression, { scheduleType: 'INTERVAL' })).toBe(false)
+    expect(isShown(fields.name, {})).toBe(true)
+  })
+
+  it('label a code, or show it as is', () => {
+    expect(valueLabel(types, 'CRON')).toBe('At set times (cron)')
+    expect(valueLabel(types, 'OTHER')).toBe('OTHER')
     expect(valueLabel(undefined, null)).toBe('')
+  })
+
+  it("read a schedule's timing from the field that shows for it", () => {
+    expect(timing(fields, stored)).toBe('0 4 * * *')
+    expect(
+      timing(fields, {
+        ...stored,
+        scheduleType: 'INTERVAL',
+        interval: 'PT15M',
+        cronExpression: null
+      })
+    ).toBe('PT15M')
   })
 })
 
@@ -89,13 +139,12 @@ describe('patchBody', () => {
     })
   })
 
-  it('clears the cron expression when switching to an interval', () => {
+  it('leaves the hidden expression out on a switch: the server clears it', () => {
     const values = { ...toForm(fields, stored), scheduleType: 'INTERVAL', interval: 'PT15M' }
     expect(patchBody(fields, stored, values)).toEqual({
       version: 3,
       scheduleType: 'INTERVAL',
-      interval: 'PT15M',
-      cronExpression: null
+      interval: 'PT15M'
     })
   })
 
@@ -104,21 +153,24 @@ describe('patchBody', () => {
     expect(patchBody(fields, stored, values)).toBeNull()
   })
 
-  it('never sends the scope', () => {
-    const values = { ...toForm(fields, stored), scope: 'COMPANY' }
-    expect(patchBody(fields, stored, values)).toBeNull()
+  it('never sends what is not writable on update, or locked by the row', () => {
+    const values = { ...toForm(fields, stored), scope: 'COMPANY', maxRetries: '5' }
+    expect(patchBody(fields, stored, values)).toEqual({ version: 3, maxRetries: 5 })
+    const locked = { ...stored, _meta: { can: { update: true }, locked: ['maxRetries'] } }
+    expect(patchBody(fields, locked, values)).toBeNull()
   })
 })
 
 describe('createBody', () => {
-  it('leaves empty fields to the server, and sends the enabled box as shown', () => {
+  it('leaves empty and hidden fields to the server, and sends the enabled box as shown', () => {
     const values = {
       ...toForm(fields, null),
       name: 'Every hour',
       jobKey: 'audit.prune',
       scheduleType: 'INTERVAL',
       interval: 'PT1H',
-      cronExpression: '0 4 * * *'
+      cronExpression: '0 4 * * *',
+      nextRunAt: '2026-12-06T04:00'
     }
     expect(createBody(fields, values)).toEqual({
       name: 'Every hour',
@@ -130,21 +182,15 @@ describe('createBody', () => {
   })
 })
 
-describe('parameters', () => {
-  it('reads JSON, empty as null, and says when it is not JSON', () => {
-    expect(parametersWire(' {"a": 1} ')).toEqual({ ok: true, value: { a: 1 } })
-    expect(parametersWire('')).toEqual({ ok: true, value: null })
-    expect(parametersWire('{a')).toEqual({ ok: false })
-  })
-})
-
 describe('previewBody', () => {
   it('is null without a type and its expression', () => {
     expect(previewBody(fields, toForm(fields, null), 5)).toBeNull()
+    expect(previewBody(fields, { ...toForm(fields, null), scheduleType: 'CRON' }, 5)).toBeNull()
   })
 
-  it('sends the timing only', () => {
-    expect(previewBody(fields, toForm(fields, stored), 5)).toEqual({
+  it('sends the timing shown only', () => {
+    const values = { ...toForm(fields, stored), interval: 'PT1H' }
+    expect(previewBody(fields, values, 5)).toEqual({
       scheduleType: 'CRON',
       cronExpression: '0 4 * * *',
       timeZone: 'America/Toronto',
@@ -169,8 +215,7 @@ describe('withJobDefaults', () => {
   }
 
   it("fills a new schedule's empty timing and name from the job type", () => {
-    const filled = withJobDefaults(toForm(fields, null), job)
-    expect(filled).toMatchObject({
+    expect(withJobDefaults(toForm(fields, null), job)).toMatchObject({
       name: 'Prune audit log',
       scheduleType: 'CRON',
       cronExpression: '0 4 * * *',

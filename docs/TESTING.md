@@ -23,7 +23,7 @@ the client's own logic, where a mistake would be silent:
 | `api/bulk.test.ts` | actions on selected rows: batches of at most `max`, the ids a bulk print left out (`X-Skipped-Ids`) |
 | `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
 | `record/sections.test.ts` | field importance: additional fields behind "Show more" in the section's order, the remembered collapsed sections |
-| `overrides/scheduler/scheduleForm.test.ts` | the scheduler's card: labels from the screen, only changed fields sent (the other expression cleared on a switch, never the scope), parameters as JSON, a new schedule's box sent as shown, a job's default timing filling empty fields |
+| `overrides/scheduler/scheduleForm.test.ts` | the scheduler's card on the screen's `fields`: `visibleWhen` (a hidden expression never sent, the server clears it), only changed fields writable for this user and not locked, parameters as JSON, a new schedule's box sent as shown, a job's default timing filling empty fields |
 | `screens/homeLayout.test.ts` | the Role Center as arranged: cues and KPIs hidden, cues moved within their module (kept when the server adds one), "10 000+" and uncounted cues |
 | `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |

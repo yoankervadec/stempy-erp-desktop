@@ -181,8 +181,22 @@ export function FieldInput({
       return <Checkbox aria-label={field.label} checked={!!value} readOnly size="xs" />
     }
     const shown = formatValue(field, toWire(field, value), row, language, parent)
-    if (format === 'multiline' && !compact) {
-      return <Textarea {...common} value={shown} readOnly variant="filled" autosize maxRows={8} />
+    if ((format === 'multiline' || field.type === 'json' || field.type === 'map') && !compact) {
+      return (
+        <Textarea
+          {...common}
+          value={shown}
+          readOnly
+          variant="filled"
+          autosize
+          maxRows={8}
+          styles={
+            field.type === 'json'
+              ? { input: { fontFamily: 'var(--mantine-font-family-monospace)' } }
+              : undefined
+          }
+        />
+      )
     }
     return (
       <TextInput
@@ -283,6 +297,19 @@ export function FieldInput({
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.currentTarget.value)}
           maxLength={field.maxLength}
+        />
+      )
+    case 'json':
+      return (
+        <Textarea
+          {...common}
+          value={(value as string) ?? ''}
+          onChange={(e) => onChange(e.currentTarget.value)}
+          autosize
+          minRows={2}
+          maxRows={8}
+          styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+          spellCheck={false}
         />
       )
     case 'integer':

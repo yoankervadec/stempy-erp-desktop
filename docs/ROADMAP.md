@@ -17,7 +17,11 @@ update it as items land or plans change.
 
 - [ ] **Number series screen** (`numberSeries` in `/meta.screens`, CLIENT_UPDATES
       2026-12-05): series with their counters and "set the next number", document
-      types; built like the scheduler's (`overrides/scheduler/`).
+      types; built like the scheduler's (`overrides/scheduler/`), on the screen's
+      `fields` (`series`, `setNext`, `counter`, `documentType`) and each row's `_meta`.
+- [ ] **Members screen on its `fields`** (`fields.member`): `roles` (`multiple`, a
+      `lookup`) and `overrides` (`map`) are described now; FieldInput has no input
+      for `multiple` or `map` yet, so `MembersScreen` still draws them itself.
 - [ ] **Multi-window:** open a record in its own window (Shift+Enter / context menu),
       sharing the main-process session. App and table windows exist already.
 - [ ] **Deep links:**

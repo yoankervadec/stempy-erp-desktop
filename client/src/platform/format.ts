@@ -120,6 +120,15 @@ export function formatValue(
       const ref = f.name ? row?._refs?.[f.name] : undefined
       return ref?.title ?? String(value)
     }
+    case 'json':
+      return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+    case 'map':
+      // "key: label" per line, the label from the field's values.
+      return typeof value === 'object'
+        ? Object.entries(value as Record<string, unknown>)
+            .map(([k, v]) => `${k}: ${f.values?.find((e) => e.value === v)?.label ?? String(v)}`)
+            .join('\n')
+        : String(value)
     default:
       return String(value)
   }
