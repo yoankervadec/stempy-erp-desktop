@@ -330,6 +330,22 @@ const TEXTS = {
     en: 'The parameters "{name}" will be deleted.'
   },
   tooManyPresets: { fr: 'Au plus {max} jeux de paramètres', en: 'At most {max} sets' },
+  workDate: { fr: 'Date de travail', en: 'Work date' },
+  workDateShown: { fr: 'Date de travail : {date}', en: 'Work date: {date}' },
+  setWorkDate: { fr: 'Date de travail...', en: 'Work date...' },
+  workDateHint: {
+    fr: "La date où commencent les nouveaux documents et les dates de report de cette session. Elle prend fin à la déconnexion. Aujourd'hui : {today}.",
+    en: 'The date new documents and posting dates start at in this session. It ends when you sign out. Today: {today}.'
+  },
+  useToday: { fr: "Revenir à aujourd'hui", en: 'Back to today' },
+  timeZone: { fr: 'Fuseau horaire', en: 'Time zone' },
+  timeZoneMenu: { fr: 'Fuseau horaire...', en: 'Time zone...' },
+  timeZoneCompanyDefault: { fr: "Celui de l'entreprise", en: "The company's" },
+  timeZoneHint: {
+    fr: 'Les heures sont affichées dans ce fuseau, ici et dans les PDF et les exportations. En vigueur : {zone}.',
+    en: 'Times are shown in this zone, here and in PDFs and exports. In effect: {zone}.'
+  },
+  timeZonePick: { fr: 'Choisir un fuseau', en: 'Pick a zone' },
   'op.equals': { fr: 'est', en: 'is' },
   'op.notEquals': { fr: "n'est pas", en: 'is not' },
   'op.greaterThan': { fr: 'plus grand que', en: 'greater than' },

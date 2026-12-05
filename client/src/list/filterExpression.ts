@@ -1,6 +1,7 @@
 import type { FilterNode, MetaField, MetaResource, OperatorName } from '../api/types'
 import type { TextKey } from '../platform/i18n'
 import { pastedNumber } from '../record/linePaste'
+import { dayStartInstant, instantOf, todayInZone, toWireInstant } from '../platform/timeZone'
 
 /**
  * Filters typed as text, as in NAV / Business Central: one expression per field,
@@ -192,17 +193,19 @@ export function parseExpression(source: string): Term | null {
 // ---------------------------------------------------------------------------
 // Values
 
-/** What the list is asked on: today's date on this computer. */
+/** What the list is asked on: today's date in the user's time zone. */
 export interface FilterContext {
-  /** YYYY-MM-DD, local. */
+  /** YYYY-MM-DD, in the user's zone. */
   today: string
   resources: MetaResource[]
 }
 
-/** The local date as YYYY-MM-DD (never through UTC: that would be tomorrow in the evening). */
+/**
+ * Today as YYYY-MM-DD in the user's time zone (GET /auth/me's; the machine's
+ * before it is known). Never through UTC: that would be tomorrow in the evening.
+ */
 export function localToday(now = new Date()): string {
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+  return todayInZone(now)
 }
 
 /** Plain date arithmetic, in UTC so no time zone moves the day. */
@@ -288,10 +291,9 @@ export function dateBounds(text: string, today: string): [string, string] | null
   return null
 }
 
-/** Midnight at the start of a local day, as the server's UTC instant. */
+/** Midnight at the start of a day in the user's zone, as the server's UTC instant. */
 function dayStart(date: string): string {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(y, m - 1, d).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  return dayStartInstant(date)
 }
 
 /**
@@ -352,10 +354,13 @@ function bounds(field: MetaField, parts: Part[], ctx: FilterContext): Bounds {
         const day = dateBounds(time[1], ctx.today)
         const [h, min] = [Number(time[2]), Number(time[3])]
         if (!day || h > 23 || min > 59) return badValue(field, text)
-        const [y, m, d] = day[0].split('-').map(Number)
-        const start = new Date(y, m - 1, d, h, min)
-        const iso = (x: Date): string => x.toISOString().replace(/\.\d{3}Z$/, 'Z')
-        return { lo: iso(start), hi: iso(new Date(start.getTime() + 60_000)), hiOpen: true }
+        const [year, month, d] = day[0].split('-').map(Number)
+        const start = instantOf({ year, month, day: d, hour: h, minute: min })
+        return {
+          lo: toWireInstant(start),
+          hi: toWireInstant(new Date(start.getTime() + 60_000)),
+          hiOpen: true
+        }
       }
       const b = dateBounds(text, ctx.today)
       return b

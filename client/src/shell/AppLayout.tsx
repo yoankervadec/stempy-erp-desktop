@@ -32,6 +32,11 @@ import { CustomizeMenu } from './CustomizeMenu'
 import { openHelp } from '../platform/help'
 import { HelpSheets } from './HelpSheets'
 import { RecordStackProvider } from '../record/RecordStack'
+import { formatDate } from '../platform/format'
+import { useMe } from '../platform/me'
+import { useLanguage } from '../platform/meta'
+import { TimeZoneDialog } from './TimeZoneDialog'
+import { WorkDateDialog } from './WorkDateDialog'
 
 function showError(error: unknown, requestIdLabel: string): void {
   const p = error instanceof ApiError ? error.problem : null
@@ -85,12 +90,32 @@ function CompanyMenu(): React.JSX.Element | null {
   )
 }
 
+/**
+ * The session's work date, while one is set (NAV shows it in its status bar):
+ * a marked button in the header, opening the dialog that changes it.
+ */
+function WorkDateIndicator({ onOpen }: { onOpen: () => void }): React.JSX.Element | null {
+  const t = useText()
+  const language = useLanguage()
+  const { workDate } = useMe()
+  if (!workDate) return null
+  return (
+    <UnstyledButton className={classes.workDate} onClick={onOpen} title={t('setWorkDate')}>
+      {t('workDateShown', { date: formatDate(workDate, language) })}
+    </UnstyledButton>
+  )
+}
+
 function UserMenu({
   onChangePassword,
-  onDisplay
+  onDisplay,
+  onWorkDate,
+  onTimeZone
 }: {
   onChangePassword: () => void
   onDisplay: () => void
+  onWorkDate: () => void
+  onTimeZone: () => void
 }): React.JSX.Element {
   const t = useText()
   const info = useSessionInfo()
@@ -119,6 +144,8 @@ function UserMenu({
           </Menu.Item>
         ))}
         <Menu.Divider />
+        <Menu.Item onClick={onTimeZone}>{t('timeZoneMenu')}</Menu.Item>
+        <Menu.Item onClick={onWorkDate}>{t('setWorkDate')}</Menu.Item>
         <Menu.Item onClick={onDisplay}>{t('display')}</Menu.Item>
         <Menu.Item onClick={onChangePassword}>{t('changePassword')}</Menu.Item>
         <Menu.Item color="red" onClick={() => logout()}>
@@ -335,6 +362,8 @@ function MainLayout(): React.JSX.Element {
   const [customizing, setCustomizing] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [displaying, setDisplaying] = useState(false)
+  const [settingWorkDate, setSettingWorkDate] = useState(false)
+  const [settingTimeZone, setSettingTimeZone] = useState(false)
   const { stepZoom } = useDisplay()
   const customize = (): void => {
     setShown(false)
@@ -447,6 +476,8 @@ function MainLayout(): React.JSX.Element {
     { id: 'app:customizeMenu', label: t('customizeMenu'), run: customize },
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
+    { id: 'app:workDate', label: t('setWorkDate'), run: () => setSettingWorkDate(true) },
+    { id: 'app:timeZone', label: t('timeZoneMenu'), run: () => setSettingTimeZone(true) },
     {
       id: 'app:shortcuts',
       label: t('keyboardShortcuts'),
@@ -506,10 +537,13 @@ function MainLayout(): React.JSX.Element {
               </Group>
               <CommandBar appCommands={appCommands} />
               <Group gap={2} wrap="nowrap">
+                <WorkDateIndicator onOpen={() => setSettingWorkDate(true)} />
                 <CompanyMenu />
                 <UserMenu
                   onChangePassword={() => setChangingPassword(true)}
                   onDisplay={() => setDisplaying(true)}
+                  onWorkDate={() => setSettingWorkDate(true)}
+                  onTimeZone={() => setSettingTimeZone(true)}
                 />
               </Group>
             </Group>
@@ -536,6 +570,8 @@ function MainLayout(): React.JSX.Element {
         <CustomizeMenu opened={customizing} onClose={() => setCustomizing(false)} />
         {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
         {displaying && <DisplayDialog onClose={() => setDisplaying(false)} />}
+        {settingWorkDate && <WorkDateDialog onClose={() => setSettingWorkDate(false)} />}
+        {settingTimeZone && <TimeZoneDialog onClose={() => setSettingTimeZone(false)} />}
       </CustomizeMenuContext.Provider>
     </CommandContext.Provider>
   )

@@ -1,3 +1,4 @@
+import { useWorkDate } from '../platform/me'
 import { Button, Group, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
@@ -78,9 +79,12 @@ function isReportQuery(value: unknown): value is ReportQuery {
   )
 }
 
-/** A parameter's form value from its text in the URL. */
-function fromQuery(p: MetaParam, text: string | undefined): unknown {
-  if (text === undefined) return toInput(p, null)
+/**
+ * A parameter's form value from its text in the URL (or a preset). Absent: empty,
+ * or the work date for a parameter the server marks "default": "workDate".
+ */
+function fromQuery(p: MetaParam, text: string | undefined, workDate?: string): unknown {
+  if (text === undefined) return toInput(p, p.default === 'workDate' ? (workDate ?? null) : null)
   if (p.type === 'boolean') return text === 'true'
   return toInput(p, text)
 }
@@ -137,10 +141,19 @@ export function ReportScreen({
   const [ranEmpty, setRanEmpty] = useState(false)
   const ran = report.params.length === 0 || Object.keys(asked).length > 0 || ranEmpty
 
-  // The form starts from the run shown, else from the last one used.
+  // The form starts from the run shown, else from the last one used; a parameter the
+  // server marks "default": "workDate" starts at the work date then, not at its last value.
+  const workDate = useWorkDate()
   const [values, setValues] = useState<Record<string, unknown>>(() => {
-    const from = Object.keys(asked).length > 0 ? asked : remembered
-    return Object.fromEntries(report.params.map((p) => [p.name, fromQuery(p, from[p.name])]))
+    if (Object.keys(asked).length > 0) {
+      return Object.fromEntries(report.params.map((p) => [p.name, fromQuery(p, asked[p.name])]))
+    }
+    return Object.fromEntries(
+      report.params.map((p) => [
+        p.name,
+        p.default === 'workDate' ? toInput(p, workDate) : fromQuery(p, remembered[p.name])
+      ])
+    )
   })
 
   // Saved parameter sets, per company (a parameter may name the company's own data).
@@ -178,7 +191,7 @@ export function ReportScreen({
       if (preset) {
         setValues(
           Object.fromEntries(
-            report.params.map((p) => [p.name, fromQuery(p, preset.params[p.name])])
+            report.params.map((p) => [p.name, fromQuery(p, preset.params[p.name], workDate)])
           )
         )
       }
@@ -243,8 +256,8 @@ export function ReportScreen({
   const totals = data && report.totals ? at(data, report.totals) : undefined
 
   const columns = useMemo<ColumnDef<Row>[]>(() => {
-    const hasTotals = totals != null && report.columns.some((c) => c.total)
-    return report.columns.map((c, index) => {
+    const hasTotals = totals != null && (report.columns ?? []).some((c) => c.total)
+    return (report.columns ?? []).map((c, index) => {
       const f: Formattable = {
         name: c.path,
         type: c.type,

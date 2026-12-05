@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { MetaField } from '../api/types'
 import { ReferencePicker } from '../fields/ReferencePicker'
 import { formatValue } from '../platform/format'
+import { instantToWallInput } from '../platform/timeZone'
 import { useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { parseScalar, type FilterChoice } from './filters'
@@ -22,14 +23,11 @@ interface Props {
   onChange: (value: FilterValue | null) => void
 }
 
-/** A stored value as the text input holds it (datetime-local: local wall time). */
+/** A stored value as the text input holds it (datetime-local: wall time in the user's zone). */
 function rawOf(field: MetaField, value: unknown): string {
   if (value === undefined || value === null || Array.isArray(value)) return ''
   if (field.type === 'timestamp' && typeof value === 'string') {
-    const d = new Date(value)
-    if (Number.isNaN(d.getTime())) return ''
-    const p = (n: number): string => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+    return Number.isNaN(new Date(value).getTime()) ? '' : instantToWallInput(value)
   }
   return String(value)
 }

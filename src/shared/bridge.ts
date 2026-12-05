@@ -89,9 +89,21 @@ export interface DownloadResult {
 /** The user's own language choice; null means "each company's default". */
 export type LanguageChoice = 'fr' | 'en' | null
 
+/** The user's own IANA time zone ("America/Vancouver"); null means "each company's". */
+export type TimeZoneChoice = string | null
+
+/** Long enough for any IANA region id. */
+export const MAX_TIME_ZONE_LENGTH = 64
+
 /** The login answer, without its token, plus the company this session acts in. */
 export interface SessionInfo {
-  user: { id: number; userNo: string; name: string; language: LanguageChoice }
+  user: {
+    id: number
+    userNo: string
+    name: string
+    language: LanguageChoice
+    timeZone: TimeZoneChoice
+  }
   companies: { id: number; code: string; description: string | null }[]
   defaultCompanyId: number | null
   /** Sent as X-Company-Id. Null until one is chosen (several companies, no default). */
@@ -99,7 +111,7 @@ export interface SessionInfo {
   expiresAt: string
 }
 
-/** Login, language change: the server's answer, and the session when it succeeded. */
+/** Login, language or time zone change: the server's answer, and the session when it succeeded. */
 export interface SessionResult {
   response: ApiResponse
   session: SessionInfo | null
@@ -202,10 +214,12 @@ export interface StempyBridge {
     setCompany(companyId: number): Promise<SessionInfo>
     /** PATCH /auth/me { language }. */
     setLanguage(language: LanguageChoice): Promise<SessionResult>
+    /** PATCH /auth/me { timeZone }. */
+    setTimeZone(timeZone: TimeZoneChoice): Promise<SessionResult>
     /** Called when the server ends the session (any 401). Returns an unsubscribe. */
     onEnded(listener: () => void): () => void
     /**
-     * Called when another window changed the session (company, language, sign-in
+     * Called when another window changed the session (company, language, time zone, sign-in
      * or sign-out): this window reads it again. Returns an unsubscribe.
      */
     onChanged(listener: () => void): () => void
@@ -270,6 +284,7 @@ export const IPC = {
   sessionLogout: 'stempy:session:logout',
   sessionSetCompany: 'stempy:session:setCompany',
   sessionSetLanguage: 'stempy:session:setLanguage',
+  sessionSetTimeZone: 'stempy:session:setTimeZone',
   sessionEnded: 'stempy:session:ended',
   apiRequest: 'stempy:api:request',
   apiDownload: 'stempy:api:download',

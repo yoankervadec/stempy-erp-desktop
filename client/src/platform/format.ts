@@ -1,5 +1,6 @@
 import type { EnumValue, FieldFormat, FieldTypeName, Language, Row } from '../api/types'
 import { locale, text } from './i18n'
+import { displayTimeZone } from './timeZone'
 
 /** What formatting needs to know about a value: a field, a column, a report column. */
 export interface Formattable {
@@ -77,13 +78,14 @@ export function formatDate(value: string, language: Language): string {
   )
 }
 
-/** An instant, in the user's time zone. */
+/** An instant, in the user's time zone (GET /auth/me's, not the machine's). */
 export function formatInstant(value: string, language: Language): string {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
   return new Intl.DateTimeFormat(locale(language), {
     dateStyle: 'medium',
-    timeStyle: 'short'
+    timeStyle: 'short',
+    timeZone: displayTimeZone()
   }).format(d)
 }
 

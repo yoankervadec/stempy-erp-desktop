@@ -20,6 +20,7 @@ the client's own logic, where a mistake would be silent:
 | `record/values.test.ts` | what a save sends: changed fields only, lines by id, trailing empty lines left out |
 | `platform/links.test.ts` | deep links: what is a link, round trips |
 | `platform/format.test.ts` | formatting: exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
+| `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
 | `report/presets.test.ts` | report presets: per company, unreadable or stale values dropped, compared exactly |
 | `fields/paramLookup.test.ts` | param pickers: the conditions narrowing them, dependent params emptied |
@@ -49,6 +50,9 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/smoke.spec.ts` is read-only: sign-in and menu, a list with selection and
   copy, a record and a stacked reference, a report with totals in its currency, a
   report param's picker, back / forward, a pasted deep link. It needs the dev data (customers, invoices, GL postings).
+- `e2e/workdate.spec.ts` changes only its own session: a work date set (the header
+  shows it, a report's `"default": "workDate"` parameter starts at it) and ended, and
+  the time zone dialog opened and cancelled.
 - `e2e/focus.spec.ts` is read-only: where the focus goes when a list, a record,
   a stacked record, the command bar and a report open and close.
 - `e2e/filters.spec.ts` is read-only: a guided filter opened again and changed,

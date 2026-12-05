@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { LanguageChoice } from '../../../src/shared/bridge'
+import type { LanguageChoice, TimeZoneChoice } from '../../../src/shared/bridge'
 import { ApiError } from '../api/client'
 import { forgetMeta } from '../api/meta'
 import { closePreferences } from './preferences'
 import { queryClient } from './queryClient'
 import { SessionContext, type SessionState } from './session'
+import { setDisplayTimeZone } from './timeZone'
 import { settleUnsaved } from './unsaved'
 
 /** Drops everything read for the previous user, company or language. */
 function clearCaches(): void {
   queryClient.clear()
   forgetMeta()
+  // Until the next /auth/me: the machine's.
+  setDisplayTimeZone(undefined)
 }
 
 /** Mirrors the main process's session; the token itself never comes here. */
@@ -85,9 +88,18 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
     if (session) setState({ status: 'signedIn', info: session })
   }, [])
 
+  const setTimeZone = useCallback(async (timeZone: TimeZoneChoice) => {
+    if (!(await settleUnsaved())) return
+    const { response, session } = await window.stempy.session.setTimeZone(timeZone)
+    if (response.status !== 200) throw new ApiError(response)
+    // Every moment shown, and /auth/me, are in the old zone.
+    clearCaches()
+    if (session) setState({ status: 'signedIn', info: session })
+  }, [])
+
   const api = useMemo(
-    () => ({ state, login, logout, setCompany, setLanguage }),
-    [state, login, logout, setCompany, setLanguage]
+    () => ({ state, login, logout, setCompany, setLanguage, setTimeZone }),
+    [state, login, logout, setCompany, setLanguage, setTimeZone]
   )
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }
