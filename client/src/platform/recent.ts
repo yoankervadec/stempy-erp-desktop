@@ -35,8 +35,12 @@ export function useRecentPages(): {
 } {
   const { companyId } = useSessionInfo()
   const [stored, setRecent] = usePreference(`shell.recent.${companyId ?? 0}`, NONE, isRecentList)
-  // A blank new record is never worth going back to (an older client may have kept one).
-  const recent = useMemo(() => stored.filter((r) => !r.path.endsWith('/new')), [stored])
+  // A blank new record is never worth going back to (an older client may have kept one),
+  // nor a list with a link's filter (an older build kept those).
+  const recent = useMemo(
+    () => stored.filter((r) => !r.path.endsWith('/new') && !/^\/r\/[^/?]+\?/.test(r.path)),
+    [stored]
+  )
   const remember = useCallback(
     (path: string, label: string) =>
       setRecent((list) => {

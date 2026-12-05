@@ -185,9 +185,11 @@ export function Page({
     typeof title === 'string' && !bare && pathname !== '/' && !isRecordRoute(pathname)
       ? title
       : null
+  // A report keeps its run; a list is remembered plain (a link's filter is a one-off view).
+  const recentSearch = pathname.startsWith('/r/') ? '' : searchStr
   useEffect(() => {
-    if (recentLabel && isLinkable(pathname)) remember(`${pathname}${searchStr}`, recentLabel)
-  }, [recentLabel, pathname, searchStr, remember])
+    if (recentLabel && isLinkable(pathname)) remember(`${pathname}${recentSearch}`, recentLabel)
+  }, [recentLabel, pathname, recentSearch, remember])
   // A link to what is on screen; named after the page when its title is plain text.
   const linkCommand: Command[] = isLinkable(pathname)
     ? [

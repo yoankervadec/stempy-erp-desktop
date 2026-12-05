@@ -1,0 +1,9 @@
+/* A value that leads somewhere (a field's drill-down): drawn as a link. */
+.drill {
+  color: var(--mantine-color-anchor);
+  cursor: pointer;
+}
+
+.drill:hover {
+  text-decoration: underline;
+}

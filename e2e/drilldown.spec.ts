@@ -1,0 +1,100 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { grid, launch, MOD, needsServer } from './app'
+
+/**
+ * Links (CLIENT_UPDATES 2026-12-05): a trial balance row opens its account
+ * ledger, a ledger line its journal entry, its source document column the
+ * invoice; an invoice's Navigate opens its journal entries; a journal entry's
+ * source no. opens its document; a figure opens a filtered list. Read-only.
+ * Needs the dev data: posted invoices (account 1100 in 2026).
+ */
+needsServer()
+
+let app: ElectronApplication
+let page: Page
+
+test.beforeAll(async () => {
+  ;({ app, page } = await launch())
+})
+test.afterAll(async () => {
+  await app?.close()
+})
+
+/** Opens a route of the current company as a pasted deep link would. */
+async function openLink(p: Page, route: string): Promise<void> {
+  const company = await p.evaluate(async () => {
+    const info = await window.stempy.session.get()
+    return info?.companies.find((c) => c.id === info.companyId)?.code
+  })
+  await app.evaluate(
+    async ({ clipboard }, link) => clipboard.writeText(link),
+    `stempy://${company}${route}`
+  )
+  await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await p.keyboard.press(`${MOD}+v`)
+}
+
+const modals = (p: Page): ReturnType<Page['locator']> => p.locator('section.mantine-Modal-content')
+const rows = (p: Page): ReturnType<Page['locator']> => grid(p).locator('tbody tr')
+
+test('a trial balance row opens the account ledger for the same dates', async () => {
+  await openLink(page, '/reports/glTrialBalance?from=2026-01-01&to=2026-12-31')
+  await expect(page.locator('h1').first()).toHaveText(/Trial balance/)
+  const row = rows(page).filter({ hasText: '1100' }).first()
+  await row.locator('td').first().locator('span').first().click()
+  await expect(page.locator('h1').first()).toHaveText(/Account ledger/)
+  await expect(page.getByLabel('Account no.', { exact: true })).toHaveValue('1100')
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-01-01')
+  await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-12-31')
+  await expect(rows(page).first()).toBeVisible()
+})
+
+test('a ledger line opens its journal entry, and its source document the invoice', async () => {
+  await openLink(page, '/reports/glAccountLedger?accountNo=1100&from=2026-01-01&to=2026-12-31')
+  await expect(page.locator('h1').first()).toHaveText(/Account ledger/)
+  const line = rows(page).filter({ hasText: 'INV-' }).first()
+  await line.dblclick()
+  await expect(modals(page)).toHaveCount(1)
+  await expect(modals(page).first()).toContainText('Journal entry')
+  await page.keyboard.press('Escape')
+  await expect(modals(page)).toHaveCount(0)
+
+  await line.getByText(/^INV-\d+$/).click()
+  await expect(modals(page)).toHaveCount(1)
+  await expect(modals(page).first()).toContainText('Sales invoice')
+  await page.keyboard.press('Escape')
+  await expect(modals(page)).toHaveCount(0)
+})
+
+test("an invoice's Navigate opens its journal entries, counted", async () => {
+  await openLink(page, '/r/salesInvoice/1')
+  await expect(modals(page)).toHaveCount(1)
+  await modals(page).getByRole('button', { name: 'Navigate' }).click()
+  const item = page.getByRole('menuitem', { name: /^Journal entries \(\d+\)$/ })
+  await expect(item).toBeVisible()
+  await item.click()
+  await expect(modals(page)).toHaveCount(0)
+  await expect(page.locator('h1').first()).toHaveText(/Journal entries/)
+  await expect(rows(page).first()).toBeVisible()
+  await expect(page).toHaveURL(/filter=/)
+})
+
+test("a journal entry's source no. opens its document", async () => {
+  // The list Navigate opened: its first entry came from the invoice.
+  await rows(page).first().locator('td').first().locator('span').first().click()
+  await expect(modals(page)).toHaveCount(1)
+  await modals(page).getByRole('button', { name: 'Show' }).click()
+  await expect(modals(page)).toHaveCount(2)
+  await expect(modals(page).last()).toContainText('Sales invoice')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(modals(page)).toHaveCount(0)
+})
+
+test('a figure opens the list it counts', async () => {
+  await openLink(page, '/reports/salesStatistics?from=2026-01-01&to=2026-12-31')
+  await expect(page.locator('h1').first()).toHaveText(/Sales statistics/)
+  await page.getByText('Invoices', { exact: true }).locator('..').getByRole('button').click()
+  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await expect(rows(page).first()).toBeVisible()
+})

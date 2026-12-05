@@ -19,10 +19,21 @@ const rootRoute = createRootRoute({ component: AppLayout })
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage })
 
+/** Text values only, as the server reads them (see stringifySearch). */
+function textSearch(search: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(search)
+      .filter(([, v]) => typeof v === 'string')
+      .map(([k, v]) => [k, v as string])
+  )
+}
+
+/** A list; "?filter=[...]": the conditions a link opened it with (platform/drillDown.ts). */
 const resourceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/r/$resourceKey',
-  component: ResourcePage
+  component: ResourcePage,
+  validateSearch: textSearch
 })
 
 /** "new", or a stored record's id. */
@@ -37,12 +48,7 @@ const reportRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/reports/$reportKey',
   component: ReportPage,
-  validateSearch: (search: Record<string, unknown>): Record<string, string> =>
-    Object.fromEntries(
-      Object.entries(search)
-        .filter(([, v]) => typeof v === 'string')
-        .map(([k, v]) => [k, v as string])
-    )
+  validateSearch: textSearch
 })
 
 /** A screen of /meta.screens, built by the client (overrides/registry.ts). */

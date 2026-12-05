@@ -18,7 +18,8 @@ update it as items land or plans change.
 - [ ] **Multi-window:** open a record in its own window (Shift+Enter / context menu),
       sharing the main-process session. App and table windows exist already.
 - [ ] **Deep links:**
-  - [ ] List filters and report parameters in the link (`?` query, ignored today).
+  - [ ] The user's own list filters in the link (only a drill-down's conditions are
+        carried today, as `?filter=`; report parameters already are).
   - [ ] Register `stempy://` with the OS (`app.setAsDefaultProtocolClient`, the
         `open-url` event on macOS, the second-instance argv on Windows) so a link
         clicked in an email opens the app on that page. Needs a packaged build.
@@ -50,10 +51,6 @@ update it as items land or plans change.
 The server's `docs/CLIENT_UPDATES.md` 2026-12-05 entries; the wire types are in
 `client/src/api/types.ts` already. Shortcuts on the Role Center are not offered yet.
 
-- [ ] **Drill-downs and Navigate:** one link resolver (`{row}`, `{param}`, `{value}`,
-      `unless`; report, record by type, list) for report rows, cells and figures, a
-      field's `drillDown` and the resource's `navigate`, with `QUERY {path}/count` on
-      each Navigate line.
 - [ ] **Row selection in lists**, then **bulk actions** (`bulk`: confirm with `{count}`,
       split by `max`, the results summary) and **bulk print** (`printBulk`,
       `X-Skipped-Ids`, progress).

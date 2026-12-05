@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type React
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { PrintDialog } from './PrintDialog'
+import { useNavigateAction } from './useNavigate'
 import { ApiError } from '../api/client'
 import {
   calculateRecord,
@@ -536,6 +537,11 @@ function RecordEditor({
     title: dirty ? t('saveFirst') : undefined,
     onClick: () => setConfirmDelete(true)
   }
+  const navigateAction = useNavigateAction(
+    resource,
+    creating ? null : base,
+    resource.versionField ? base[resource.versionField] : undefined
+  )
   const actions: ActionGroups = [
     editable && refusedNow && dirty ? [discardAction] : [],
     meta?.can.delete ? [deleteAction] : [],
@@ -559,7 +565,8 @@ function RecordEditor({
             onClick: () => setPrinting(true)
           }
         ]
-      : []
+      : [],
+    navigateAction ? [navigateAction] : []
   ]
 
   const summary = resource.layout.summary

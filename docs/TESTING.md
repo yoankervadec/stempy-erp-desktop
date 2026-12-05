@@ -20,6 +20,7 @@ the client's own logic, where a mistake would be silent:
 | `record/values.test.ts` | what a save sends: changed fields only, lines by id, trailing empty lines left out |
 | `platform/links.test.ts` | deep links: what is a link, round trips |
 | `platform/format.test.ts` | formatting: exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
+| `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
 | `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
 | `report/presets.test.ts` | report presets: per company, unreadable or stale values dropped, compared exactly |
@@ -50,6 +51,10 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/smoke.spec.ts` is read-only: sign-in and menu, a list with selection and
   copy, a record and a stacked reference, a report with totals in its currency, a
   report param's picker, back / forward, a pasted deep link. It needs the dev data (customers, invoices, GL postings).
+- `e2e/drilldown.spec.ts` is read-only: trial balance row to account ledger, ledger
+  line to journal entry and to its source invoice, an invoice's Navigate (counted) to
+  its journal entries, a journal entry's source no. to its document, a figure to the
+  list it counts. Needs posted invoices on account 1100 in 2026.
 - `e2e/workdate.spec.ts` changes only its own session: a work date set (the header
   shows it, a report's `"default": "workDate"` parameter starts at it) and ended, and
   the time zone dialog opened and cancelled.
