@@ -184,6 +184,8 @@ export interface DataGridProps<T> {
    * link, as in Business Central). A click elsewhere only moves to the cell.
    */
   onRowOpen?: (row: TableRow<T>) => void
+  /** With onRowOpen: whether this row opens (a report's heading may not); default all. */
+  canOpenRow?: (row: TableRow<T>) => boolean
   /** Told when the cell the keyboard is on changes. */
   onActiveCellChange?: (cell: ActiveCell<T> | null) => void
   /**
@@ -242,6 +244,7 @@ export function DataGrid<T>({
   emptyText,
   sortHint,
   onRowOpen: openRow,
+  canOpenRow,
   onActiveCellChange,
   editing,
   rowState,
@@ -502,7 +505,7 @@ export function DataGrid<T>({
                 onDoubleClick={onRowOpen ? () => onRowOpen(r) : undefined}
               >
                 {r.getVisibleCells().map((cell, ci) => {
-                  const opens = !!onRowOpen && ci === 0
+                  const opens = !!onRowOpen && ci === 0 && (canOpenRow?.(r) ?? true)
                   const content = flexRender(cell.column.columnDef.cell, cell.getContext())
                   return (
                     <Table.Td

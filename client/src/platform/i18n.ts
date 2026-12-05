@@ -331,6 +331,8 @@ const TEXTS = {
   },
   tooManyPresets: { fr: 'Au plus {max} jeux de paramètres', en: 'At most {max} sets' },
   workDate: { fr: 'Date de travail', en: 'Work date' },
+  followLink: { fr: 'Afficher', en: 'Show' },
+  navigate: { fr: 'Naviguer', en: 'Navigate' },
   workDateShown: { fr: 'Date de travail : {date}', en: 'Work date: {date}' },
   setWorkDate: { fr: 'Date de travail...', en: 'Work date...' },
   workDateHint: {

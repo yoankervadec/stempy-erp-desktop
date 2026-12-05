@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { LayoutTab, MetaResource, MetaScreen, ResourceKey, Row } from '../api/types'
+import type { Condition, LayoutTab, MetaResource, MetaScreen, ResourceKey, Row } from '../api/types'
 import type { FieldInputProps } from '../fields/FieldInput'
 import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { LogoPanel } from './LogoPanel'
@@ -16,7 +16,7 @@ import { RolePermissionsPanel } from './RolePermissionsPanel'
  * API_GUIDE section 9).
  */
 export interface ResourceOverride {
-  list?: ComponentType<{ resource: MetaResource }>
+  list?: ComponentType<{ resource: MetaResource; linkFilter?: Condition[] }>
   /**
    * The panels of the custom tabs the layout names (layout.tabs with custom
    * true), by tab name. A custom tab with no panel here is not shown.

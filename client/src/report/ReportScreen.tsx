@@ -1,5 +1,4 @@
-import { useWorkDate } from '../platform/me'
-import { Button, Group, Stack, Text } from '@mantine/core'
+import { Button, Group, Stack, Text, UnstyledButton } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import { useNavigate } from '@tanstack/react-router'
@@ -12,7 +11,10 @@ import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type GridHandle } from '../grid/DataGrid'
 import { gridCommands } from '../grid/gridCommands'
 import { alignOf, formatValue, type Formattable } from '../platform/format'
+import { REPORT_FORM_ONLY, valueAt as at, type LinkTarget } from '../platform/drillDown'
+import { useWorkDate } from '../platform/me'
 import { reportPageId } from '../platform/menu'
+import { useDrillDown } from '../platform/useDrillDown'
 import { useLanguage } from '../platform/meta'
 import { usePreference } from '../platform/preferences'
 import { useSessionInfo } from '../platform/session'
@@ -45,17 +47,6 @@ export type ReportQuery = Record<string, string>
 const NO_ROWS: Row[] = []
 /** Indentation per chart level. */
 const LEVEL_INDENT = 16
-
-/** A value at a dotted path: "amounts.closing". */
-function at(value: unknown, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (o, key) =>
-        o !== null && typeof o === 'object' ? (o as Record<string, unknown>)[key] : undefined,
-      value
-    )
-}
 
 /**
  * A report's money is in the currency code its answer names at `currencyField`
@@ -139,7 +130,9 @@ export function ReportScreen({
   }, [report, search])
   // Run with every parameter left empty: nothing in the URL says so.
   const [ranEmpty, setRanEmpty] = useState(false)
-  const ran = report.params.length === 0 || Object.keys(asked).length > 0 || ranEmpty
+  // A link that left a required parameter empty fills the form without running it.
+  const formOnly = search[REPORT_FORM_ONLY] !== undefined
+  const ran = report.params.length === 0 || (Object.keys(asked).length > 0 && !formOnly) || ranEmpty
 
   // The form starts from the run shown, else from the last one used; a parameter the
   // server marks "default": "workDate" starts at the work date then, not at its last value.
@@ -255,6 +248,17 @@ export function ReportScreen({
   }, [data, report.rows])
   const totals = data && report.totals ? at(data, report.totals) : undefined
 
+  // Drill-downs: filled from the clicked row and the run's parameters.
+  const drill = useDrillDown()
+  const rowTarget = (row: Row): LinkTarget | null =>
+    drill.resolve(report.drillDown, { row, params: asked })
+  /** A plain click opens; with Shift, in a window of its own. Ctrl / Cmd select. */
+  const openClick = (target: LinkTarget, e: React.MouseEvent): void => {
+    if (e.ctrlKey || e.metaKey) return
+    e.stopPropagation()
+    drill.open(target, { newWindow: e.shiftKey })
+  }
+
   const columns = useMemo<ColumnDef<Row>[]>(() => {
     const hasTotals = totals != null && (report.columns ?? []).some((c) => c.total)
     return (report.columns ?? []).map((c, index) => {
@@ -285,14 +289,28 @@ export function ReportScreen({
         },
         cell: ({ row }) => {
           const text = formatValue(f, at(row.original, c.path), row.original, language)
-          if (!indented) return text
+          // The cell's own link; the first column opens the row's when the report has one.
+          const target =
+            c.drillDown && text !== '' && !(index === 0 && report.drillDown)
+              ? drill.resolve(c.drillDown, { row: row.original, params: asked })
+              : null
+          const shown = target ? (
+            <span className={classes.drill} onClick={(e) => openClick(target, e)}>
+              {text}
+            </span>
+          ) : (
+            text
+          )
+          if (!indented) return shown
           const level = Number(at(row.original, report.level!)) || 0
-          return <span style={{ paddingInlineStart: level * LEVEL_INDENT }}>{text}</span>
+          return <span style={{ paddingInlineStart: level * LEVEL_INDENT }}>{shown}</span>
         },
         ...(footer !== undefined ? { footer } : {})
       }
     })
-  }, [report, data, totals, language, t])
+    // openClick and drill change with every render; what they read is in the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [report, data, totals, language, t, asked, drill.resolve])
 
   // TanStack Table returns a mutable instance the React Compiler can't memoize; it
   // re-renders correctly without memoization, so the compiler skipping this is fine.
@@ -393,21 +411,35 @@ export function ReportScreen({
 
         {data && report.figures.length > 0 && (
           <Group gap="xs" wrap="wrap">
-            {report.figures.map((f) => (
-              <div key={f.path} className={classes.figure}>
-                <Text size="xs" c="dimmed">
-                  {f.label}
-                </Text>
-                <Text fw={600} className={classes.figureValue}>
-                  {formatValue(
-                    { name: f.path, type: f.type, format: f.format, ...currencyIn(data, f) },
-                    at(data, f.path),
-                    undefined,
-                    language
-                  )}
-                </Text>
-              </div>
-            ))}
+            {report.figures.map((f) => {
+              const text = formatValue(
+                { name: f.path, type: f.type, format: f.format, ...currencyIn(data, f) },
+                at(data, f.path),
+                undefined,
+                language
+              )
+              // A figure's link is filled from the whole answer.
+              const target = drill.resolve(f.drillDown, { row: data, params: asked })
+              return (
+                <div key={f.path} className={classes.figure}>
+                  <Text size="xs" c="dimmed">
+                    {f.label}
+                  </Text>
+                  <Text fw={600} className={classes.figureValue}>
+                    {target ? (
+                      <UnstyledButton
+                        className={classes.drill}
+                        onClick={(e) => drill.open(target, { newWindow: e.shiftKey })}
+                      >
+                        {text}
+                      </UnstyledButton>
+                    ) : (
+                      text
+                    )}
+                  </Text>
+                </div>
+              )
+            })}
           </Group>
         )}
 
@@ -417,6 +449,15 @@ export function ReportScreen({
             loading={answer.isFetching}
             emptyText={t('noRows')}
             rowEmphasis={emphasis ? (r) => at(r.original, emphasis) === true : undefined}
+            onRowOpen={
+              report.drillDown
+                ? (r) => {
+                    const target = rowTarget(r.original)
+                    if (target) drill.open(target)
+                  }
+                : undefined
+            }
+            canOpenRow={report.drillDown ? (r) => rowTarget(r.original) !== null : undefined}
             handle={grid}
             onSelectionChange={setSelectedCount}
           />

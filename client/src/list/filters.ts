@@ -1,5 +1,5 @@
 import type { FilterNode, MetaField, MetaResource, OperatorName } from '../api/types'
-import { wallInputToInstant } from '../platform/timeZone'
+import { instantToWallInput, wallInputToInstant } from '../platform/timeZone'
 import type { TextKey } from '../platform/i18n'
 import { compileExpression, type FilterContext, type Plan } from './filterExpression'
 
@@ -125,11 +125,9 @@ function quoted(text: string): string {
   return SPECIAL.test(text) || text === '' ? `'${text.replaceAll("'", "''")}'` : text
 }
 
-/** A timestamp as local "YYYY-MM-DD HH:MM", which the expression reads back. */
+/** A timestamp as "YYYY-MM-DD HH:MM" in the user's zone, which the expression reads back. */
 function localMinute(iso: string): string {
-  const d = new Date(iso)
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  return instantToWallInput(iso).replace('T', ' ')
 }
 
 /** A "like" pattern as typed text: its wildcards as they are, escaped characters quoted. */

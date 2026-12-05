@@ -3,6 +3,8 @@ import type { MetaField, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { formatValue } from '../platform/format'
 import { useLanguage } from '../platform/meta'
+import { useDrillDown } from '../platform/useDrillDown'
+import classes from './ListCell.module.css'
 import { canEditInList, useListEditorContext } from './useListEditor'
 
 /**
@@ -13,6 +15,7 @@ import { canEditInList, useListEditorContext } from './useListEditor'
 export function ListCell({ field, row }: { field: MetaField; row: Row }): React.JSX.Element {
   const language = useLanguage()
   const editor = useListEditorContext()
+  const drill = useDrillDown()
 
   if (editor?.editing && canEditInList(field)) {
     const message = editor.problem(row)?.fields[field.name]
@@ -32,6 +35,23 @@ export function ListCell({ field, row }: { field: MetaField; row: Row }): React.
 
   const text = formatValue(field, row[field.name], row, language)
   const deleted = field.type === 'reference' && row._refs?.[field.name]?.deleted
+  // A value that leads somewhere (its field's drillDown): a link to it. Ctrl / Cmd and
+  // Shift+click select rows as anywhere else.
+  const target = field.drillDown && text !== '' ? drill.resolve(field.drillDown, { row }) : null
+  if (target) {
+    return (
+      <span
+        className={classes.drill}
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey) return
+          e.stopPropagation()
+          drill.open(target)
+        }}
+      >
+        {text}
+      </span>
+    )
+  }
   return deleted ? (
     <Text span size="sm" td="line-through" c="dimmed">
       {text}

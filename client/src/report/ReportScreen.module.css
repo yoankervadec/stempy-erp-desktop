@@ -29,3 +29,14 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* A value that leads somewhere (a drill-down): drawn as a link, as the grid's first column. */
+.drill {
+  color: var(--mantine-color-anchor);
+  cursor: pointer;
+  font: inherit;
+}
+
+.drill:hover {
+  text-decoration: underline;
+}

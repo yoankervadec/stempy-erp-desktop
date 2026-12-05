@@ -15,7 +15,8 @@ import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { sortOrDefault } from '../api/query'
-import type { Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
+import type { Condition, Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
+import { fromLinkFilter } from './linkFilter'
 import { useRecordStack } from '../record/recordStackContext'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { copyCellOf } from '../grid/clipboard'
@@ -94,7 +95,17 @@ const MAX_SORT_KEYS = 3
  * filter, search and page done by the server with QUERY. There is no total
  * count: paging follows page.hasMore.
  */
-export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.Element {
+export function ListScreen({
+  resource,
+  linkFilter
+}: {
+  resource: MetaResource
+  /**
+   * Opened from a link (a drill-down, Navigate, a cue): these conditions are its
+   * filters, and no saved view is applied.
+   */
+  linkFilter?: Condition[]
+}): React.JSX.Element {
   const t = useText()
   const language = useLanguage()
   const stack = useRecordStack()
@@ -130,9 +141,13 @@ export function ListScreen({ resource }: { resource: MetaResource }): React.JSX.
     isListViews
   )
   const savedViews = useMemo(() => readViews(resource, storedViews), [resource, storedViews])
-  const [activeViewId, setActiveViewId] = useState<string | null>(() => savedViews.last ?? null)
+  const [activeViewId, setActiveViewId] = useState<string | null>(() =>
+    linkFilter ? null : (savedViews.last ?? null)
+  )
   const activeView = savedViews.views.find((v) => v.id === activeViewId)
-  const [filters, setFilters] = useState<AppliedFilter[]>(() => toApplied(activeView))
+  const [filters, setFilters] = useState<AppliedFilter[]>(() =>
+    linkFilter ? fromLinkFilter(resource, linkFilter, language) : toApplied(activeView)
+  )
   // Shared by every list.
   const [paneOpen, setPaneOpen] = usePreference('list.filterPaneOpen', true, isBoolean)
   const canFilter = filterableFields(resource).length > 0

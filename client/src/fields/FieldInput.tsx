@@ -13,6 +13,7 @@ import { useContext } from 'react'
 import { MetaContext, useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { useRecordStack } from '../record/recordStackContext'
+import { useDrillDown } from '../platform/useDrillDown'
 import { toWire } from '../record/values'
 import { LookupInput } from './LookupInput'
 import { ReferencePicker } from './ReferencePicker'
@@ -59,6 +60,43 @@ function useOpenReference(
         onClick={(e) => {
           e.stopPropagation()
           stack.open(target, value)
+        }}
+      >
+        <OpenIcon />
+      </ActionIcon>
+    )
+  }
+}
+
+/**
+ * A field whose value leads somewhere (its /meta drillDown: a journal entry's
+ * source document): the same button, opening what the link names for this row.
+ * Nothing while the link leads nowhere (a manual entry, a new record).
+ */
+function useOpenDrillDown(
+  field: MetaField | MetaParam,
+  row: Row | undefined,
+  value: unknown
+): Pick<React.ComponentProps<typeof TextInput>, 'leftSection' | 'leftSectionPointerEvents'> {
+  const t = useText()
+  const drill = useDrillDown()
+  const link = 'drillDown' in field ? field.drillDown : undefined
+  if (!link || !row || value === null || value === undefined || value === '') return {}
+  const target = drill.resolve(link, { row })
+  if (!target) return {}
+  return {
+    leftSectionPointerEvents: 'all',
+    leftSection: (
+      <ActionIcon
+        variant="subtle"
+        size="xs"
+        tabIndex={-1}
+        aria-label={t('followLink')}
+        title={t('followLink')}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation()
+          drill.open(target, { newWindow: e.shiftKey })
         }}
       >
         <OpenIcon />
@@ -117,6 +155,7 @@ export function FieldInput({
   const t = useText()
   const language = useLanguage()
   const openReference = useOpenReference(field, value)
+  const openDrillDown = useOpenDrillDown(field, row, value)
   const label = compact ? undefined : field.label
   const common = {
     label,
@@ -149,6 +188,7 @@ export function FieldInput({
       <TextInput
         {...common}
         {...openReference}
+        {...openDrillDown}
         value={shown}
         readOnly
         variant="filled"
