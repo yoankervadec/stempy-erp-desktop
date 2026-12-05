@@ -971,10 +971,64 @@ export interface SchedulePreview {
   times: { at: Instant; local: string }[]
 }
 
-/** The scheduler's lists: `{limit, offset}` only, no hasMore (a full page may have more). */
-export interface SchedulerPage<T> {
+/** The screens' lists (scheduler, numbering): `{limit, offset}` only, no hasMore (a full page may have more). */
+export interface OffsetPage<T> {
   data: T[]
   page: { limit: number; offset: number }
+}
+
+// ---------------------------------------------------------------------------
+// Document numbering (API_GUIDE section 8; the screen "numberSeries")
+// ---------------------------------------------------------------------------
+
+/** GET /numbering/document-types. `description` is English only: show `values.documentType`'s name. */
+export interface DocumentType {
+  key: string
+  description: string
+  /** The values a caller passes in (STORE_NO), named by `values.parameter`. */
+  parameters: string[]
+  /** Its series must be GAPLESS. */
+  gaplessRequired: boolean
+  /** What a company gets on its first number without a series of its own. */
+  defaultSeries: { code: string; pattern: string; mode: string } | null
+}
+
+/** A number series as the server answers it. */
+export interface NumberSeries {
+  id: Id
+  version: number
+  documentType: string
+  /** false: no module on this server declares the type (texts.typeNotRegistered). */
+  typeRegistered: boolean
+  code: string
+  description: string | null
+  /** "INV-{SEQ:6}". */
+  pattern: string
+  mode: string
+  startValue: number
+  isDefault: boolean
+  isEnabled: boolean
+  /** It has a counter: pattern, mode and start value are frozen (`_meta.locked`). */
+  used: boolean
+  createdAt: Instant
+  /** null: created by the server (a type's default series). */
+  createdBy: Id | null
+  updatedAt: Instant
+  updatedBy: Id | null
+  /** can: update, setNext, history. */
+  _meta: RowMeta
+}
+
+/** One counter of a series: one per combination of parameter values. */
+export interface NumberCounter {
+  /** "STORE_NO=012;TERMINAL_NO=03", or "" without parameters. */
+  scope: string
+  params: Record<string, string>
+  lastNumber: number | null
+  nextNumber: number
+  /** The next number as it will print: "CA000004". */
+  next: string
+  updatedAt: Instant
 }
 
 // ---------------------------------------------------------------------------

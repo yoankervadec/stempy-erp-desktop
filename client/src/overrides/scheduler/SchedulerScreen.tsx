@@ -12,7 +12,8 @@ import { Page } from '../../shell/Page'
 import { runsQueryKey, schedulesQueryKey } from './queryKeys'
 import { RunDialog, RunList, StatusText } from './RunList'
 import { ScheduleDialog } from './ScheduleDialog'
-import { screenFields, timing, valueLabel } from './scheduleForm'
+import { screenFields, valueLabel } from '../screenForm'
+import { timing } from './scheduleForm'
 
 const PAGE = 200
 

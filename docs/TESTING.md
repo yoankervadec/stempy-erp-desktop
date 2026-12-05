@@ -23,7 +23,8 @@ the client's own logic, where a mistake would be silent:
 | `api/bulk.test.ts` | actions on selected rows: batches of at most `max`, the ids a bulk print left out (`X-Skipped-Ids`) |
 | `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
 | `record/sections.test.ts` | field importance: additional fields behind "Show more" in the section's order, the remembered collapsed sections |
-| `overrides/scheduler/scheduleForm.test.ts` | the scheduler's card on the screen's `fields`: `visibleWhen` (a hidden expression never sent, the server clears it), only changed fields writable for this user and not locked, parameters as JSON, a new schedule's box sent as shown, a job's default timing filling empty fields |
+| `overrides/screenForm.test.ts` | forms on a screen's `fields` (scheduler and numbering): `visibleWhen` (a hidden field never sent, the server clears it), only changed fields writable for this user and not locked, json as JSON, a new row's box sent as shown; the scheduler's timing, preview body and a job's default timing |
+| `overrides/numbering/seriesForm.test.ts` | a new series filled from its document type's default (pattern, numbering, never the code), a counter's values as text |
 | `screens/homeLayout.test.ts` | the Role Center as arranged: cues and KPIs hidden, cues moved within their module (kept when the server adds one), "10 000+" and uncounted cues |
 | `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
@@ -76,6 +77,13 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   dead sessions" followed to its end, a schedule created (a taken name refused
   first) and deleted. Needs the server's install-wide schedules and
   `scheduler.system.manage`.
+- `e2e/numbering.spec.ts` reads the series and document types, shows a used
+  series frozen (pattern and numbering read-only, the reason said) with its
+  counter, and has a lower next number and a taken code refused (nothing made or
+  moved: series are never deleted, counters never go down). With
+  `STEMPY_E2E_WRITE=1` it also sets CA's description and puts it back, and sets
+  its counter to the number it already has (history entries only). Needs the
+  customers' series CA, used.
 - `e2e/workdate.spec.ts` changes only its own session: a work date set (the header
   shows it, a report's `"default": "workDate"` parameter starts at it) and ended, and
   the time zone dialog opened and cancelled.

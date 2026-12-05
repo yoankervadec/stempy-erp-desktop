@@ -4,6 +4,7 @@ import type { FieldInputProps } from '../fields/FieldInput'
 import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
+import { NumberSeriesScreen } from './numbering/NumberSeriesScreen'
 import { RolePermissionsPanel } from './RolePermissionsPanel'
 import { SchedulerScreen } from './scheduler/SchedulerScreen'
 
@@ -70,5 +71,8 @@ export const screens: Record<string, ComponentType<{ screen: MetaScreen }>> = {
   // The scheduler: schedules and runs are not resources (GET lists with
   // limit / offset, not QUERY; no layout), so its texts and values come in the
   // screen. API_GUIDE section 7.
-  schedule: SchedulerScreen
+  schedule: SchedulerScreen,
+  // Document numbering: series and counters are not resources either (GET
+  // lists, a set-next call), so their fields come in the screen. API_GUIDE section 8.
+  numberSeries: NumberSeriesScreen
 }

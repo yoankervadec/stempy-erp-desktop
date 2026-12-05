@@ -1,27 +1,8 @@
-import type { EnumValue, JobType, MetaScreen, Schedule, ScreenField } from '../../api/types'
-import { toInput, toWire, type FormValues } from '../../record/values'
+import type { JobType, Schedule } from '../../api/types'
+import { toWire, type FormValues } from '../../record/values'
+import { isShown, type FieldMap } from '../screenForm'
 
-/**
- * The scheduler's records as the screen describes them (`fields`, by group:
- * "schedule", "runNow", "run", "jobType"), by field name. Their labels, types,
- * limits and `writable` (for this user) are the server's.
- */
-export type FieldMap = Record<string, ScreenField>
-
-export function screenFields(screen: MetaScreen, group: string): FieldMap {
-  return Object.fromEntries((screen.fields?.[group] ?? []).map((f) => [f.name, f]))
-}
-
-/** Whether a field shows (and is sent) with these values: its `visibleWhen`, if any. */
-export function isShown(f: ScreenField, values: Record<string, unknown>): boolean {
-  return !f.visibleWhen || f.visibleWhen.values.includes(values[f.visibleWhen.field])
-}
-
-/** A label from one of the screen's value lists; the code itself when it has none. */
-export function valueLabel(list: EnumValue[] | undefined, code: string | null): string {
-  if (code === null) return ''
-  return list?.find((v) => v.value === code)?.label ?? code
-}
+/** The scheduler's own: a schedule's timing as listed, its preview body, a job's defaults. */
 
 /** What a schedule's timing reads as in a list: the value of whichever timing field shows for it. */
 export function timing(fields: FieldMap, s: Schedule): string {
@@ -30,62 +11,6 @@ export function timing(fields: FieldMap, s: Schedule): string {
     .map((name) => fields[name])
     .find((f) => f && isShown(f, row))
   return shown ? String(row[shown.name] ?? '') : ''
-}
-
-/** The form's values for a stored schedule, or a new one (all empty). */
-export function toForm(fields: FieldMap, s: Schedule | null): FormValues {
-  const row = (s ?? {}) as Record<string, unknown>
-  const values: FormValues = {}
-  for (const f of Object.values(fields)) {
-    // A new schedule's box is sent as shown (unticked: false), not left to a default it hides.
-    values[f.name] = f.type === 'boolean' && s === null ? false : toInput(f, row[f.name])
-  }
-  return values
-}
-
-/** The fields a form may send now: writable for this user, shown, not frozen by the row's state. */
-function sendable(
-  fields: FieldMap,
-  values: FormValues,
-  when: 'create' | 'update',
-  locked: string[] = []
-): ScreenField[] {
-  return Object.values(fields).filter(
-    (f) => f.writable[when] && isShown(f, values) && !locked.includes(f.name)
-  )
-}
-
-/** POST: the fields that have a value; the server fills in its defaults. */
-export function createBody(fields: FieldMap, values: FormValues): Record<string, unknown> {
-  const body: Record<string, unknown> = {}
-  for (const f of sendable(fields, values, 'create')) {
-    const w = toWire(f, values[f.name])
-    if (w !== null) body[f.name] = w
-  }
-  return body
-}
-
-function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-}
-
-/**
- * PATCH: the version last read and the fields changed since (null clears one);
- * null when none did. A field hidden by the change (a cron expression once the
- * type is an interval) is not sent: the server clears it.
- */
-export function patchBody(
-  fields: FieldMap,
-  stored: Schedule,
-  values: FormValues
-): Record<string, unknown> | null {
-  const row = stored as unknown as Record<string, unknown>
-  const body: Record<string, unknown> = {}
-  for (const f of sendable(fields, values, 'update', stored._meta?.locked)) {
-    const w = toWire(f, values[f.name])
-    if (!same(w, row[f.name])) body[f.name] = w
-  }
-  return Object.keys(body).length === 0 ? null : { version: stored.version, ...body }
 }
 
 /** The body of POST /scheduler/preview (API_GUIDE section 7). */

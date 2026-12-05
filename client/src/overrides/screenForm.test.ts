@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { FieldTypeName, MetaScreen, Schedule, ScreenField } from '../../api/types'
-import {
-  createBody,
-  isShown,
-  patchBody,
-  previewBody,
-  screenFields,
-  timing,
-  toForm,
-  valueLabel,
-  withJobDefaults
-} from './scheduleForm'
+import type { FieldTypeName, MetaScreen, Schedule, ScreenField } from '../api/types'
+import { createBody, isShown, patchBody, screenFields, toForm, valueLabel } from './screenForm'
+import { previewBody, timing, withJobDefaults } from './scheduler/scheduleForm'
 
 /** A schedule field as /meta describes it (writable on create and update unless said). */
 function sf(name: string, type: FieldTypeName, more: Partial<ScreenField> = {}): ScreenField {
