@@ -15,7 +15,8 @@ import {
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getRun, listRuns } from '../../api/scheduler'
-import type { Id, MetaScreen, RunStatus, ScheduleRun } from '../../api/types'
+import type { Id, MetaScreen } from '../../api/types'
+import type { ScheduleRun } from '../../api/screenTypes'
 import { FieldInput } from '../../fields/FieldInput'
 import { formatInstant, formatValue } from '../../platform/format'
 import { toInput } from '../../record/values'
@@ -72,7 +73,7 @@ export function RunList({
   const [status, setStatus] = useState<string | null>(null)
   const filter = {
     scheduleId: scheduleId ?? (pickedSchedule ? Number(pickedSchedule) : undefined),
-    status: (status ?? undefined) as RunStatus | undefined
+    status: status ?? undefined
   }
   const runs = useInfiniteQuery({
     queryKey: [...runsQueryKey(screen.path), filter],

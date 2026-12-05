@@ -22,7 +22,8 @@ import {
   setNextNumber,
   updateSeries
 } from '../../api/numbering'
-import type { DocumentType, Id, MetaScreen, NumberCounter, NumberSeries } from '../../api/types'
+import type { Id, MetaScreen } from '../../api/types'
+import type { DocumentType, NumberCounter, NumberSeries } from '../../api/screenTypes'
 import { FieldInput } from '../../fields/FieldInput'
 import { formatValue } from '../../platform/format'
 import { useLanguage } from '../../platform/meta'

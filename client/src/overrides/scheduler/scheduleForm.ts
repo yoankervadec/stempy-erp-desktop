@@ -1,4 +1,4 @@
-import type { JobType, Schedule } from '../../api/types'
+import type { JobType, Schedule } from '../../api/screenTypes'
 import { toWire, type FormValues } from '../../record/values'
 import { isShown, type FieldMap } from '../screenForm'
 

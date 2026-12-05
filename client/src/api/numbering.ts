@@ -1,12 +1,6 @@
 import { callJson } from './client'
-import type {
-  DocumentType,
-  HistoryEntry,
-  Id,
-  NumberCounter,
-  NumberSeries,
-  OffsetPage
-} from './types'
+import type { HistoryEntry, Id } from './types'
+import type { DocumentType, NumberCounter, NumberSeries, OffsetPage } from './screenTypes'
 
 /**
  * Document numbering (API_GUIDE section 8). `base` is the screen's path

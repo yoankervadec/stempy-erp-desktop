@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { FieldTypeName, MetaScreen, Schedule, ScreenField } from '../api/types'
+import type { FieldTypeName, MetaScreen, ScreenField } from '../api/types'
+import type { Schedule } from '../api/screenTypes'
 import { createBody, isShown, patchBody, screenFields, toForm, valueLabel } from './screenForm'
 import { previewBody, timing, withJobDefaults } from './scheduler/scheduleForm'
 
