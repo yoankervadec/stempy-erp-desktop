@@ -36,8 +36,9 @@ function Entry({
   const show = (name: string, v: unknown): string => {
     if (v === null || v === undefined) return t('emptyValue')
     const f = fields.get(name)
+    if (f && f.type !== 'reference') return formatValue(f, v, undefined, language)
     // Without its field's metadata (a field gone from /meta), the raw value.
-    return f && f.type !== 'reference' ? formatValue(f, v, undefined, language) : String(v)
+    return typeof v === 'object' ? JSON.stringify(v) : String(v)
   }
   const changes = Object.entries(entry.changes ?? {}) as [string, Change][]
   return (
@@ -101,14 +102,43 @@ export function HistoryTab({
   resource: MetaResource
   id: Id
 }): React.JSX.Element {
+  return (
+    <HistoryList
+      queryKey={['history', resource.key, id]}
+      fetchPage={(page) => getHistory(resource, id, page)}
+      fields={resource.fields}
+    />
+  )
+}
+
+/**
+ * A history of changes, newest first, a page at a time. `fields` label and
+ * format the changed values (an entry's own `labels` win). An answer without
+ * `hasMore` (the scheduler's) may have more when its page is full.
+ */
+export function HistoryList({
+  queryKey,
+  fetchPage,
+  fields: fieldList
+}: {
+  queryKey: unknown[]
+  fetchPage: (page: { limit: number; offset: number }) => Promise<{
+    data: HistoryEntry[]
+    page: { limit: number; offset: number; hasMore?: boolean }
+  }>
+  fields: MetaField[]
+}): React.JSX.Element {
   const t = useText()
   const history = useInfiniteQuery({
-    queryKey: ['history', resource.key, id],
-    queryFn: ({ pageParam }) => getHistory(resource, id, { limit: PAGE, offset: pageParam }),
+    queryKey,
+    queryFn: ({ pageParam }) => fetchPage({ limit: PAGE, offset: pageParam }),
     initialPageParam: 0,
-    getNextPageParam: (last) => (last.page.hasMore ? last.page.offset + last.page.limit : undefined)
+    getNextPageParam: (last) =>
+      (last.page.hasMore ?? last.data.length >= last.page.limit)
+        ? last.page.offset + last.page.limit
+        : undefined
   })
-  const fields = new Map(resource.fields.map((f) => [f.name, f]))
+  const fields = new Map(fieldList.map((f) => [f.name, f]))
 
   if (history.isError) return <ErrorAlert error={history.error} onRetry={() => history.refetch()} />
   if (!history.data) {
