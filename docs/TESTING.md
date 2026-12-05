@@ -22,6 +22,7 @@ the client's own logic, where a mistake would be silent:
 | `platform/format.test.ts` | formatting: exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
 | `api/bulk.test.ts` | actions on selected rows: batches of at most `max`, the ids a bulk print left out (`X-Skipped-Ids`) |
 | `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
+| `record/sections.test.ts` | field importance: additional fields behind "Show more" in the section's order, the remembered collapsed sections |
 | `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
 | `report/presets.test.ts` | report presets: per company, unreadable or stale values dropped, compared exactly |
@@ -59,6 +60,9 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   line to journal entry and to its source invoice, an invoice's Navigate (counted) to
   its journal entries, a journal entry's source no. to its document, a figure to the
   list it counts. Needs posted invoices on account 1100 in 2026.
+- `e2e/sections.spec.ts` is read-only: on a posted invoice, "Show more" and "Show less"
+  in Bill to, the Posting section collapsed (its status in the heading, remembered on
+  the next invoice) and opened again. It leaves the user's preference as it found it.
 - `e2e/workdate.spec.ts` changes only its own session: a work date set (the header
   shows it, a report's `"default": "workDate"` parameter starts at it) and ended, and
   the time zone dialog opened and cancelled.

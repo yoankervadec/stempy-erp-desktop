@@ -1,0 +1,48 @@
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 0;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.heading:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.label {
+  flex: none;
+}
+
+/* The promoted values of a collapsed section, on the right of its label. */
+.promoted {
+  display: flex;
+  gap: 18px;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--mantine-color-dimmed);
+}
+
+.promoted > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.more {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--mantine-primary-color-filled);
+}
+
+.more:hover {
+  text-decoration: underline;
+}
