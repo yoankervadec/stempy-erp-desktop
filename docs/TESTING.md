@@ -19,7 +19,7 @@ the client's own logic, where a mistake would be silent:
 | `record/linePaste.test.ts` | spreadsheet paste: TSV parsing, numbers in English and French formats |
 | `record/values.test.ts` | what a save sends: changed fields only, lines by id, trailing empty lines left out |
 | `platform/links.test.ts` | deep links: what is a link, round trips |
-| `platform/format.test.ts` | formatting: exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
+| `platform/format.test.ts` | formatting: counts ("10 000+"), exact decimals, money (a row's currency or a report's code), dates never shifted by the time zone |
 | `api/bulk.test.ts` | actions on selected rows: batches of at most `max`, the ids a bulk print left out (`X-Skipped-Ids`) |
 | `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
 | `record/sections.test.ts` | field importance: additional fields behind "Show more" in the section's order, the remembered collapsed sections |
@@ -62,7 +62,7 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   its journal entries, a journal entry's source no. to its document, a figure to the
   list it counts. Needs posted invoices on account 1100 in 2026.
 - `e2e/rolecenter.spec.ts` is read-only: a cue's count and the filtered list it
-  opens, a KPI in its currency, a cue unticked in Customize home and ticked again, a
+  opens (its footer counting the same total), a KPI in its currency, a cue unticked in Customize home and ticked again, a
   customer's FactBoxes (sales figures, latest invoices, "See all"). Needs open GL
   periods and a customer with posted invoices.
 - `e2e/sections.spec.ts` is read-only: on a posted invoice, "Show more" and "Show less"

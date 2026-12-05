@@ -46,13 +46,6 @@ update it as items land or plans change.
     folder served next to the ERP server on the LAN, or GitHub Releases.
   - The `UpdateRequired` screen gets an "Update now" button.
 
-## Client: delivered by the server 2026-12-05, to build
-
-The server's `docs/CLIENT_UPDATES.md` 2026-12-05 entries; the wire types are in
-`client/src/api/types.ts` already. Shortcuts on the Role Center are not offered yet.
-
-- [ ] A list's total from `QUERY {path}/count` ("10 000+" when `more`).
-
 ## Client: waits on the server (see Server asks)
 
 - [ ] **GL manual journal entry** override. Decided 2026-12-04: an explicit **Post**

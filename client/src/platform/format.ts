@@ -129,3 +129,9 @@ export function formatValue(
 export function alignOf(type: FieldTypeName): 'left' | 'right' {
   return type === 'integer' || type === 'decimal' ? 'right' : 'left'
 }
+
+/** A server count (QUERY {path}/count): "10 000+" when there are more than it counts. */
+export function formatCount(c: { count: number; more: boolean }, language: Language): string {
+  const n = new Intl.NumberFormat(locale(language)).format(c.count)
+  return c.more ? `${n}+` : n
+}

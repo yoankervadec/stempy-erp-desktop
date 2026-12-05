@@ -118,6 +118,7 @@ const TEXTS = {
   resetColumns: { fr: 'Rétablir les colonnes', en: 'Reset columns' },
   noRows: { fr: 'Aucune ligne', en: 'No rows' },
   rowsRange: { fr: 'Lignes {from} à {to}', en: 'Rows {from} to {to}' },
+  rowsRangeOf: { fr: 'Lignes {from} à {to} sur {total}', en: 'Rows {from} to {to} of {total}' },
   rowsSelected: { fr: '{count} sélectionnée(s)', en: '{count} selected' },
   copyRow: { fr: 'Copier la ligne', en: 'Copy row' },
   copySelectedRows: {
