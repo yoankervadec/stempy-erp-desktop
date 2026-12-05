@@ -332,6 +332,29 @@ const TEXTS = {
   tooManyPresets: { fr: 'Au plus {max} jeux de paramètres', en: 'At most {max} sets' },
   workDate: { fr: 'Date de travail', en: 'Work date' },
   followLink: { fr: 'Afficher', en: 'Show' },
+  selectRowsFirst: {
+    fr: 'Sélectionnez des lignes (Maj+clic, Ctrl+clic, Ctrl+A)',
+    en: 'Select rows first (Shift+click, Ctrl+click, Ctrl+A)'
+  },
+  bulkRows: { fr: '{count} lignes sélectionnées', en: '{count} rows selected' },
+  bulkProgress: { fr: '{done} sur {total}', en: '{done} of {total}' },
+  bulkSummary: { fr: '{ok} réussies, {failed} refusées', en: '{ok} done, {failed} refused' },
+  bulkStopped: {
+    fr: 'Arrêté après {done} sur {total} : le reste n’a pas été envoyé.',
+    en: 'Stopped after {done} of {total}: the rest was not sent.'
+  },
+  printSelected: { fr: 'Imprimer la sélection...', en: 'Print selected...' },
+  printDocuments: { fr: '{count} documents en un PDF', en: '{count} documents in one PDF' },
+  printTooMany: {
+    fr: 'Au plus {max} documents à la fois : réduisez la sélection.',
+    en: 'At most {max} documents at a time: select fewer rows.'
+  },
+  printing: {
+    fr: 'Impression de {count} documents, environ {seconds} s...',
+    en: 'Printing {count} documents, about {seconds} s...'
+  },
+  notPrinted: { fr: 'Non imprimés : {rows}', en: 'Not printed: {rows}' },
+  notFound: { fr: 'introuvable', en: 'not found' },
   navigate: { fr: 'Naviguer', en: 'Navigate' },
   workDateShown: { fr: 'Date de travail : {date}', en: 'Work date: {date}' },
   setWorkDate: { fr: 'Date de travail...', en: 'Work date...' },

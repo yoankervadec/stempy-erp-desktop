@@ -51,9 +51,6 @@ update it as items land or plans change.
 The server's `docs/CLIENT_UPDATES.md` 2026-12-05 entries; the wire types are in
 `client/src/api/types.ts` already. Shortcuts on the Role Center are not offered yet.
 
-- [ ] **Row selection in lists**, then **bulk actions** (`bulk`: confirm with `{count}`,
-      split by `max`, the results summary) and **bulk print** (`printBulk`,
-      `X-Skipped-Ids`, progress).
 - [ ] **Field importance:** `promoted` in a collapsed section's header, `additional`
       behind "Show more".
 - [ ] **Role Center** (`GET /home`: cues, hidden and ordered per user by `key`; KPIs),

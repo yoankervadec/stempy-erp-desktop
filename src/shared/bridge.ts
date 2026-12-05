@@ -41,6 +41,8 @@ export interface ApiResponse {
   body: unknown
   /** With status 0: why the server could not be reached. */
   networkError?: string
+  /** X-Skipped-Ids of a bulk print: "13:NOT_FOUND, 14:NOT_FOUND" (the ids left out, and why). */
+  skippedIds?: string
 }
 
 /**

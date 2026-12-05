@@ -112,27 +112,38 @@ test('the advanced mode reads NAV filters: or, wildcards, empty, errors', async 
   await input.press('Enter')
   await expect(rows(page)).toHaveCount(2)
 
+  // Every customer numbered CA... but CA000001: as many as the dev data holds.
+  const others = await page.evaluate(async () => {
+    const r = await window.stempy.api.request({
+      method: 'QUERY',
+      path: '/masterdata/customers',
+      body: { where: { field: 'customerNo', op: 'startsWith', value: 'CA' }, page: { limit: 200 } }
+    })
+    const numbers = (r.body as { data: { customerNo: string }[] }).data.map((c) => c.customerNo)
+    return { all: numbers.length, others: numbers.filter((n) => n !== 'CA000001').length }
+  })
   await input.fill('<>CA000001&CA*')
   await input.press('Enter')
-  await expect(rows(page)).toHaveCount(1)
-  await expect(rows(page).first()).toContainText('CA000002')
+  await expect(rows(page)).toHaveCount(Math.min(others.others, 50))
+  await expect(rows(page).filter({ hasText: 'CA000002' })).toHaveCount(1)
+  await expect(rows(page).filter({ hasText: 'CA000001' })).toHaveCount(0)
 
   // Not applied: the message says why, the list stays as it was.
   await input.fill("'CA0")
   await input.press('Enter')
   await expect(pane(page).getByText("Can't read this filter")).toBeVisible()
-  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page)).toHaveCount(Math.min(others.others, 50))
 
   await input.fill("''")
   await input.press('Enter')
-  await expect(page.getByText('No records', { exact: false }).or(rows(page))).toBeVisible()
+  await expect(page.getByText('No records', { exact: false }).or(rows(page)).first()).toBeVisible()
   await expect(grid(page).locator('tbody tr', { hasText: 'CA00000' })).toHaveCount(0)
 
   // Blank: the filter goes.
   await input.fill('')
   await input.press('Enter')
   await expect(pane(page).getByText('No filters')).toBeVisible()
-  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).filter({ hasText: /^CA/ })).toHaveCount(Math.min(others.all, 50))
 })
 
 test('a reference is filtered by its number: the target is looked up', async () => {

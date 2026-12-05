@@ -210,13 +210,15 @@ export async function sendFile(request: ApiRequest, server: ServerHeaders): Prom
     answeredId,
     ok ? `${bytes.length} bytes` : errorCode(body)
   )
+  const skipped = res.headers.get('X-Skipped-Ids')
   const response: ApiResponse = {
     status: res.status,
     requestId: answeredId,
     etag: null,
     location: null,
     idempotentReplayed: false,
-    body
+    body,
+    ...(skipped ? { skippedIds: skipped.slice(0, 4000) } : {})
   }
   if (!ok) return { response }
   const name = fileNameFrom(res.headers.get('Content-Disposition')) ?? 'export'
