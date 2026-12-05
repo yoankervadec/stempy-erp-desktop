@@ -1,4 +1,4 @@
-import type { DocumentType } from '../../api/types'
+import type { DocumentType } from '../../api/screenTypes'
 import type { FormValues } from '../../record/values'
 
 /**

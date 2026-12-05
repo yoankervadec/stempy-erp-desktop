@@ -24,7 +24,8 @@ import {
   scheduleHistory,
   updateSchedule
 } from '../../api/scheduler'
-import type { Id, JobType, MetaScreen, Schedule, ScheduleRun } from '../../api/types'
+import type { Id, MetaScreen } from '../../api/types'
+import type { JobType, Schedule, ScheduleRun } from '../../api/screenTypes'
 import { FieldInput } from '../../fields/FieldInput'
 import { TimeZoneInput } from '../../fields/TimeZoneInput'
 import { locale } from '../../platform/i18n'

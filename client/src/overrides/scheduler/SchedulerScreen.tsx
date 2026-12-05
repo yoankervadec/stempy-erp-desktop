@@ -2,8 +2,9 @@ import { Button, Center, Code, Loader, Stack, Table, Tabs, Text, TextInput } fro
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { listJobTypes, listSchedules } from '../../api/scheduler'
-import type { Id, MetaScreen, ScheduleRun } from '../../api/types'
-import { formatInstant } from '../../platform/format'
+import type { Id, MetaScreen } from '../../api/types'
+import type { ScheduleRun } from '../../api/screenTypes'
+import { formatInstant, formatValue } from '../../platform/format'
 import { screenPageId } from '../../platform/menu'
 import { useLanguage } from '../../platform/meta'
 import { useText } from '../../platform/useText'
@@ -138,7 +139,13 @@ export function SchedulerScreen({ screen }: { screen: MetaScreen }): React.JSX.E
                         {jobName(s.jobKey)}
                       </Table.Td>
                       <Table.Td>{valueLabel(screen.values.scope, s.scope)}</Table.Td>
-                      <Table.Td title={valueLabel(screen.values.scheduleType, s.scheduleType)}>
+                      <Table.Td
+                        title={
+                          fields.scheduleType
+                            ? formatValue(fields.scheduleType, s.scheduleType, undefined, language)
+                            : undefined
+                        }
+                      >
                         <Text span size="xs" ff="monospace">
                           {timing(fields, s)}
                         </Text>

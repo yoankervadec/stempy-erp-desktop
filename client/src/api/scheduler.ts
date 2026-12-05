@@ -1,14 +1,6 @@
 import { call, callJson } from './client'
-import type {
-  HistoryEntry,
-  Id,
-  JobType,
-  RunStatus,
-  Schedule,
-  SchedulePreview,
-  OffsetPage,
-  ScheduleRun
-} from './types'
+import type { HistoryEntry, Id } from './types'
+import type { JobType, Schedule, SchedulePreview, OffsetPage, ScheduleRun } from './screenTypes'
 
 /**
  * The scheduler (API_GUIDE section 7). `base` is the screen's path
@@ -78,7 +70,7 @@ export function runNow(base: string, id: Id, body?: Record<string, unknown>): Pr
 
 export function listRuns(
   base: string,
-  filter: { scheduleId?: Id; status?: RunStatus },
+  filter: { scheduleId?: Id; status?: string },
   page: { limit: number; offset: number }
 ): Promise<OffsetPage<ScheduleRun>> {
   return callJson({ method: 'GET', path: `${base}/runs`, query: { ...filter, ...page } })
