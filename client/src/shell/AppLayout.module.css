@@ -149,3 +149,18 @@
   right: 0;
   box-shadow: var(--mantine-shadow-sm);
 }
+
+/* The session's work date, while set: it changes what new documents start at, so it stands out. */
+.workDate {
+  color: var(--mantine-color-black);
+  background-color: var(--mantine-color-yellow-3);
+  border: 1px solid var(--mantine-color-yellow-6);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  margin-right: 6px;
+}
+
+.workDate:hover {
+  background-color: var(--mantine-color-yellow-4);
+}

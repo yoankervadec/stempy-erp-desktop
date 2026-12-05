@@ -8,6 +8,7 @@ import { FieldInput } from '../fields/FieldInput'
 import { lookupWhere, withParam } from '../fields/paramLookup'
 import { useText } from '../platform/useText'
 import { useIsTopModal } from '../platform/modalStack'
+import { useWorkDate } from '../platform/me'
 import { toInput, toWire } from '../record/values'
 import { ErrorAlert } from '../shell/ErrorAlert'
 
@@ -45,8 +46,12 @@ export function ActionDialog({
 }): React.JSX.Element {
   const t = useText()
   const top = useIsTopModal()
+  const workDate = useWorkDate()
+  // A posting date the server marks "default": "workDate" starts at the session's work date.
   const [values, setValues] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(action.params.map((p) => [p.name, toInput(p, null)]))
+    Object.fromEntries(
+      action.params.map((p) => [p.name, toInput(p, p.default === 'workDate' ? workDate : null)])
+    )
   )
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<unknown>(null)

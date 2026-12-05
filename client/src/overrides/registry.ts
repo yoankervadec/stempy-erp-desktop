@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react'
 import type { LayoutTab, MetaResource, MetaScreen, ResourceKey, Row } from '../api/types'
+import type { FieldInputProps } from '../fields/FieldInput'
+import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
 import { RolePermissionsPanel } from './RolePermissionsPanel'
@@ -20,6 +22,11 @@ export interface ResourceOverride {
    * true), by tab name. A custom tab with no panel here is not shown.
    */
   tabs?: Record<string, ComponentType<RecordPanelProps>>
+  /**
+   * Editors of header fields, by field name, in place of the generic one (they
+   * fall back to it read-only). Same props as FieldInput.
+   */
+  fields?: Record<string, ComponentType<FieldInputProps>>
 }
 
 export interface RecordPanelProps {
@@ -45,7 +52,10 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
   company: {
     // The logo is an image, not a field: GET / PUT (the file as the body, its
     // type in Content-Type) / DELETE {path}/{id}/logo. CLIENT_UPDATES 2026-12-04.
-    tabs: { logo: LogoPanel }
+    tabs: { logo: LogoPanel },
+    // A plain string on the wire, but only an IANA region is valid: a picker over
+    // the regions beats a text box (UNKNOWN_TIME_ZONE). CLIENT_UPDATES 2026-12-05.
+    fields: { timeZone: TimeZoneInput }
   }
 }
 

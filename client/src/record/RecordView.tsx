@@ -617,6 +617,7 @@ function RecordEditor({
               >
                 {fields.map((f) => {
                   const editableField = canEditField(base, f)
+                  const Input = overrides[resource.key]?.fields?.[f.name] ?? FieldInput
                   return (
                     <div
                       key={f.name}
@@ -637,7 +638,7 @@ function RecordEditor({
                         control={form.control}
                         name={f.name}
                         render={({ field, fieldState }) => (
-                          <FieldInput
+                          <Input
                             field={f}
                             value={editableField ? field.value : shown[f.name]}
                             onChange={field.onChange}

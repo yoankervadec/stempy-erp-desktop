@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { LanguageChoice, SessionInfo } from '../../../src/shared/bridge'
+import type { LanguageChoice, SessionInfo, TimeZoneChoice } from '../../../src/shared/bridge'
 import type { ApiError } from '../api/client'
 
 export type SessionState =
@@ -13,6 +13,8 @@ export interface SessionApi {
   setCompany(companyId: number): Promise<void>
   /** Throws the ApiError when the server refuses. */
   setLanguage(language: LanguageChoice): Promise<void>
+  /** Throws the ApiError when the server refuses (422 UNKNOWN_TIME_ZONE). */
+  setTimeZone(timeZone: TimeZoneChoice): Promise<void>
 }
 
 /** Provided by SessionProvider. */

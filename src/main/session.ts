@@ -18,6 +18,7 @@ import {
   MAX_UPLOAD_BYTES,
   isDownloadTarget,
   type LanguageChoice,
+  MAX_TIME_ZONE_LENGTH,
   type SessionInfo,
   type SessionResult
 } from '../shared/bridge'
@@ -41,7 +42,8 @@ let session: Session | null = null
 interface LoginBody {
   token: string
   expiresAt: string
-  user: SessionInfo['user']
+  /** timeZone is absent on an older server. */
+  user: Omit<SessionInfo['user'], 'timeZone'> & { timeZone?: string | null }
   companies: SessionInfo['companies']
   defaultCompanyId: number | null
 }
@@ -137,7 +139,13 @@ async function login(userNo: string, password: string): Promise<SessionResult> {
   session = {
     token: body.token,
     info: {
-      user: body.user,
+      user: {
+        id: body.user.id,
+        userNo: body.user.userNo,
+        name: body.user.name,
+        language: body.user.language,
+        timeZone: body.user.timeZone ?? null
+      },
       companies: body.companies,
       defaultCompanyId: body.defaultCompanyId,
       companyId: initialCompany(body),
@@ -180,6 +188,14 @@ async function setLanguage(language: LanguageChoice): Promise<SessionResult> {
   return { response, session: session?.info ?? null }
 }
 
+async function setTimeZone(timeZone: string | null): Promise<SessionResult> {
+  const response = await authorized({ method: 'PATCH', path: '/auth/me', body: { timeZone } })
+  if (response.status === 200 && session) {
+    session.info = { ...session.info, user: { ...session.info.user, timeZone } }
+  }
+  return { response, session: session?.info ?? null }
+}
+
 const sessionListeners: (() => void)[] = []
 
 /** Called after the session changes: signed in or out, another company or language. */
@@ -197,7 +213,7 @@ export function sessionSummary(): string {
   const { user, companies, companyId, expiresAt } = session.info
   const company = companies.find((c) => c.id === companyId)
   const where = company ? `company ${company.code} (id ${company.id})` : 'no company chosen'
-  return `${user.userNo} (id ${user.id}), ${where}, language ${user.language ?? 'company default'}, session until ${expiresAt}`
+  return `${user.userNo} (id ${user.id}), ${where}, language ${user.language ?? 'company default'}, time zone ${user.timeZone ?? 'company default'}, session until ${expiresAt}`
 }
 
 /** Whether someone is signed in. */
@@ -257,6 +273,16 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
       throw new Error('language must be "fr", "en" or null')
     }
     return setLanguage(language)
+  })
+  handleChange(IPC.sessionSetTimeZone, (timeZone: unknown) => {
+    // The server checks the zone itself (422 UNKNOWN_TIME_ZONE).
+    if (
+      timeZone !== null &&
+      (typeof timeZone !== 'string' || timeZone.length > MAX_TIME_ZONE_LENGTH)
+    ) {
+      throw new Error('timeZone must be a short string or null')
+    }
+    return setTimeZone(timeZone)
   })
   handle(IPC.apiRequest, (request: unknown) => authorized(request as ApiRequest))
   // The file goes next to the window that asked (its Save dialog), so the event is kept.

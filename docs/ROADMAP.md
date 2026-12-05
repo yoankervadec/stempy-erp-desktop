@@ -45,23 +45,38 @@ update it as items land or plans change.
     folder served next to the ERP server on the LAN, or GitHub Releases.
   - The `UpdateRequired` screen gets an "Update now" button.
 
+## Client: delivered by the server 2026-12-05, to build
+
+The server's `docs/CLIENT_UPDATES.md` 2026-12-05 entries; the wire types are in
+`client/src/api/types.ts` already. Shortcuts on the Role Center are not offered yet.
+
+- [ ] **Drill-downs and Navigate:** one link resolver (`{row}`, `{param}`, `{value}`,
+      `unless`; report, record by type, list) for report rows, cells and figures, a
+      field's `drillDown` and the resource's `navigate`, with `QUERY {path}/count` on
+      each Navigate line.
+- [ ] **Row selection in lists**, then **bulk actions** (`bulk`: confirm with `{count}`,
+      split by `max`, the results summary) and **bulk print** (`printBulk`,
+      `X-Skipped-Ids`, progress).
+- [ ] **Field importance:** `promoted` in a collapsed section's header, `additional`
+      behind "Show more".
+- [ ] **Role Center** (`GET /home`: cues, hidden and ordered per user by `key`; KPIs),
+      then **FactBoxes** (`layout.factboxes`: a report's figures or a short list with
+      "See all").
+- [ ] A list's total from `QUERY {path}/count` ("10 000+" when `more`).
+
 ## Client: waits on the server (see Server asks)
 
 - [ ] **GL manual journal entry** override. Decided 2026-12-04: an explicit **Post**
       button (the one exception to autosave: a posted entry is final), with a
       confirmation first, and a new `Idempotency-Key` per entry (kept across retries).
 - [ ] **Email a PDF** from the print dialog and the preview.
-- [ ] **Bulk actions** on selected rows (post, print).
-- [ ] **Role Center home:** cues (counts that open a filtered list), KPIs, shortcuts.
-- [ ] **FactBoxes:** side panel with related facts on lists and records.
-- [ ] **Drill-down** on amounts, and **Navigate / Find entries** from posted documents.
-- [ ] **Report drill-down** from a row to another report.
-- [ ] **Field importance:** promoted vs additional fields, "Show more" on cards.
 - [ ] **Attachments and notes** tabs.
-- [ ] **Work date** (default posting date chosen per session).
 
 ## To check by hand
 
+- [ ] Changing one's time zone (user menu > Time zone): every window reloads and
+      shows moments in the new zone; the company's `timeZone` picker on its card
+      (the e2e tests do not write either).
 - [ ] "Open in Excel" from a list (the e2e tests do not open Excel).
 - [ ] Printing on a real printer from the PDF preview window.
 - [ ] Report indentation and bold headings with real data (the dev chart has no
@@ -115,13 +130,5 @@ notes it in its `docs/CLIENT_UPDATES.md`).
 |---|---|
 | Journal entry form | The manual entry (`POST /gl/journal-entries`) described in `/meta`, so the client's override renders it without its own texts, rules or permission check. On the `glJournalEntry` resource, only when the caller holds `gl.journal.post`: `"customCreate": { "name": "manualEntry", "label": "New entry", "fields": [MetaParam...], "lines": { "name": "lines", "min": 2, "max": 1000, "columns": [MetaParam...], "dimensions": true }, "calculate": true, "texts": {...} }`. `label` is the list's button (absent `customCreate`: no button). `fields`: `postingDate` (date, required), `description` (string, 255), in the MetaParam format of actions. `lines.columns`: `accountNo` (string, required, with a `lookup` on `glAccount` / `accountNo` and `where` `isHeading` false, `manualPosting` true, `isEnabled` true), `description`, `debit` and `credit` (decimal, `format: money`, `scale` of the company's currency). `dimensions: true`: each line takes a `dimensions` map; the client adds one column per enabled `glDimension`, its values picked with the same lookup as the reports' (`glDimensionValue` / `code` where `dimension.code` is the column's). **`POST /gl/journal-entries/calculate`** with the same body as the post: never posts, answers `{ "currency", "totalDebit", "totalCredit", "difference" }` (decimal strings) and the 422 the post would give (`UNBALANCED`, `HEADING_ACCOUNT`, `DIMENSION_REQUIRED`... with `lines[i].field` paths), so the form shows totals and problems before Post (debounced, like documents). `texts`, in the user's language: `post` ("Post"), `totalDebit`, `totalCredit`, `difference`, `dimensions`, `addLine`, `confirm` ("Post this entry of {total} dated {postingDate}?": the client puts in the total and date, formatted), `posted` ("Entry {entryNo} posted"). After a post, the client opens the answered entry (its `id`) in the record modal. |
 | Email a PDF | Send a printable record (`can.print`) by email from the server: e.g. `POST {path}/{id}/email { to, cc?, subject?, message?, language? }`, the PDF attached, defaults (the customer's address, a subject and message in the printout's language) from `GET {path}/{id}/email/new`; `/meta` says which resources can (`can.email`). |
-| Bulk actions | Actions with scope `bulk`, `{ ids: [...] }`, one result per id (planned, 23.10). |
-| Role Center | `/meta.home` per role: cues (label, resource, `QUERY` filter, count route), KPIs (figure + format), shortcuts. |
-| FactBoxes | In the layout: `factbox` entries naming a figure route or a related list, per resource. |
-| Drill-down | Per field in `/meta`: `drillDown: { resource, filter }` built from the row. |
-| Navigate | `GET {path}/{id}/entries`: the ledger entries a posted document created, grouped by resource. |
-| Report drill-down | Per report column or row: the report (or list) to open and the params to pass, e.g. trial balance row -> `glAccountLedger` with `accountNo`, `from`, `to`. |
-| Field importance | `importance: promoted\|standard\|additional` per field in a layout section. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
-| Work date | A per-session work date (in `/auth/me` or preferences) used as the posting-date default. |
 | POS | Stores and registers; register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; barcode lookup; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |

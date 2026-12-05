@@ -1,4 +1,5 @@
 import type { FilterNode, MetaField, MetaResource, OperatorName } from '../api/types'
+import { wallInputToInstant } from '../platform/timeZone'
 import type { TextKey } from '../platform/i18n'
 import { compileExpression, type FilterContext, type Plan } from './filterExpression'
 
@@ -222,9 +223,8 @@ export function parseScalar(field: MetaField, raw: string): unknown {
     case 'date':
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined
     case 'timestamp': {
-      // From <input type="datetime-local">: local wall time, sent as a UTC instant.
-      const d = new Date(s)
-      return Number.isNaN(d.getTime()) ? undefined : d.toISOString().replace(/\.\d{3}Z$/, 'Z')
+      // From <input type="datetime-local">: wall time in the user's zone, sent as a UTC instant.
+      return wallInputToInstant(s) ?? undefined
     }
     default:
       return s

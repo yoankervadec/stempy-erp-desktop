@@ -12,6 +12,7 @@ const bridge: StempyBridge = {
     logout: () => ipcRenderer.invoke(IPC.sessionLogout),
     setCompany: (companyId) => ipcRenderer.invoke(IPC.sessionSetCompany, companyId),
     setLanguage: (language) => ipcRenderer.invoke(IPC.sessionSetLanguage, language),
+    setTimeZone: (timeZone) => ipcRenderer.invoke(IPC.sessionSetTimeZone, timeZone),
     onEnded: (listener) => {
       const handler = (): void => listener()
       ipcRenderer.on(IPC.sessionEnded, handler)

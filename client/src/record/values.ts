@@ -8,11 +8,12 @@ import type {
   Row
 } from '../api/types'
 import { isLocked, isNewRecordMeta, SERVER_MANAGED_FIELDS } from '../api/types'
+import { instantToWallInput, wallInputToInstant } from '../platform/timeZone'
 
 /**
  * Form values hold what the inputs edit, not the wire values:
  * strings for text, numbers, decimals and dates (so a half-typed "1," stays as
- * typed), local "YYYY-MM-DDTHH:mm" for instants, booleans, enum constants and
+ * typed), "YYYY-MM-DDTHH:mm" in the user's time zone for instants, booleans, enum constants and
  * reference ids as they are. toWire turns them back for the server.
  */
 export type FormValues = Record<string, unknown>
@@ -25,17 +26,6 @@ export interface FormLine extends FormValues {
 
 type Typed = MetaField | MetaParam
 
-function pad(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-/** An instant as the user's local wall time, for <input type="datetime-local">. */
-function instantToLocalInput(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 export function toInput(f: Typed, wire: unknown): unknown {
   switch (f.type) {
     case 'string':
@@ -44,7 +34,7 @@ export function toInput(f: Typed, wire: unknown): unknown {
     case 'date':
       return wire === null || wire === undefined ? '' : String(wire)
     case 'timestamp':
-      return typeof wire === 'string' ? instantToLocalInput(wire) : ''
+      return typeof wire === 'string' ? instantToWallInput(wire) : ''
     default:
       return wire ?? null
   }
@@ -76,8 +66,7 @@ export function toWire(f: Typed, input: unknown): unknown {
     case 'timestamp': {
       const s = String(input).trim()
       if (s === '') return null
-      const d = new Date(s)
-      return Number.isNaN(d.getTime()) ? s : d.toISOString().replace(/\.\d{3}Z$/, 'Z')
+      return wallInputToInstant(s) ?? s
     }
     default:
       return input

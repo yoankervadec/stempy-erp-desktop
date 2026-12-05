@@ -2,7 +2,7 @@
  * Wire types for the Stempy ERP server, API version 1.
  *
  * Source of truth, in ../stempy-erp-server:
- *   docs/API_GUIDE.md sections 2, 4, 5, 6, 10
+ *   docs/API_GUIDE.md sections 2, 4, 5, 6, 11, 11b, 13
  *   docs/ARCHITECTURE.md section 23
  *   platform/.../platform/web/MetaRoutes.java   (GET /meta)
  *   platform/.../platform/web/RecordMeta.java   (_meta)
@@ -118,6 +118,8 @@ export interface LoginResponse {
     name: string
     /** The user's own choice; null means "each company's default". */
     language: Language | null
+    /** The user's own IANA zone; null means "each company's" (absent on an older server). */
+    timeZone?: string | null
   }
   companies: CompanySummary[]
   /** Null when the user has several companies and no default: send X-Company-Id. */
@@ -127,15 +129,27 @@ export interface LoginResponse {
 }
 
 export interface MeResponse {
-  user: { id: Id; userNo: string; name: string }
+  user: { id: Id; userNo: string; name: string; timeZone?: string | null }
   company: CompanySummary
   permissions: string[]
   language: Language
+  /** IANA zone to show every instant in: the user's own, else the company's. */
+  timeZone: string
+  /** The company's day, in the company's zone. */
+  today: LocalDate
+  /** This session's work date; null: it follows `today`. */
+  workDate: LocalDate | null
 }
 
-/** PATCH /auth/me. null goes back to each company's default. */
+/**
+ * PATCH /auth/me: any of these, at least one. null goes back to the company's
+ * language / zone, or (workDate) to today. Answers a MeResponse.
+ */
 export interface MePatch {
-  language: Language | null
+  language?: Language | null
+  /** An IANA region ("America/Vancouver"); anything else is 422 UNKNOWN_TIME_ZONE. */
+  timeZone?: string | null
+  workDate?: LocalDate | null
 }
 
 /** POST /auth/me/password: 204. This session stays open, the user's others end. */
@@ -313,6 +327,8 @@ export interface MetaField extends TypedInput {
   operators?: OperatorName[]
   /** Whether a form may send the field. The server checks again on every write. */
   writable: { create: boolean; update: boolean }
+  /** Where the value leads (a journal entry's sourceNo: its document). Absent: nowhere. */
+  drillDown?: Link
   /**
    * false: Enter skips the field (NAV's QuickEntry); Tab still reaches it. Absent:
    * a quick-entry field, except a multi-line text (true makes it one).
@@ -324,6 +340,8 @@ export interface MetaField extends TypedInput {
 export interface MetaParam extends TypedInput {
   /** Action params: a value to mask and never keep (a password). */
   secret?: boolean
+  /** "workDate": the input starts at GET /auth/me's `workDate ?? today`. */
+  default?: 'workDate'
   /**
    * A string param naming a record by one of its fields: offer a picker over
    * that resource. Absent when the caller cannot read it (keep the text box).
@@ -371,6 +389,8 @@ export interface MetaResource {
     /** GET {path}/{id}/pdf prints a record (absent on an older server: false). */
     print?: boolean
   }
+  /** POST {path} { ids, language? } prints selected records as one PDF; null: it can't. */
+  printBulk?: { path: string; max: number } | null
   idField: string
   versionField: string | null
   /** Field naming a row (pickers, modal titles). Falls back to the id field. */
@@ -385,6 +405,13 @@ export interface MetaResource {
   layout: RecordLayout
   /** Only those the caller holds the permission for. */
   actions: MetaAction[]
+  /** A document's Navigate: one line per kind of entry it may have posted, run with the record as the row. */
+  navigate?: NavigateEntry[]
+}
+
+export interface NavigateEntry {
+  label: string
+  link: Link
 }
 
 export interface RecordLayout {
@@ -395,6 +422,8 @@ export interface RecordLayout {
   /** Read-only, server-computed header fields (totals). */
   summary: string[]
   tabs: LayoutTab[]
+  /** Panels beside the record, those the caller may open (absent on an older server). */
+  factboxes?: FactBox[]
 }
 
 export interface LayoutSection {
@@ -404,6 +433,25 @@ export interface LayoutSection {
   columns: number
   /** Header field names, looked up in MetaResource.fields. */
   fields: string[]
+  /** Subset of `fields` shown in the header while the section is collapsed. */
+  promoted?: string[]
+  /** Subset of `fields` behind "Show more". The rest are standard. */
+  additional?: string[]
+}
+
+/**
+ * A panel beside a record. A report link: fill it from the record, GET the
+ * report, show its figures. A list link: QUERY with its where, page.limit =
+ * `limit`, show `columns`; "See all" opens the list with the same filter.
+ */
+export interface FactBox {
+  name: string
+  label: string
+  link: Link
+  /** List links only: the field names to show. */
+  columns?: string[]
+  /** List links only: rows to show. */
+  limit?: number
 }
 
 export interface LayoutCollection {
@@ -447,6 +495,24 @@ export interface MetaAction {
   confirm: boolean
   /** The dialog's inputs, sent as a JSON body keyed by name. */
   params: MetaParam[]
+  /** The action on selected rows; null: one at a time only. */
+  bulk?: BulkAction | null
+}
+
+/**
+ * POST {path} { ids, params? }. Ask `confirm` first, "{count}" filled in. More
+ * than `max` ids is 422 TOO_MANY_IDS. Answers a BulkResult.
+ */
+export interface BulkAction {
+  path: string
+  max: number
+  confirm: string
+}
+
+export interface BulkResult {
+  /** One per id, in the order sent (repeats dropped). */
+  results: { id: Id; ok: boolean; error?: Problem }[]
+  summary: { ok: number; failed: number }
 }
 
 export interface MetaReport {
@@ -459,15 +525,20 @@ export interface MetaReport {
   params: MetaParam[]
   /** Values of the whole answer shown above the rows (opening, closing). */
   figures: ReportFigure[]
-  /** Dotted path of the row array in the answer. */
+  /** Dotted path of the row array in the answer; null: a figures-only report (no columns). */
   rows: string | null
   /** Row field giving its indentation (chart depth). */
   level: string | null
   /** Row field marking rows to show in bold (headings). */
   emphasis: string | null
-  columns: ReportColumn[]
+  /** Absent on a figures-only report. */
+  columns?: ReportColumn[]
   /** Dotted path of the totals object in the answer. */
   totals: string | null
+  /** Where a row leads (double-click, Enter); null: nowhere. */
+  drillDown?: Link | null
+  /** Not in the menu: opened from a record (a FactBox). */
+  hidden?: boolean
   /**
    * The files GET {path}/export?format=...&<params> makes of it. Absent on an
    * older server: no export.
@@ -483,6 +554,7 @@ export interface ReportFigure {
   format?: FieldFormat
   /** With format "money": see ReportColumn.currencyField. */
   currencyField?: string
+  drillDown?: Link | null
 }
 
 export interface ReportColumn {
@@ -501,6 +573,95 @@ export interface ReportColumn {
   currencyField?: string
   /** Dotted path of this column's total inside `totals`, or null. */
   total: string | null
+  /** Where a click on this cell leads; null: nowhere. */
+  drillDown?: Link | null
+}
+
+// ---------------------------------------------------------------------------
+// Links: drill-downs, Navigate, FactBoxes, cues (API_GUIDE section 11, "Links")
+// ---------------------------------------------------------------------------
+
+/**
+ * A value to fill in: a field of the clicked row, record or report row
+ * ("amounts.closing" paths); the report's current parameter; a constant (a
+ * list for "in").
+ */
+export type LinkValue = { row: string } | { param: string } | { value: unknown }
+
+export interface LinkCondition {
+  field: string
+  op: OperatorName
+  value: LinkValue
+}
+
+interface LinkBase {
+  /** A boolean row path: true turns the link off on that row (headings). */
+  unless?: string
+}
+
+/** Open that report with those parameters (the others empty); run it once its required ones are set. */
+export interface ReportLink extends LinkBase {
+  report: string
+  params: Record<string, LinkValue>
+}
+
+/**
+ * Open that record. With { by, resources }: the resource named for the row's
+ * type; a type not in `resources` leads nowhere.
+ */
+export interface RecordLink extends LinkBase {
+  record: ResourceKey | { by: LinkValue; resources: Record<string, ResourceKey> }
+  id: LinkValue
+}
+
+/** Open that list, QUERYed with this where. */
+export interface ListLink extends LinkBase {
+  list: ResourceKey
+  where: { and: LinkCondition[] }
+}
+
+export type Link = ReportLink | RecordLink | ListLink
+
+// ---------------------------------------------------------------------------
+// GET /home: the Role Center (API_GUIDE section 11b). Not cached: fetch on open.
+// ---------------------------------------------------------------------------
+
+export interface HomeResponse {
+  today: LocalDate
+  /** By module, in the menu's order; only cues whose list the caller can read. */
+  groups: HomeGroup[]
+}
+
+export interface HomeGroup {
+  module: ModuleName
+  label: string
+  cues: Cue[]
+  kpis?: Kpi[]
+}
+
+export interface Cue {
+  /** Stable: key a user's hidden or reordered cues by it. */
+  key: string
+  label: string
+  /** null: it couldn't be counted (show it without a number). */
+  count: number | null
+  /** At least `count` (10,000) rows. */
+  more: boolean
+  /** A list link, every value already filled in. */
+  link: ListLink
+}
+
+export interface Kpi {
+  key: string
+  label: string
+  /** null: it couldn't be computed. A decimal as a string for decimals. */
+  value: unknown
+  type: Exclude<FieldTypeName, 'reference'>
+  format?: FieldFormat | null
+  /** A money figure's currency code; else null. */
+  currency: string | null
+  /** Opens the report with the same parameters, filled in. */
+  link: ReportLink
 }
 
 // ---------------------------------------------------------------------------
@@ -598,6 +759,12 @@ export interface PageInfo {
   offset: number
   /** Another page follows. There is no total count. */
   hasMore: boolean
+}
+
+/** QUERY {path}/count: at most 10,000, then more (show "10 000+"). */
+export interface CountResponse {
+  count: number
+  more: boolean
 }
 
 export interface ListResponse<T = Row> {

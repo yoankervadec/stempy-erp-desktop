@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { fetchMe } from './api/me'
 import { fetchMeta } from './api/meta'
 import { SUPPORTED_API_VERSION } from './api/types'
+import { ME_KEY, MeContext } from './platform/me'
 import { MetaContext } from './platform/meta'
+import { setDisplayTimeZone } from './platform/timeZone'
 import { loadPreferences, PreferencesContext } from './platform/preferences'
 import { useSession, useSessionInfo } from './platform/session'
 import { router } from './router'
@@ -27,6 +30,14 @@ function SignedIn(): React.JSX.Element {
     staleTime: Infinity,
     gcTime: Infinity
   })
+  // The time zone, today and the work date. The work date belongs to the session, which
+  // every window shares: read again when this window gets the focus.
+  const me = useQuery({
+    queryKey: [ME_KEY, info.companyId, info.user.language, info.user.timeZone],
+    queryFn: fetchMe,
+    staleTime: 10_000,
+    refetchOnWindowFocus: 'always'
+  })
   // The user's own: read once per sign-in, kept across company switches.
   const preferences = useQuery({
     queryKey: ['preferences', info.user.id],
@@ -35,7 +46,13 @@ function SignedIn(): React.JSX.Element {
     gcTime: Infinity
   })
 
-  const failed = meta.isError ? meta : preferences.isError ? preferences : null
+  const failed = meta.isError
+    ? meta
+    : preferences.isError
+      ? preferences
+      : me.isError && !me.data
+        ? me
+        : null
   if (failed) {
     return (
       <Framed>
@@ -45,7 +62,7 @@ function SignedIn(): React.JSX.Element {
       </Framed>
     )
   }
-  if (!meta.data || !preferences.data)
+  if (!meta.data || !preferences.data || !me.data)
     return (
       <Framed>
         <Splash />
@@ -58,12 +75,16 @@ function SignedIn(): React.JSX.Element {
       </Framed>
     )
   }
+  // Before any screen formats a moment.
+  setDisplayTimeZone(me.data.timeZone)
   return (
     <MetaContext.Provider value={meta.data}>
-      <PreferencesContext.Provider value={preferences.data}>
-        <ApplyDisplay />
-        <RouterProvider router={router} />
-      </PreferencesContext.Provider>
+      <MeContext.Provider value={me.data}>
+        <PreferencesContext.Provider value={preferences.data}>
+          <ApplyDisplay />
+          <RouterProvider router={router} />
+        </PreferencesContext.Provider>
+      </MeContext.Provider>
     </MetaContext.Provider>
   )
 }
