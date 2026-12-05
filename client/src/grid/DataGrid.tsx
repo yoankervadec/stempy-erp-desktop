@@ -165,6 +165,8 @@ export interface GridHandle {
   /** The cell the cursor is on. */
   copyCell(): Promise<void>
   selectAll(): void
+  /** The ids of the selected rows (the table's row ids), in the order shown; [] when none. */
+  selectedIds(): string[]
 }
 
 /** The cell the keyboard is on. */
@@ -328,7 +330,8 @@ export function DataGrid<T>({
     if (activeRow && activeColumn) await copyOneCell(copyCellOf(activeRow, activeColumn))
   }
 
-  useImperativeHandle(handle, () => ({ copyRows, copyCell, selectAll }))
+  const selectedIds = (): string[] => rows.filter((r) => selected.has(r.id)).map((r) => r.id)
+  useImperativeHandle(handle, () => ({ copyRows, copyCell, selectAll, selectedIds }))
 
   useEffect(() => {
     onActiveCellChange?.(

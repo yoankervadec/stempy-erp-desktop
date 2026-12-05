@@ -14,6 +14,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
+import { BulkActionDialog } from '../actions/BulkActionDialog'
+import { PrintDialog } from '../record/PrintDialog'
 import { sortOrDefault } from '../api/query'
 import type { Condition, Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
 import { fromLinkFilter } from './linkFilter'
@@ -117,6 +119,10 @@ export function ListScreen({
 
   const [action, setAction] = useState<MetaAction | null>(null)
   const listActions = resource.actions.filter((a) => a.scope === 'resource')
+  // Actions on the selected rows (posting invoices), and printing them as one PDF.
+  const bulkActions = resource.actions.filter((a) => a.bulk)
+  const [bulkRun, setBulkRun] = useState<{ action: MetaAction; ids: Id[] } | null>(null)
+  const [bulkPrintIds, setBulkPrintIds] = useState<Id[] | null>(null)
   /** Every record opens in a modal over the list. */
   const open = (id: Id | null): void => {
     stack?.open(resource.key, id)
@@ -405,6 +411,48 @@ export function ListScreen({
     !!planned.error
   )
 
+  /** The selected rows' ids, as the server knows them. */
+  const selectedIds = (): Id[] =>
+    (grid.current?.selectedIds() ?? []).map(Number).filter((n) => Number.isSafeInteger(n))
+  /** A row as the user knows it (its number), for what a bulk run refused or left out. */
+  const titleOf = (id: Id): string => {
+    const row = listRows.find((r) => r[resource.idField] === id)
+    return (
+      (row && titleField && formatValue(titleField, row[titleField.name], row, language)) ||
+      String(id)
+    )
+  }
+  const noSelection = selectedCount === 0
+  const selectionTitle = noSelection
+    ? t('selectRowsFirst')
+    : t('bulkRows', { count: selectedCount })
+  const bulkGroup = [
+    ...bulkActions.map((a) => ({
+      key: `bulk:${a.name}`,
+      label: noSelection ? a.label : `${a.label} (${selectedCount})`,
+      disabled: noSelection || editor.dirty,
+      title: selectionTitle,
+      onClick: () => {
+        const ids = selectedIds()
+        if (ids.length > 0) setBulkRun({ action: a, ids })
+      }
+    })),
+    ...(resource.printBulk
+      ? [
+          {
+            key: 'printSelected',
+            label: t('printSelected'),
+            disabled: noSelection,
+            title: selectionTitle,
+            onClick: () => {
+              const ids = selectedIds()
+              if (ids.length > 0) setBulkPrintIds(ids)
+            }
+          }
+        ]
+      : [])
+  ]
+
   const actions: ActionGroups = [
     resource.can.create
       ? [{ key: 'new', label: t('new'), hotkey: 'mod+n', onClick: () => open(null) }]
@@ -415,6 +463,7 @@ export function ListScreen({
       label: a.label,
       onClick: () => setAction(a)
     })),
+    bulkGroup,
     editable
       ? editor.editing
         ? [
@@ -669,6 +718,28 @@ export function ListScreen({
           </Group>
         </Group>
 
+        {bulkRun && bulkRun.action.bulk && (
+          <BulkActionDialog
+            action={bulkRun.action}
+            bulk={bulkRun.action.bulk}
+            ids={bulkRun.ids}
+            titleOf={titleOf}
+            onClose={() => setBulkRun(null)}
+            onRan={() => void list.refetch()}
+          />
+        )}
+        {bulkPrintIds && resource.printBulk && (
+          <PrintDialog
+            resource={resource}
+            bulk={{
+              ...resource.printBulk,
+              ids: bulkPrintIds,
+              titleOf,
+              onSkipped: () => void list.refetch()
+            }}
+            onClose={() => setBulkPrintIds(null)}
+          />
+        )}
         {action && (
           <ActionDialog
             action={action}
