@@ -82,6 +82,15 @@ there, not with inline styles on a screen.
   Domain actions always come from `/meta`; the client never invents one. A modal record
   shows the same bar at the top of the modal.
 
+- **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
+  section, each has a heading ruled under it that collapses and opens it (a triangle,
+  no motion).
+  - Collapsed, the heading shows the section's `promoted` fields' values on its right,
+    dimmed.
+  - `additional` fields wait behind a "Show more" link under the section.
+  - A field with an error is never hidden: its section opens, and "Show more" with it.
+  - Both choices are a user preference per resource (`record.sections.<resource>`).
+
 - **Lists:** a filter pane, 260px wide, on the left of the grid (`list/FilterPane.tsx`).
   - It shows the applied conditions one per row (field, then operator and value), each
     with a remove button.

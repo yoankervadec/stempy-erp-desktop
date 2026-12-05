@@ -1,16 +1,4 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Center,
-  Group,
-  Loader,
-  SimpleGrid,
-  Stack,
-  Tabs,
-  Text,
-  Title
-} from '@mantine/core'
+import { Alert, Badge, Button, Center, Group, Loader, Stack, Tabs, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,7 +17,15 @@ import {
   recordQueryKey,
   updateRecord
 } from '../api/records'
-import type { CalculateResponse, FieldError, Id, MetaAction, MetaResource, Row } from '../api/types'
+import type {
+  CalculateResponse,
+  FieldError,
+  Id,
+  MetaAction,
+  MetaField,
+  MetaResource,
+  Row
+} from '../api/types'
 import { isNewRecordMeta } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { formatValue } from '../platform/format'
@@ -47,6 +43,15 @@ import { ErrorAlert } from '../shell/ErrorAlert'
 import { ChildList } from './ChildList'
 import { CollectionGrid } from './CollectionGrid'
 import { HistoryTab } from './HistoryTab'
+import { RecordSection } from './RecordSection'
+import {
+  isSectionState,
+  NO_SECTION_STATE,
+  sectionParts,
+  sectionStateKey,
+  toggled
+} from './sections'
+import { usePreference } from '../platform/preferences'
 import {
   canEditCollection,
   canEditField,
@@ -174,6 +179,12 @@ function RecordEditor({
   const [tab, setTab] = useState<string | null>('details')
 
   const headerFields = sectionFields(resource)
+  // Sections collapsed and showing more: the user's, per resource.
+  const [sections, setSections] = usePreference(
+    sectionStateKey(resource.key),
+    NO_SECTION_STATE,
+    isSectionState
+  )
   const inline = inlineCollections(resource)
   const editableHeader = headerFields.some((f) => canEditField(base, f))
   const editableLines = inline.some((c) => canEditCollection(base, c))
@@ -573,6 +584,48 @@ function RecordEditor({
     .map((name) => resource.fields.find((f) => f.name === name))
     .filter((f) => !!f)
 
+  /** One header field: its input, a stop for quick entry when editable. */
+  const renderField = (f: MetaField): ReactNode => {
+    const editableField = canEditField(base, f)
+    const Input = overrides[resource.key]?.fields?.[f.name] ?? FieldInput
+    return (
+      <div
+        key={f.name}
+        data-field={f.name}
+        // A stop for Enter (quick entry): editable and not marked to skip. A
+        // multi-line text (notes) is one only when the server says so: Enter
+        // types a line break there, so it would end the walk.
+        data-quick={
+          (editableField &&
+            (f.format === 'multiline' ? f.quickEntry === true : f.quickEntry !== false)) ||
+          undefined
+        }
+        style={f.format === 'multiline' ? { gridColumn: '1 / -1' } : undefined}
+      >
+        <Controller
+          control={form.control}
+          name={f.name}
+          render={({ field, fieldState }) => (
+            <Input
+              field={f}
+              value={editableField ? field.value : shown[f.name]}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              readOnly={!editableField}
+              error={fieldState.error?.message ?? calcErrors.byPath.get(f.name)?.message}
+              row={computed}
+              filled={
+                editableField && dirty && toWire(f, field.value) === null
+                  ? formatValue(f, computed[f.name], computed, language) || undefined
+                  : undefined
+              }
+            />
+          )}
+        />
+      </div>
+    )
+  }
+
   const details = (
     <form
       onSubmit={(e) => {
@@ -606,68 +659,33 @@ function RecordEditor({
         {error != null && generalErrors.length === 0 && <ErrorAlert error={error} />}
 
         {resource.layout.sections.map((section) => {
-          const fields = section.fields
-            .map((name) => headerFields.find((f) => f.name === name))
-            .filter((f) => !!f)
+          const parts = sectionParts(section)
+          const fieldsOf = (list: string[]): MetaField[] =>
+            list.map((name) => headerFields.find((f) => f.name === name)).filter((f) => !!f)
+          const fields = fieldsOf(section.fields)
           if (fields.length === 0) return null
+          const additional = fieldsOf(parts.additional)
+          // A field with an error is never hidden: its section opens, "Show more" too.
+          const faulty = (list: MetaField[]): boolean => list.some((f) => !!fieldError(f.name))
+          const single = resource.layout.sections.length === 1
           return (
-            <div key={section.name}>
-              {resource.layout.sections.length > 1 && (
-                <Title order={5} mb={4}>
-                  {section.label}
-                </Title>
-              )}
-              <SimpleGrid
-                cols={{ base: 1, sm: Math.max(1, section.columns) }}
-                spacing="sm"
-                verticalSpacing="xs"
-              >
-                {fields.map((f) => {
-                  const editableField = canEditField(base, f)
-                  const Input = overrides[resource.key]?.fields?.[f.name] ?? FieldInput
-                  return (
-                    <div
-                      key={f.name}
-                      data-field={f.name}
-                      // A stop for Enter (quick entry): editable and not marked to skip. A
-                      // multi-line text (notes) is one only when the server says so: Enter
-                      // types a line break there, so it would end the walk.
-                      data-quick={
-                        (editableField &&
-                          (f.format === 'multiline'
-                            ? f.quickEntry === true
-                            : f.quickEntry !== false)) ||
-                        undefined
-                      }
-                      style={f.format === 'multiline' ? { gridColumn: '1 / -1' } : undefined}
-                    >
-                      <Controller
-                        control={form.control}
-                        name={f.name}
-                        render={({ field, fieldState }) => (
-                          <Input
-                            field={f}
-                            value={editableField ? field.value : shown[f.name]}
-                            onChange={field.onChange}
-                            onBlur={field.onBlur}
-                            readOnly={!editableField}
-                            error={
-                              fieldState.error?.message ?? calcErrors.byPath.get(f.name)?.message
-                            }
-                            row={computed}
-                            filled={
-                              editableField && dirty && toWire(f, field.value) === null
-                                ? formatValue(f, computed[f.name], computed, language) || undefined
-                                : undefined
-                            }
-                          />
-                        )}
-                      />
-                    </div>
-                  )
-                })}
-              </SimpleGrid>
-            </div>
+            <RecordSection
+              key={section.name}
+              name={section.name}
+              label={single ? null : section.label}
+              columns={section.columns}
+              fields={fields}
+              additional={additional}
+              promoted={fieldsOf(parts.promoted).map((f) => ({
+                field: f,
+                text: formatValue(f, computed[f.name], computed, language)
+              }))}
+              open={single || !sections.collapsed.includes(section.name) || faulty(fields)}
+              more={sections.more.includes(section.name) || faulty(additional)}
+              onToggle={() => setSections((s) => toggled(s, 'collapsed', section.name))}
+              onToggleMore={() => setSections((s) => toggled(s, 'more', section.name))}
+              renderField={renderField}
+            />
           )
         })}
 

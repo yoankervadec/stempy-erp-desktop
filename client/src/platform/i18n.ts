@@ -279,6 +279,12 @@ const TEXTS = {
     en: 'No longer exists: untick it to save'
   },
 
+  // Record sections
+  collapseSection: { fr: 'Réduire cette section', en: 'Collapse this section' },
+  expandSection: { fr: 'Développer cette section', en: 'Expand this section' },
+  showMore: { fr: 'Afficher plus', en: 'Show more' },
+  showLess: { fr: 'Afficher moins', en: 'Show less' },
+
   // History
   history: { fr: 'Historique', en: 'History' },
   loadMore: { fr: 'Afficher plus', en: 'Show more' },
