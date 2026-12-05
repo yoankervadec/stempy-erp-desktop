@@ -846,6 +846,100 @@ export function isMaskedChange(c: unknown): c is MaskedChange {
 }
 
 // ---------------------------------------------------------------------------
+// Scheduler (API_GUIDE section 7; the screen "schedule" of /meta.screens)
+// ---------------------------------------------------------------------------
+
+export type ScheduleScope = 'COMPANY' | 'SYSTEM'
+export type ScheduleType = 'CRON' | 'INTERVAL'
+export type RunStatus =
+  'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'TIMED_OUT' | 'ABANDONED' | 'SKIPPED'
+
+/** GET /scheduler/job-types. `description` is English only: show `values.job`'s name. */
+export interface JobType {
+  key: string
+  description: string
+  /** Which schedules may run it: SYSTEM, COMPANY or ANY. */
+  scope: string
+  /** A permission of its own, needed to schedule or run it too. */
+  permission: string | null
+  timeoutSeconds: number | null
+  defaultSchedule: { name: string; type: ScheduleType; expression: string; timeZone: string } | null
+}
+
+/** A schedule as the server answers it. Codes are labelled by the screen's `values`. */
+export interface Schedule {
+  id: Id
+  version: number
+  scope: ScheduleScope
+  jobKey: string
+  /** false: no such job type on this server (texts.jobNotRegistered). */
+  jobRegistered: boolean
+  name: string
+  description: string | null
+  scheduleType: ScheduleType
+  cronExpression: string | null
+  /** ISO-8601 duration: PT15M. */
+  interval: string | null
+  timeZone: string
+  parameters: Record<string, unknown> | null
+  isEnabled: boolean
+  startAt: Instant | null
+  endAt: Instant | null
+  misfirePolicy: string
+  misfireThresholdSeconds: number
+  timeoutSeconds: number | null
+  maxRetries: number
+  retryBackoffSeconds: number
+  nextRunAt: Instant | null
+  lastRunAt: Instant | null
+  lastStatus: RunStatus | null
+  retryAttempt: number
+  runningOn: string | null
+  createdAt: Instant
+  /** User ids. */
+  createdBy: Id | null
+  updatedAt: Instant
+  updatedBy: Id | null
+}
+
+/** One execution of a schedule. */
+export interface ScheduleRun {
+  id: Id
+  scheduleId: Id
+  scope: ScheduleScope
+  jobKey: string
+  /** SCHEDULE, RETRY or MANUAL. */
+  trigger: string
+  /** A user id, for a run by hand. */
+  requestedBy: Id | null
+  parametersOverride: Record<string, unknown> | null
+  status: RunStatus
+  attempt: number
+  scheduledFor: Instant | null
+  createdAt: Instant
+  startedAt: Instant | null
+  finishedAt: Instant | null
+  durationMs: number | null
+  instanceId: string | null
+  resultSummary: string | null
+  errorMessage: string | null
+  /** The stack trace: only for holders of scheduler.system.manage. */
+  errorDetail: string | null
+}
+
+/** GET .../preview, POST /scheduler/preview: the next fire times. */
+export interface SchedulePreview {
+  timeZone: string
+  times: { at: Instant; local: string }[]
+}
+
+/** The scheduler's lists: `{limit, offset}` only, no hasMore (a full page may have more). */
+export interface SchedulerPage<T> {
+  data: T[]
+  page: { limit: number; offset: number }
+}
+
+// ---------------------------------------------------------------------------
 // Request headers the client sends
 // ---------------------------------------------------------------------------
 

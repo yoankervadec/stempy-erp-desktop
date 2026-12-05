@@ -23,6 +23,7 @@ the client's own logic, where a mistake would be silent:
 | `api/bulk.test.ts` | actions on selected rows: batches of at most `max`, the ids a bulk print left out (`X-Skipped-Ids`) |
 | `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
 | `record/sections.test.ts` | field importance: additional fields behind "Show more" in the section's order, the remembered collapsed sections |
+| `overrides/scheduler/scheduleForm.test.ts` | the scheduler's card: labels from the screen, only changed fields sent (the other expression cleared on a switch, never the scope), parameters as JSON, a new schedule's box sent as shown, a job's default timing filling empty fields |
 | `screens/homeLayout.test.ts` | the Role Center as arranged: cues and KPIs hidden, cues moved within their module (kept when the server adds one), "10 000+" and uncounted cues |
 | `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
@@ -68,6 +69,13 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/sections.spec.ts` is read-only: on a posted invoice, "Show more" and "Show less"
   in Bill to, the Posting section collapsed (its status in the heading, remembered on
   the next invoice) and opened again. It leaves the user's preference as it found it.
+- `e2e/scheduler.spec.ts` reads the schedules (jobs named in the user's language)
+  and the available jobs, and previews a cron expression (a wrong one said under
+  the field, nothing saved). With `STEMPY_E2E_WRITE=1` it also writes: a
+  description set and cleared (two history entries more), "Run now" on "Purge
+  dead sessions" followed to its end, a schedule created (a taken name refused
+  first) and deleted. Needs the server's install-wide schedules and
+  `scheduler.system.manage`.
 - `e2e/workdate.spec.ts` changes only its own session: a work date set (the header
   shows it, a report's `"default": "workDate"` parameter starts at it) and ended, and
   the time zone dialog opened and cancelled.

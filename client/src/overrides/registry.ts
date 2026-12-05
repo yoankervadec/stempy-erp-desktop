@@ -5,6 +5,7 @@ import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
 import { RolePermissionsPanel } from './RolePermissionsPanel'
+import { SchedulerScreen } from './scheduler/SchedulerScreen'
 
 /**
  * What the client builds itself, keyed by the server's names. Keep this
@@ -65,5 +66,9 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
  */
 export const screens: Record<string, ComponentType<{ screen: MetaScreen }>> = {
   // The company's members: GET /access/members, PUT /access/members/{userId}.
-  member: MembersScreen
+  member: MembersScreen,
+  // The scheduler: schedules and runs are not resources (GET lists with
+  // limit / offset, not QUERY; no layout), so its texts and values come in the
+  // screen. API_GUIDE section 7.
+  schedule: SchedulerScreen
 }
