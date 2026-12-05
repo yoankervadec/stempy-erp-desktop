@@ -25,8 +25,8 @@ import { useText } from '../../platform/useText'
 import { CommandLayer } from '../../shell/CommandBar'
 import { ErrorAlert } from '../../shell/ErrorAlert'
 import { runsQueryKey } from './queryKeys'
-import { screenFields, valueLabel } from './scheduleForm'
-import { useUserNames } from './useUserNames'
+import { screenFields, valueLabel } from '../screenForm'
+import { useUserNames } from '../useUserNames'
 
 const PAGE = 50
 /** How often a run still going is asked again. */

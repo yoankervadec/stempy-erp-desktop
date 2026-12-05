@@ -6,7 +6,7 @@ import type {
   RunStatus,
   Schedule,
   SchedulePreview,
-  SchedulerPage,
+  OffsetPage,
   ScheduleRun
 } from './types'
 
@@ -22,7 +22,7 @@ export function listJobTypes(base: string): Promise<JobType[]> {
 export function listSchedules(
   base: string,
   page: { limit: number; offset: number }
-): Promise<SchedulerPage<Schedule>> {
+): Promise<OffsetPage<Schedule>> {
   return callJson({ method: 'GET', path: `${base}/schedules`, query: page })
 }
 
@@ -51,7 +51,7 @@ export function scheduleHistory(
   base: string,
   id: Id,
   page: { limit: number; offset: number }
-): Promise<SchedulerPage<HistoryEntry>> {
+): Promise<OffsetPage<HistoryEntry>> {
   return callJson({ method: 'GET', path: `${base}/schedules/${id}/history`, query: page })
 }
 
@@ -80,7 +80,7 @@ export function listRuns(
   base: string,
   filter: { scheduleId?: Id; status?: RunStatus },
   page: { limit: number; offset: number }
-): Promise<SchedulerPage<ScheduleRun>> {
+): Promise<OffsetPage<ScheduleRun>> {
   return callJson({ method: 'GET', path: `${base}/runs`, query: { ...filter, ...page } })
 }
 

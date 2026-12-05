@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { queryList } from '../../api/query'
-import type { Id } from '../../api/types'
-import { useResource } from '../../platform/meta'
+import { queryList } from '../api/query'
+import type { Id } from '../api/types'
+import { useResource } from '../platform/meta'
 
 /**
- * User numbers for the user ids the scheduler answers with (createdBy,
- * requestedBy): it sends no `_refs`. Read from the user list when the caller
+ * User numbers for the user ids a screen's routes answer with (createdBy,
+ * requestedBy): they send no `_refs`. Read from the user list when the caller
  * may read it; otherwise the id is all there is.
  */
 export function useUserNames(ids: (Id | null | undefined)[]): (id: Id | null) => string {

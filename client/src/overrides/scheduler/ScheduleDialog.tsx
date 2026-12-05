@@ -24,7 +24,7 @@ import {
   scheduleHistory,
   updateSchedule
 } from '../../api/scheduler'
-import type { FieldError, Id, JobType, MetaScreen, Schedule, ScheduleRun } from '../../api/types'
+import type { Id, JobType, MetaScreen, Schedule, ScheduleRun } from '../../api/types'
 import { FieldInput } from '../../fields/FieldInput'
 import { TimeZoneInput } from '../../fields/TimeZoneInput'
 import { locale } from '../../platform/i18n'
@@ -42,15 +42,16 @@ import { runsQueryKey, scheduleQueryKey, schedulesQueryKey } from './queryKeys'
 import { RunDialog, RunList } from './RunList'
 import {
   createBody,
+  fieldErrors,
   isShown,
   patchBody,
-  previewBody,
   screenFields,
+  splitFields,
   toForm,
-  withJobDefaults,
   type FieldMap
-} from './scheduleForm'
-import { useUserNames } from './useUserNames'
+} from '../screenForm'
+import { useUserNames } from '../useUserNames'
+import { previewBody, withJobDefaults } from './scheduleForm'
 
 /** How many next runs the preview shows. */
 const PREVIEW_COUNT = 5
@@ -82,23 +83,6 @@ const INFO_LAYOUT = [
 const NOT_LISTED = ['jobRegistered']
 /** Read-only fields shown only with a value (a retry, a run going on now). */
 const WHEN_SET = ['retryAttempt', 'runningOn']
-
-/** Split the screen's schedule fields: what a form may write, and what is only shown. */
-function splitFields(all: FieldMap): { form: FieldMap; info: FieldMap } {
-  const form: FieldMap = {}
-  const info: FieldMap = {}
-  for (const f of Object.values(all)) {
-    if (f.writable.create || f.writable.update) form[f.name] = f
-    else info[f.name] = f
-  }
-  return { form, info }
-}
-
-/** The field problems of a refused call, by field name. */
-function fieldErrors(error: unknown): Map<string, FieldError> {
-  const errors = error instanceof ApiError ? (error.problem.errors ?? []) : []
-  return new Map(errors.map((e) => [e.field, e]))
-}
 
 /**
  * A schedule's card (or a new one's, with `id` null): its fields, the next runs
