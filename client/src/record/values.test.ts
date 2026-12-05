@@ -36,6 +36,14 @@ describe('toInput / toWire', () => {
     const d = field('d', 'date')
     expect(toWire(d, toInput(d, '2026-01-01'))).toBe('2026-01-01')
   })
+  it('edits json as text, and sends what is not JSON as typed', () => {
+    const j = field('parameters', 'json')
+    expect(toInput(j, { retention: 'P10Y' })).toBe('{\n  "retention": "P10Y"\n}')
+    expect(toInput(j, null)).toBe('')
+    expect(toWire(j, ' {"a": 1} ')).toEqual({ a: 1 })
+    expect(toWire(j, '')).toBeNull()
+    expect(toWire(j, '{a')).toBe('{a')
+  })
 })
 
 describe('createBody', () => {

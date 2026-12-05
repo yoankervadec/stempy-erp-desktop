@@ -33,22 +33,20 @@ import { useIsTopModal } from '../../platform/modalStack'
 import { useAutosave } from '../../platform/useAutosave'
 import { useText } from '../../platform/useText'
 import { HistoryList } from '../../record/HistoryTab'
-import { toInput, type FormValues } from '../../record/values'
+import { toInput, toWire, type FormValues } from '../../record/values'
 import { CommandLayer } from '../../shell/CommandBar'
 import { ConfirmDialog } from '../../shell/ConfirmDialog'
 import { ErrorAlert } from '../../shell/ErrorAlert'
 import { SaveDot } from '../../shell/SaveDot'
 import { runsQueryKey, scheduleQueryKey, schedulesQueryKey } from './queryKeys'
-import { RunDialog, RunList, StatusText } from './RunList'
+import { RunDialog, RunList } from './RunList'
 import {
-  allowedOn,
   createBody,
+  isShown,
   patchBody,
   previewBody,
-  scheduleFields,
-  scheduleInfoFields,
+  screenFields,
   toForm,
-  wireValues,
   withJobDefaults,
   type FieldMap
 } from './scheduleForm'
@@ -56,6 +54,45 @@ import { useUserNames } from './useUserNames'
 
 /** How many next runs the preview shows. */
 const PREVIEW_COUNT = 5
+
+/** Where the card puts its fields; one the server adds later goes after them. */
+const FORM_LAYOUT = [
+  ['name', 'jobKey', 'description', 'scope', 'isEnabled'],
+  ['scheduleType', 'cronExpression', 'interval', 'timeZone', '', 'startAt', 'endAt'],
+  [
+    'misfirePolicy',
+    'misfireThresholdSeconds',
+    'timeoutSeconds',
+    'maxRetries',
+    'retryBackoffSeconds'
+  ]
+]
+const INFO_LAYOUT = [
+  'nextRunAt',
+  'lastRunAt',
+  'lastStatus',
+  'retryAttempt',
+  'runningOn',
+  'createdAt',
+  'createdBy',
+  'updatedAt',
+  'updatedBy'
+]
+/** Shown otherwise than as a field: the warning above the card. */
+const NOT_LISTED = ['jobRegistered']
+/** Read-only fields shown only with a value (a retry, a run going on now). */
+const WHEN_SET = ['retryAttempt', 'runningOn']
+
+/** Split the screen's schedule fields: what a form may write, and what is only shown. */
+function splitFields(all: FieldMap): { form: FieldMap; info: FieldMap } {
+  const form: FieldMap = {}
+  const info: FieldMap = {}
+  for (const f of Object.values(all)) {
+    if (f.writable.create || f.writable.update) form[f.name] = f
+    else info[f.name] = f
+  }
+  return { form, info }
+}
 
 /** The field problems of a refused call, by field name. */
 function fieldErrors(error: unknown): Map<string, FieldError> {
@@ -140,17 +177,15 @@ function ScheduleCard({
   const top = useIsTopModal()
   const queryClient = useQueryClient()
   const tx = screen.texts
-  const fields = scheduleFields(screen)
-  const info = scheduleInfoFields(screen)
+  const all = screenFields(screen, 'schedule')
+  const { form: fields, info } = splitFields(all)
+  const runFields = screenFields(screen, 'runNow')
 
   /** The schedule as the server last answered; null until a new one is created. */
   const [stored, setStored] = useState(initial)
-  const [values, setValues] = useState<FormValues>(() => {
-    const v = toForm(fields, initial)
-    // Without `manage`, a new schedule can only be install-wide.
-    if (!initial && screen.can.manage !== true && screen.can.system === true) v.scope = 'SYSTEM'
-    return v
-  })
+  const [values, setValues] = useState<FormValues>(() => toForm(fields, initial))
+  /** The "run now" body as typed (parameters for that run only). */
+  const [runValues, setRunValues] = useState<FormValues>(() => toForm(runFields, null))
   const [createError, setCreateError] = useState<unknown>(null)
   const [creating, setCreating] = useState(false)
   const [asking, setAsking] = useState<'run' | 'delete' | null>(null)
@@ -162,11 +197,13 @@ function ScheduleCard({
   const [picked, setPicked] = useState(0)
 
   const isNew = stored === null
-  const scope = isNew ? ((values.scope as string | null) ?? 'COMPANY') : stored.scope
-  const canEdit = isNew
-    ? screen.can.manage === true || screen.can.system === true
-    : allowedOn(screen, scope, 'manage')
-  const canRun = !isNew && allowedOn(screen, scope, 'run')
+  // What this user may do: the fields' `writable` for a new one, the row's _meta.can after.
+  const can = stored?._meta?.can ?? {}
+  const canEdit = isNew ? Object.values(fields).some((f) => f.writable.create) : can.update === true
+  const canRun = !isNew && can.run === true
+  const canDelete = !isNew && can.delete === true
+  const canHistory = !isNew && can.history === true
+  const locked = stored?._meta?.locked ?? []
 
   const changed = (): void => {
     queryClient.invalidateQueries({ queryKey: schedulesQueryKey(screen.path) })
@@ -184,9 +221,9 @@ function ScheduleCard({
       setValues((v) => {
         const next = { ...v }
         const fresh = toForm(fields, now)
-        const typed = wireValues(fields, v)
         for (const name of Object.keys(body)) {
-          if (name in fields && JSON.stringify(typed[name]) === JSON.stringify(body[name])) {
+          const f = fields[name]
+          if (f && JSON.stringify(toWire(f, v[name])) === JSON.stringify(body[name])) {
             next[name] = fresh[name]
           }
         }
@@ -235,9 +272,12 @@ function ScheduleCard({
     if (pick) setPicked((n) => n + 1)
   }
 
-  const input = (name: string, opts: { readOnly?: boolean } = {}): React.JSX.Element => {
+  const input = (name: string): React.JSX.Element | null => {
     const f = fields[name]
-    const readOnly = !canEdit || opts.readOnly === true || (!isNew && !f.writable.update)
+    // Not offered to this user (or by this server), or hidden by another field's value.
+    if (!f || !isShown(f, values)) return null
+    const readOnly =
+      !canEdit || (isNew ? !f.writable.create : !f.writable.update || locked.includes(f.name))
     const props = {
       field: f,
       value: values[name],
@@ -273,7 +313,13 @@ function ScheduleCard({
     try {
       // What is typed is what runs.
       if (!(await autosave.flush())) return
-      const queued = await runNow(screen.path, stored!.id)
+      const body = createBody(runFields, runValues)
+      const queued = await runNow(
+        screen.path,
+        stored!.id,
+        Object.keys(body).length > 0 ? body : undefined
+      )
+      setRunValues(toForm(runFields, null))
       setRun(queued)
       changed()
     } catch (e) {
@@ -323,51 +369,22 @@ function ScheduleCard({
     if (isNew || (await autosave.flush())) onClose()
   }
 
-  const type = values.scheduleType as string | null
+  const placed = new Set([...FORM_LAYOUT.flat(), 'parameters'])
+  const rest = Object.keys(fields).filter((name) => !placed.has(name))
   const card = (
     <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
       <Stack gap="xs" style={{ gridColumn: 'span 2' }}>
-        <SimpleGrid cols={2} spacing="sm" verticalSpacing="xs">
-          {input('name')}
-          {input('jobKey')}
-          {input('description')}
-          {screen.can.system === true ? input('scope', { readOnly: !isNew }) : <div />}
-          {input('isEnabled')}
-        </SimpleGrid>
-        <SimpleGrid cols={2} spacing="sm" verticalSpacing="xs" mt="xs">
-          {input('scheduleType')}
-          {type === 'INTERVAL' ? (
-            input('interval')
-          ) : type === 'CRON' ? (
-            input('cronExpression')
-          ) : (
-            <div />
-          )}
-          {input('timeZone')}
-          <div />
-          {input('startAt')}
-          {input('endAt')}
-        </SimpleGrid>
-        <SimpleGrid cols={2} spacing="sm" verticalSpacing="xs" mt="xs">
-          {input('misfirePolicy')}
-          {input('misfireThresholdSeconds')}
-          {input('timeoutSeconds')}
-          {input('maxRetries')}
-          {input('retryBackoffSeconds')}
-        </SimpleGrid>
-        <div data-field="parameters">
-          <FieldInput
-            field={fields.parameters}
-            value={values.parameters}
-            onChange={(v) => set('parameters', v, false)}
-            readOnly={!canEdit}
-            error={byField.get('parameters')?.message}
-          />
-        </div>
+        {[...FORM_LAYOUT, rest].map((names, i) => (
+          <SimpleGrid key={i} cols={2} spacing="sm" verticalSpacing="xs" mt={i ? 'xs' : 0}>
+            {/* "": an empty cell, so the next field starts a row. */}
+            {names.map((name, j) => (name === '' ? <div key={`gap${j}`} /> : input(name)))}
+          </SimpleGrid>
+        ))}
+        {input('parameters')}
       </Stack>
       <Stack gap="sm">
         <NextRuns screen={screen} preview={preview} />
-        {stored && <Info screen={screen} schedule={stored} fields={info} />}
+        {stored && <Info schedule={stored} fields={info} />}
       </Stack>
     </SimpleGrid>
   )
@@ -415,7 +432,7 @@ function ScheduleCard({
             <Tabs.List>
               <Tabs.Tab value="card">{t('details')}</Tabs.Tab>
               <Tabs.Tab value="runs">{tx.runs}</Tabs.Tab>
-              {screen.can.history === true && <Tabs.Tab value="history">{t('history')}</Tabs.Tab>}
+              {canHistory && <Tabs.Tab value="history">{t('history')}</Tabs.Tab>}
             </Tabs.List>
             <Tabs.Panel value="card" pt="sm" onBlurCapture={() => void autosave.flush()}>
               {card}
@@ -428,12 +445,12 @@ function ScheduleCard({
                 onOpen={setOpenRun}
               />
             </Tabs.Panel>
-            {screen.can.history === true && (
+            {canHistory && (
               <Tabs.Panel value="history" pt="sm">
                 <HistoryList
                   queryKey={['scheduler', screen.path, 'history', stored.id, stored.version]}
                   fetchPage={(page) => scheduleHistory(screen.path, stored.id, page)}
-                  fields={[...Object.values(fields), ...Object.values(info)]}
+                  fields={Object.values(all)}
                 />
               </Tabs.Panel>
             )}
@@ -447,7 +464,7 @@ function ScheduleCard({
                 {tx.runNow}
               </Button>
             )}
-            {!isNew && canEdit && (
+            {canDelete && (
               <Button
                 variant="default"
                 color="red"
@@ -492,7 +509,19 @@ function ScheduleCard({
         onConfirm={() => void startRun()}
         onCancel={() => setAsking(null)}
       >
-        {tx.runNowConfirm}
+        <Stack gap="xs">
+          <Text size="sm">{tx.runNowConfirm}</Text>
+          {/* What a run may be given besides the schedule's own (its parameters, for this run). */}
+          {Object.values(runFields).map((f) => (
+            <div key={f.name} data-run-field={f.name}>
+              <FieldInput
+                field={f}
+                value={runValues[f.name]}
+                onChange={(v) => setRunValues((r) => ({ ...r, [f.name]: v }))}
+              />
+            </div>
+          ))}
+        </Stack>
       </ConfirmDialog>
       <ConfirmDialog
         opened={asking === 'delete'}
@@ -573,51 +602,42 @@ function NextRuns({
 }
 
 /** What the server keeps about a schedule: its next and last runs, who made and changed it. */
-function Info({
-  screen,
-  schedule,
-  fields
-}: {
-  screen: MetaScreen
-  schedule: Schedule
-  fields: FieldMap
-}): React.JSX.Element {
+function Info({ schedule, fields }: { schedule: Schedule; fields: FieldMap }): React.JSX.Element {
   const users = useUserNames([schedule.createdBy, schedule.updatedBy])
   const row = schedule as unknown as Record<string, unknown>
-  const shown = (name: string): React.JSX.Element => (
-    <FieldInput
-      key={name}
-      field={fields[name]}
-      value={toInput(fields[name], row[name])}
-      onChange={() => {}}
-      readOnly
-    />
-  )
-  const by = (name: 'createdBy' | 'updatedBy'): React.JSX.Element => (
-    <FieldInput
-      key={name}
-      field={{ ...fields.runningOn, name, label: screen.texts[name] ?? name }}
-      value={users(schedule[name])}
-      onChange={() => {}}
-      readOnly
-    />
-  )
+  const placed = new Set([...INFO_LAYOUT, ...NOT_LISTED])
+  const names = [...INFO_LAYOUT, ...Object.keys(fields).filter((n) => !placed.has(n))]
   return (
     <Stack gap="xs">
-      {shown('nextRunAt')}
-      {shown('lastRunAt')}
-      <div data-field="lastStatus">
-        <Text size="xs" fw={500}>
-          {fields.lastStatus.label}
-        </Text>
-        <StatusText screen={screen} status={schedule.lastStatus} />
-      </div>
-      {schedule.retryAttempt > 0 && shown('retryAttempt')}
-      {schedule.runningOn && shown('runningOn')}
-      {shown('createdAt')}
-      {by('createdBy')}
-      {shown('updatedAt')}
-      {by('updatedBy')}
+      {names.map((name) => {
+        const f = fields[name]
+        if (!f) return null
+        const value = row[name]
+        if (WHEN_SET.includes(name) && !value) return null
+        if (name === 'lastStatus') {
+          return (
+            <div key={name} data-field={name}>
+              <Text size="xs" fw={500}>
+                {f.label}
+              </Text>
+              <Text size="xs" c={schedule.lastFailed ? 'red' : undefined}>
+                {f.values?.find((v) => v.value === value)?.label ?? String(value ?? '')}
+              </Text>
+            </div>
+          )
+        }
+        // User ids: shown by user no. (the scheduler sends no _refs).
+        const user = name === 'createdBy' || name === 'updatedBy'
+        return (
+          <FieldInput
+            key={name}
+            field={user ? { ...f, type: 'string' } : f}
+            value={user ? users(value as Id | null) : toInput(f, value)}
+            onChange={() => {}}
+            readOnly
+          />
+        )
+      })}
     </Stack>
   )
 }

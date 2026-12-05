@@ -35,6 +35,9 @@ export function toInput(f: Typed, wire: unknown): unknown {
       return wire === null || wire === undefined ? '' : String(wire)
     case 'timestamp':
       return typeof wire === 'string' ? instantToWallInput(wire) : ''
+    case 'json':
+      // Edited as text: indented, so a long object reads line by line.
+      return wire === null || wire === undefined ? '' : JSON.stringify(wire, null, 2)
     default:
       return wire ?? null
   }
@@ -67,6 +70,16 @@ export function toWire(f: Typed, input: unknown): unknown {
       const s = String(input).trim()
       if (s === '') return null
       return wallInputToInstant(s) ?? s
+    }
+    case 'json': {
+      const s = String(input).trim()
+      if (s === '') return null
+      try {
+        return JSON.parse(s)
+      } catch {
+        // Not JSON: sent as typed, the server says what is wrong with it.
+        return s
+      }
     }
     default:
       return input

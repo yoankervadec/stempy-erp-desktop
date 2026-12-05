@@ -68,9 +68,12 @@ export function previewDraft(
   return callJson({ method: 'POST', path: `${base}/preview`, body })
 }
 
-/** Queues a run that acts as the caller (202). 409 RUN_ALREADY_QUEUED: one is waiting. */
-export function runNow(base: string, id: Id): Promise<ScheduleRun> {
-  return callJson({ method: 'POST', path: `${base}/schedules/${id}/runs` })
+/**
+ * Queues a run that acts as the caller (202). `body`: the screen's "runNow"
+ * fields (parameters for this run). 409 RUN_ALREADY_QUEUED: one is waiting.
+ */
+export function runNow(base: string, id: Id, body?: Record<string, unknown>): Promise<ScheduleRun> {
+  return callJson({ method: 'POST', path: `${base}/schedules/${id}/runs`, body })
 }
 
 export function listRuns(

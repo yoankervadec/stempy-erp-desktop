@@ -258,6 +258,32 @@ export interface MetaScreen {
   texts: Record<string, string>
   /** Labelled value lists, by name ("effect": GRANT, DENY). */
   values: Record<string, EnumValue[]>
+  /**
+   * The records it shows and edits, by group ("schedule", "run"), described
+   * like a resource's fields; `writable` is for this user. Absent on an older
+   * server.
+   */
+  fields?: Record<string, ScreenField[]>
+}
+
+/**
+ * A screen's field: typed like a resource field (no list keys: unique,
+ * filterable, sortable), with a picker like a report parameter's (`lookup`).
+ */
+export interface ScreenField extends MetaParam {
+  /** Whether a form may send it, for this user. */
+  writable: { create: boolean; update: boolean }
+  format?: FieldFormat
+  /** A list of such values (a member's roles). */
+  multiple?: boolean
+  /** Shown, and sent, only while that field of the group has one of these values. */
+  visibleWhen?: { field: string; values: unknown[] }
+}
+
+/** _meta of a row a screen's routes answer: what this user may do with it, fields its state freezes. */
+export interface RowMeta {
+  can: Record<string, boolean>
+  locked: string[]
 }
 
 export type FieldTypeName =
@@ -270,6 +296,10 @@ export type FieldTypeName =
   | 'enum'
   /** A foreign key whose target the caller can read; see `ref`. */
   | 'reference'
+  /** Screens only: an object, edited as JSON text. */
+  | 'json'
+  /** Screens only: an object whose values are among `values`. */
+  | 'map'
 
 export type FieldFormat = 'money' | 'percent' | 'multiline'
 
@@ -893,6 +923,8 @@ export interface Schedule {
   nextRunAt: Instant | null
   lastRunAt: Instant | null
   lastStatus: RunStatus | null
+  /** The last run ended badly (FAILED, TIMED_OUT, ABANDONED). */
+  lastFailed: boolean
   retryAttempt: number
   runningOn: string | null
   createdAt: Instant
@@ -900,6 +932,8 @@ export interface Schedule {
   createdBy: Id | null
   updatedAt: Instant
   updatedBy: Id | null
+  /** can: update, delete, run, history. */
+  _meta: RowMeta
 }
 
 /** One execution of a schedule. */
@@ -914,6 +948,10 @@ export interface ScheduleRun {
   requestedBy: Id | null
   parametersOverride: Record<string, unknown> | null
   status: RunStatus
+  /** false while QUEUED or RUNNING: its outcome is still to follow. */
+  isFinished: boolean
+  /** Ended badly: FAILED, TIMED_OUT, ABANDONED. */
+  isFailure: boolean
   attempt: number
   scheduledFor: Instant | null
   createdAt: Instant

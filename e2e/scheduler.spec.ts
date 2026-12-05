@@ -131,6 +131,13 @@ test.describe('writes', () => {
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(card(page)).not.toHaveAttribute('data-schedule', 'new')
     await expect(page.locator('[data-schedules] tbody tr', { hasText: name })).toHaveCount(1)
+    // Switched to an interval: the cron field goes, and the server clears it (not sent).
+    await pick(page, 'scheduleType', 'At a fixed interval')
+    await expect(field(page, 'cronExpression')).toHaveCount(0)
+    await field(page, 'interval').locator('input').fill('PT2H')
+    await field(page, 'interval').locator('input').press('Tab')
+    await expect(page.locator('[data-schedules] tbody tr', { hasText: name })).toContainText('PT2H')
+    await expect(card(page).locator('[data-next-runs] p')).toHaveCount(7)
     await card(page).getByRole('button', { name: 'Delete' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).last().click()
     await expect(card(page)).toBeHidden()

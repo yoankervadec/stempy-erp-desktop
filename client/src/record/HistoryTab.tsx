@@ -8,7 +8,8 @@ import type {
   Id,
   MaskedChange,
   MetaField,
-  MetaResource
+  MetaResource,
+  ScreenField
 } from '../api/types'
 import { isMaskedChange } from '../api/types'
 import { formatInstant, formatValue } from '../platform/format'
@@ -29,7 +30,7 @@ function Entry({
   fields
 }: {
   entry: HistoryEntry
-  fields: Map<string, MetaField>
+  fields: Map<string, MetaField | ScreenField>
 }): React.JSX.Element {
   const t = useText()
   const language = useLanguage()
@@ -126,7 +127,7 @@ export function HistoryList({
     data: HistoryEntry[]
     page: { limit: number; offset: number; hasMore?: boolean }
   }>
-  fields: MetaField[]
+  fields: (MetaField | ScreenField)[]
 }): React.JSX.Element {
   const t = useText()
   const history = useInfiniteQuery({

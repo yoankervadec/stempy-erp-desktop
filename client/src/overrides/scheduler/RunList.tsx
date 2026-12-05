@@ -10,8 +10,7 @@ import {
   SimpleGrid,
   Stack,
   Table,
-  Text,
-  Textarea
+  Text
 } from '@mantine/core'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -26,23 +25,25 @@ import { useText } from '../../platform/useText'
 import { CommandLayer } from '../../shell/CommandBar'
 import { ErrorAlert } from '../../shell/ErrorAlert'
 import { runsQueryKey } from './queryKeys'
-import { isFailure, isRunning, runFields, valueLabel } from './scheduleForm'
+import { screenFields, valueLabel } from './scheduleForm'
 import { useUserNames } from './useUserNames'
 
 const PAGE = 50
 /** How often a run still going is asked again. */
 const POLL_MS = 1000
 
-/** A status as the screen labels it, red when the run ended badly. */
+/** A status as the screen labels it, red when the server says it ended badly. */
 export function StatusText({
   screen,
-  status
+  status,
+  failed
 }: {
   screen: MetaScreen
   status: string | null
+  failed: boolean
 }): React.JSX.Element {
   return (
-    <Text span size="xs" c={isFailure(status) ? 'red' : undefined}>
+    <Text span size="xs" c={failed ? 'red' : undefined}>
       {valueLabel(screen.values.status, status)}
     </Text>
   )
@@ -83,7 +84,7 @@ export function RunList({
     staleTime: 0,
     // Runs still going are followed until they end.
     refetchInterval: (q) =>
-      q.state.data?.pages.some((p) => p.data.some(isRunning)) ? POLL_MS * 2 : false
+      q.state.data?.pages.some((p) => p.data.some((r) => !r.isFinished)) ? POLL_MS * 2 : false
   })
   const rows = runs.data?.pages.flatMap((p) => p.data) ?? []
   const scheduleOf = (r: ScheduleRun): string =>
@@ -149,7 +150,7 @@ export function RunList({
                 {scheduleId === undefined && <Table.Td>{scheduleOf(r)}</Table.Td>}
                 <Table.Td>{valueLabel(screen.values.trigger, r.trigger)}</Table.Td>
                 <Table.Td>
-                  <StatusText screen={screen} status={r.status} />
+                  <StatusText screen={screen} status={r.status} failed={r.isFailure} />
                 </Table.Td>
                 <Table.Td>{r.startedAt ? formatInstant(r.startedAt, language) : ''}</Table.Td>
                 <Table.Td ta="right">
@@ -197,7 +198,15 @@ export function RunList({
   )
 }
 
-/** One run: when, how it ended, its result or error (the stack trace to `system` holders). */
+/** Long texts, below the grid of short values; the stack trace last, as code. */
+const LONG = ['parametersOverride', 'resultSummary', 'errorMessage']
+/** Said otherwise: the dialog's title names the schedule. */
+const NOT_LISTED = ['scheduleId', 'scope', 'jobKey', 'errorDetail']
+
+/**
+ * One run: when, how it ended, its result or error (the stack trace to
+ * `system` holders), every field the screen's "run" group lists.
+ */
 export function RunDialog({
   screen,
   run: first,
@@ -211,18 +220,22 @@ export function RunDialog({
 }): React.JSX.Element {
   const t = useText()
   const top = useIsTopModal()
-  const tx = screen.texts
-  const fields = runFields(screen)
+  const fields = screenFields(screen, 'run')
   // Asked again while it is still going, so the card follows it to its end.
   const current = useQuery({
     queryKey: ['scheduler', screen.path, 'run', first.id],
     queryFn: () => getRun(screen.path, first.id),
     initialData: first,
-    refetchInterval: (q) => (q.state.data && isRunning(q.state.data) ? POLL_MS : false)
+    refetchInterval: (q) => (q.state.data && !q.state.data.isFinished ? POLL_MS : false)
   })
   const run = current.data
   const users = useUserNames([run.requestedBy])
   const row = run as unknown as Record<string, unknown>
+  const short = Object.values(fields).filter(
+    (f) => !LONG.includes(f.name) && !NOT_LISTED.includes(f.name)
+  )
+  const long = LONG.map((name) => fields[name]).filter((f) => f && row[f.name] != null)
+  const detail = fields.errorDetail && run.errorDetail ? fields.errorDetail : null
   return (
     <Modal
       opened
@@ -236,63 +249,43 @@ export function RunDialog({
       <Stack gap="sm" data-run-dialog={run.id}>
         {current.isError && <ErrorAlert error={current.error} />}
         <SimpleGrid cols={2} spacing="sm" verticalSpacing="xs">
-          {Object.values(fields).map((f) => (
-            <FieldInput
-              key={f.name}
-              field={f}
-              value={toInput(f, row[f.name])}
-              onChange={() => {}}
-              readOnly
-            />
-          ))}
-          {run.requestedBy !== null && (
-            <FieldInput
-              field={{ ...fields.instanceId, name: 'requestedBy', label: tx.requestedBy }}
-              value={users(run.requestedBy)}
-              onChange={() => {}}
-              readOnly
-            />
+          {short.map((f) =>
+            // A user id: shown by user no. (the scheduler sends no _refs).
+            f.name === 'requestedBy' ? (
+              run.requestedBy !== null && (
+                <FieldInput
+                  key={f.name}
+                  field={{ ...f, type: 'string' }}
+                  value={users(run.requestedBy)}
+                  onChange={() => {}}
+                  readOnly
+                />
+              )
+            ) : (
+              <FieldInput
+                key={f.name}
+                field={f}
+                value={toInput(f, row[f.name])}
+                onChange={() => {}}
+                readOnly
+              />
+            )
           )}
         </SimpleGrid>
-        {run.parametersOverride && (
-          <Textarea
-            label={tx.parametersOverride}
-            value={JSON.stringify(run.parametersOverride, null, 2)}
+        {long.map((f) => (
+          <FieldInput
+            key={f.name}
+            field={f.name === 'parametersOverride' ? f : { ...f, format: 'multiline' }}
+            value={toInput(f, row[f.name])}
+            onChange={() => {}}
             readOnly
-            variant="filled"
-            autosize
-            maxRows={6}
-            size="xs"
-            ff="monospace"
+            error={f.name === 'errorMessage' && run.isFailure ? true : undefined}
           />
-        )}
-        {run.resultSummary && (
-          <Textarea
-            label={tx.resultSummary}
-            value={run.resultSummary}
-            readOnly
-            variant="filled"
-            autosize
-            maxRows={6}
-            size="xs"
-          />
-        )}
-        {run.errorMessage && (
-          <Textarea
-            label={tx.errorMessage}
-            value={run.errorMessage}
-            readOnly
-            variant="filled"
-            autosize
-            maxRows={6}
-            size="xs"
-            styles={{ input: { color: 'var(--mantine-color-red-8)' } }}
-          />
-        )}
-        {run.errorDetail && (
+        ))}
+        {detail && (
           <div>
             <Text size="xs" fw={500} mb={2}>
-              {tx.errorDetail}
+              {detail.label}
             </Text>
             <ScrollArea.Autosize mah={240}>
               <Code block fz={11}>

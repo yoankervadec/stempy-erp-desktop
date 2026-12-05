@@ -12,7 +12,7 @@ import { Page } from '../../shell/Page'
 import { runsQueryKey, schedulesQueryKey } from './queryKeys'
 import { RunDialog, RunList, StatusText } from './RunList'
 import { ScheduleDialog } from './ScheduleDialog'
-import { timing, valueLabel } from './scheduleForm'
+import { screenFields, timing, valueLabel } from './scheduleForm'
 
 const PAGE = 200
 
@@ -60,8 +60,9 @@ export function SchedulerScreen({ screen }: { screen: MetaScreen }): React.JSX.E
       s.name.toLowerCase().includes(needle) ||
       jobName(s.jobKey).toLowerCase().includes(needle)
   )
-  const canCreate = screen.can.manage === true || screen.can.system === true
-  const showScope = screen.can.system === true
+  const fields = screenFields(screen, 'schedule')
+  // A new schedule needs some field this user may write on create.
+  const canCreate = Object.values(fields).some((f) => f.writable.create)
 
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['scheduler', screen.path] })
@@ -111,7 +112,7 @@ export function SchedulerScreen({ screen }: { screen: MetaScreen }): React.JSX.E
                   <Table.Tr>
                     <Table.Th>{tx.name}</Table.Th>
                     <Table.Th>{tx.jobKey}</Table.Th>
-                    {showScope && <Table.Th>{tx.scope}</Table.Th>}
+                    <Table.Th>{tx.scope}</Table.Th>
                     <Table.Th>{tx.scheduleType}</Table.Th>
                     <Table.Th>{tx.isEnabled}</Table.Th>
                     <Table.Th>{tx.nextRunAt}</Table.Th>
@@ -135,17 +136,17 @@ export function SchedulerScreen({ screen }: { screen: MetaScreen }): React.JSX.E
                       <Table.Td c={s.jobRegistered ? undefined : 'dimmed'}>
                         {jobName(s.jobKey)}
                       </Table.Td>
-                      {showScope && <Table.Td>{valueLabel(screen.values.scope, s.scope)}</Table.Td>}
+                      <Table.Td>{valueLabel(screen.values.scope, s.scope)}</Table.Td>
                       <Table.Td title={valueLabel(screen.values.scheduleType, s.scheduleType)}>
                         <Text span size="xs" ff="monospace">
-                          {timing(s)}
+                          {timing(fields, s)}
                         </Text>
                       </Table.Td>
                       <Table.Td>{s.isEnabled ? t('yes') : t('no')}</Table.Td>
                       <Table.Td>{s.nextRunAt ? formatInstant(s.nextRunAt, language) : ''}</Table.Td>
                       <Table.Td>{s.lastRunAt ? formatInstant(s.lastRunAt, language) : ''}</Table.Td>
                       <Table.Td>
-                        <StatusText screen={screen} status={s.lastStatus} />
+                        <StatusText screen={screen} status={s.lastStatus} failed={s.lastFailed} />
                       </Table.Td>
                     </Table.Tr>
                   ))}
