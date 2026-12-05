@@ -4,7 +4,7 @@ import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { ApiError, callJson } from '../api/client'
-import type { MetaParam, MetaReport, ReportColumn, ReportFigure, Row } from '../api/types'
+import type { MetaParam, MetaReport, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { lookupWhere, withParam } from '../fields/paramLookup'
 import { copyCellOf } from '../grid/clipboard'
@@ -33,6 +33,7 @@ import {
   samePreset,
   type ReportPreset
 } from './presets'
+import { currencyIn, figureText } from './figures'
 import classes from './ReportScreen.module.css'
 
 /**
@@ -47,19 +48,6 @@ export type ReportQuery = Record<string, string>
 const NO_ROWS: Row[] = []
 /** Indentation per chart level. */
 const LEVEL_INDENT = 16
-
-/**
- * A report's money is in the currency code its answer names at `currencyField`
- * (from the answer's root, the same for every row). Without one: plain numbers.
- */
-function currencyIn(
-  answer: unknown,
-  c: ReportColumn | ReportFigure
-): Pick<Formattable, 'currency'> {
-  if (c.format !== 'money' || !c.currencyField) return {}
-  const code = at(answer, c.currencyField)
-  return typeof code === 'string' ? { currency: code } : {}
-}
 
 function isReportQuery(value: unknown): value is ReportQuery {
   return (
@@ -412,12 +400,7 @@ export function ReportScreen({
         {data && report.figures.length > 0 && (
           <Group gap="xs" wrap="wrap">
             {report.figures.map((f) => {
-              const text = formatValue(
-                { name: f.path, type: f.type, format: f.format, ...currencyIn(data, f) },
-                at(data, f.path),
-                undefined,
-                language
-              )
+              const text = figureText(f, data, language)
               // A figure's link is filled from the whole answer.
               const target = drill.resolve(f.drillDown, { row: data, params: asked })
               return (

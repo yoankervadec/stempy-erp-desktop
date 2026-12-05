@@ -285,6 +285,17 @@ const TEXTS = {
   showMore: { fr: 'Afficher plus', en: 'Show more' },
   showLess: { fr: 'Afficher moins', en: 'Show less' },
 
+  // Role Center
+  customizeHome: { fr: "Personnaliser l'accueil", en: 'Customize home' },
+  resetHome: { fr: "Rétablir l'accueil", en: 'Reset home' },
+  noCues: {
+    fr: "Aucune tuile à afficher. Personnalisez l'accueil pour en afficher.",
+    en: 'No tiles to show. Customize home to show some.'
+  },
+
+  // FactBoxes
+  seeAll: { fr: 'Tout afficher', en: 'See all' },
+
   // History
   history: { fr: 'Historique', en: 'History' },
   loadMore: { fr: 'Afficher plus', en: 'Show more' },
