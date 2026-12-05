@@ -1,5 +1,5 @@
-import { queryList } from '../api/query'
-import type { FilterNode, MetaResource, QuerySpec } from '../api/types'
+import { countList, queryList } from '../api/query'
+import type { CountResponse, FilterNode, MetaResource, QuerySpec } from '../api/types'
 import { FilterError, resolvePlan, type FindIds, type Plan } from './filterExpression'
 
 /** Finds a target's ids for a reference typed by its title (one QUERY per expression). */
@@ -51,4 +51,23 @@ export async function queryFiltered(
     }
   }
   return queryList(resource, where === 'all' ? spec : { ...spec, where })
+}
+
+/**
+ * How many rows the list holds with its filters and search (QUERY {path}/count,
+ * at most 10,000, then `more`): none at all when a filter matches nothing.
+ */
+export async function countFiltered(
+  resource: MetaResource,
+  resources: MetaResource[],
+  search: string | undefined,
+  plan: Plan | undefined,
+  message: (e: FilterError) => string
+): Promise<CountResponse> {
+  const where = await resolveWhere(resources, plan, message)
+  if (where === 'none') return { count: 0, more: false }
+  return countList(resource, {
+    ...(where === 'all' ? {} : { where }),
+    ...(search ? { search } : {})
+  })
 }

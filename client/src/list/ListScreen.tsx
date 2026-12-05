@@ -24,7 +24,7 @@ import { isTableWindow, openWindow } from '../platform/windowKind'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
 import { gridCommands } from '../grid/gridCommands'
-import { alignOf, formatValue } from '../platform/format'
+import { alignOf, formatCount, formatValue } from '../platform/format'
 import { resourcePageId } from '../platform/menu'
 import { useLanguage, useMeta } from '../platform/meta'
 import { isBoolean, usePreference } from '../platform/preferences'
@@ -37,7 +37,7 @@ import { Page, type ActionGroups } from '../shell/Page'
 import { ColumnsPanel } from './ColumnsPanel'
 import { FilterPane } from './FilterPane'
 import { FilterError, localToday, type Plan } from './filterExpression'
-import { queryFiltered, resolveWhere } from './filterLookup'
+import { countFiltered, queryFiltered, resolveWhere } from './filterLookup'
 import type { ViewsControl } from './ViewsSection'
 import {
   EMPTY_VIEWS,
@@ -94,8 +94,8 @@ const MAX_SORT_KEYS = 3
 
 /**
  * The generic list of one resource: columns from /meta, and every sort,
- * filter, search and page done by the server with QUERY. There is no total
- * count: paging follows page.hasMore.
+ * filter, search and page done by the server with QUERY. Paging follows
+ * page.hasMore; the total beside it comes from QUERY {path}/count.
  */
 export function ListScreen({
   resource,
@@ -204,6 +204,21 @@ export function ListScreen({
     enabled: !planned.error,
     placeholderData: keepPreviousData
   })
+
+  // The total of the filtered list, beside the page's rows. Under the list's key, so
+  // what refreshes the list (a record saved) counts again; paging does not.
+  const total = useQuery({
+    queryKey: ['list', resource.key, 'count', planned.plan ?? null, spec.search ?? null],
+    queryFn: () =>
+      countFiltered(resource, meta.resources, spec.search, planned.plan, (e) => t(e.key, e.params)),
+    enabled: !planned.error,
+    retry: false
+  })
+  /** The rows and their total asked again: after a refresh, an action, a bulk run. */
+  const reload = (): void => {
+    void list.refetch()
+    void total.refetch()
+  }
 
   const listRows = list.data?.data ?? NO_ROWS
   const titleField = resource.fields.find((f) => f.name === resource.title)
@@ -493,7 +508,7 @@ export function ListScreen({
         label: t('refresh'),
         hotkey: 'f5',
         loading: list.isFetching,
-        onClick: () => void list.refetch()
+        onClick: reload
       }
     ]
   ]
@@ -683,7 +698,14 @@ export function ListScreen({
 
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
-            {rows.length > 0 && t('rowsRange', { from: offset + 1, to: offset + rows.length })}
+            {rows.length > 0 &&
+              (total.data
+                ? t('rowsRangeOf', {
+                    from: offset + 1,
+                    to: offset + rows.length,
+                    total: formatCount(total.data, language)
+                  })
+                : t('rowsRange', { from: offset + 1, to: offset + rows.length }))}
             {selectedCount > 0 && ` - ${t('rowsSelected', { count: selectedCount })}`}
           </Text>
           <Group gap="xs">
@@ -725,7 +747,7 @@ export function ListScreen({
             ids={bulkRun.ids}
             titleOf={titleOf}
             onClose={() => setBulkRun(null)}
-            onRan={() => void list.refetch()}
+            onRan={reload}
           />
         )}
         {bulkPrintIds && resource.printBulk && (
@@ -735,7 +757,7 @@ export function ListScreen({
               ...resource.printBulk,
               ids: bulkPrintIds,
               titleOf,
-              onSkipped: () => void list.refetch()
+              onSkipped: reload
             }}
             onClose={() => setBulkPrintIds(null)}
           />
@@ -748,7 +770,7 @@ export function ListScreen({
             onClose={() => setAction(null)}
             onDone={(result: ActionResult) => {
               setAction(null)
-              void list.refetch()
+              reload()
               // An action that made a record (201 with its row) shows it.
               const id = (result.body as Row | null)?.[resource.idField]
               if (result.status === 201 && typeof id === 'number') open(id)

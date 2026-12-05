@@ -110,6 +110,10 @@ there, not with inline styles on a screen.
   - The "Filters (n)" tool in the page header toggles the pane. Its state is shared by
     all lists and kept as a user preference (`list.filterPaneOpen`).
   - Filters stay applied while the pane is closed.
+- **List footer:** "Rows 1 to 50 of 214", the total from `QUERY {path}/count` with the
+  list's filters and search ("10 000+" past what the server counts), then the selection,
+  then the page size and Previous / Next. Without the total (still counting, or it
+  failed): "Rows 1 to 50".
 - **Saved views** (Business Central) sit at the top of the filter pane: "All", then the
   list's views. A view holds filters (with their display text), search and sort.
   - The active view is marked, and named in a badge beside the page title.

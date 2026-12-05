@@ -37,7 +37,7 @@ async function openLink(p: Page, route: string): Promise<void> {
 const cue = (p: Page, key: string): ReturnType<Page['locator']> => p.locator(`[data-cue="${key}"]`)
 const rows = (p: Page): ReturnType<Page['locator']> => grid(p).locator('tbody tr')
 
-test('a cue counts a list, and opens it filtered', async () => {
+test('a cue counts a list, and opens it filtered with the same total', async () => {
   await openLink(page, '/')
   await expect(page.locator('h1').first()).toHaveText(/Welcome/)
   const periods = cue(page, 'glOpenPeriods')
@@ -48,6 +48,8 @@ test('a cue counts a list, and opens it filtered', async () => {
   await expect(page.locator('h1').first()).toHaveText(/periods/i)
   // Fewer than a page: every row counted is listed.
   if (count < 50) await expect(rows(page)).toHaveCount(count)
+  // The list counts the same rows (QUERY {path}/count) beside its page.
+  await expect(page.getByText(new RegExp(`^Rows 1 to \\d+ of ${count}`))).toBeVisible()
 })
 
 test('a KPI shows its figure in its currency', async () => {

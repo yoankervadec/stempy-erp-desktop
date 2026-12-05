@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { field } from '../test/fixtures'
-import { formatDate, formatValue } from './format'
+import { formatCount, formatDate, formatValue } from './format'
 
 describe('formatDate', () => {
   it('shows the calendar day as sent, whatever the time zone', () => {
@@ -36,5 +36,13 @@ describe('formatValue', () => {
   })
   it('shows nothing for an empty value', () => {
     expect(formatValue(field('x', 'string'), null, {}, 'en')).toBe('')
+  })
+})
+
+describe('formatCount', () => {
+  it('groups digits in the language, and marks a count that stopped short', () => {
+    expect(formatCount({ count: 214, more: false }, 'en')).toBe('214')
+    expect(formatCount({ count: 10000, more: true }, 'en')).toBe('10,000+')
+    expect(formatCount({ count: 10000, more: true }, 'fr').replace(/\s/g, ' ')).toBe('10 000+')
   })
 })

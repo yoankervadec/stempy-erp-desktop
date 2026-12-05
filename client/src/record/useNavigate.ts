@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query'
 import { countList } from '../api/query'
 import type { MetaResource, Row } from '../api/types'
 import type { LinkTarget } from '../platform/drillDown'
-import { locale } from '../platform/i18n'
+import { formatCount } from '../platform/format'
 import { useLanguage, useMeta } from '../platform/meta'
 import { useDrillDown } from '../platform/useDrillDown'
 import { useText } from '../platform/useText'
@@ -42,14 +42,13 @@ export function useNavigateAction(
     })
   })
   if (lines.length === 0) return null
-  const number = new Intl.NumberFormat(locale(language))
   return {
     key: 'navigate',
     label: t('navigate'),
     onClick: () => {},
     items: lines.map((n, i) => {
       const c = counts[i]?.data
-      const count = c ? ` (${number.format(c.count)}${c.more ? '+' : ''})` : ''
+      const count = c ? ` (${formatCount(c, language)})` : ''
       return {
         key: `navigate:${i}`,
         label: `${n.label}${count}`,
