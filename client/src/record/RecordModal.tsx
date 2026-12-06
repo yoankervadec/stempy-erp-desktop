@@ -1,4 +1,4 @@
-import { Group, Modal, ScrollArea, Text } from '@mantine/core'
+import { Group, Modal, ScrollArea, Text, type ScrollAreaAutosizeProps } from '@mantine/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
@@ -15,6 +15,21 @@ import { ActionBar } from '../shell/Page'
 import { recordModalSize } from './modalSize'
 import classes from './RecordModal.module.css'
 import { RecordView } from './RecordView'
+
+/**
+ * The modal's scroll area, vertical only. Mantine's lets its content grow as wide as
+ * the widest child (a line grid), which scrolls the whole modal sideways; here the
+ * content keeps the modal's width and only the grid scrolls (its own container).
+ */
+function RecordScroll(props: ScrollAreaAutosizeProps): React.JSX.Element {
+  return (
+    <ScrollArea.Autosize
+      {...props}
+      scrollbars="y"
+      classNames={{ content: classes.scrollContent }}
+    />
+  )
+}
 
 /** Adds a record to the recent pages while its modal is open. */
 function RememberRecent({ path, label }: { path: string; label: string }): null {
@@ -110,9 +125,10 @@ export function RecordModal({
             // Small: a lookup table. Large: the window less a margin (docs/STYLE.md).
             size={large ? '100%' : 640}
             xOffset={large ? 24 : undefined}
-            yOffset={large ? 24 : undefined}
-            classNames={large ? { content: classes.large } : undefined}
-            scrollAreaComponent={ScrollArea.Autosize}
+            // Large: 60px of margin in all, set out in RecordModal.module.css.
+            yOffset={large ? 30 : undefined}
+            classNames={large ? { inner: classes.largeInner, content: classes.large } : undefined}
+            scrollAreaComponent={RecordScroll}
             // Only the front modal: one Escape closes one modal.
             closeOnEscape={top && !asking}
           >
