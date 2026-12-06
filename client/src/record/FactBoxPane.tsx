@@ -1,11 +1,13 @@
-import { Anchor, Loader, Text, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Anchor, Loader, Text, UnstyledButton } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { callJson } from '../api/client'
 import { queryList, sortOrDefault } from '../api/query'
 import type { FactBox, Id, MetaResource, Row } from '../api/types'
 import { formatValue } from '../platform/format'
 import type { LinkTarget } from '../platform/drillDown'
 import { useLanguage, useMeta } from '../platform/meta'
+import { isBoolean, usePreference } from '../platform/preferences'
 import { useDrillDown } from '../platform/useDrillDown'
 import { useText } from '../platform/useText'
 import { figureText } from '../report/figures'
@@ -169,24 +171,84 @@ export function FactBoxPane({
   resource: MetaResource
   record: Row
 }): React.JSX.Element | null {
+  const t = useText()
   const drill = useDrillDown()
+  // Collapsed or not: the user's, the same for every record.
+  const [collapsed, setCollapsed] = usePreference('record.factBoxesCollapsed', false, isBoolean)
+  const stickyRef = useRef<HTMLDivElement>(null)
+  const top = useStickyTop(stickyRef)
   const boxes = (resource.layout.factboxes ?? [])
     .map((box) => ({ box, target: drill.resolve(box.link, { row: record }) }))
     .filter((x) => x.target !== null && x.target.kind !== 'record')
   if (boxes.length === 0) return null
   const version = record.version
+  const label = t(collapsed ? 'showFactBoxes' : 'hideFactBoxes')
   return (
-    <aside className={classes.pane}>
-      {boxes.map(({ box, target }) => (
-        <section key={box.name} className={classes.box}>
-          <Text className={classes.title}>{box.label}</Text>
-          {target!.kind === 'report' ? (
-            <ReportBox target={target as ReportTarget} version={version} />
-          ) : (
-            <ListBox box={box} target={target as ListTarget} version={version} />
-          )}
-        </section>
-      ))}
+    <aside className={classes.side} data-collapsed={collapsed || undefined}>
+      <div ref={stickyRef} className={classes.sticky} style={top == null ? undefined : { top }}>
+        <div className={classes.head}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            aria-label={label}
+            title={label}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            <PaneIcon collapsed={collapsed} />
+          </ActionIcon>
+        </div>
+        {!collapsed && (
+          <div className={classes.pane}>
+            {boxes.map(({ box, target }) => (
+              <section key={box.name} className={classes.box}>
+                <Text className={classes.title}>{box.label}</Text>
+                {target!.kind === 'report' ? (
+                  <ReportBox target={target as ReportTarget} version={version} />
+                ) : (
+                  <ListBox box={box} target={target as ListTarget} version={version} />
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
     </aside>
   )
+}
+
+/** Two small chevrons: pointing right to fold the pane away, left to bring it back. */
+function PaneIcon({ collapsed }: { collapsed: boolean }): React.JSX.Element {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+      <path
+        d={collapsed ? 'M6 2 L2 6 L6 10 M10 2 L6 6 L10 10' : 'M2 2 L6 6 L2 10 M6 2 L10 6 L6 10'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Where the pane sticks while the record scrolls: under the modal's header (its title,
+ * which stays put), measured since its height varies with the notices under the title.
+ * Outside a modal: null, the stylesheet's offset under the app's header.
+ */
+function useStickyTop(ref: React.RefObject<HTMLElement | null>): number | null {
+  const [top, setTop] = useState<number | null>(null)
+  useEffect(() => {
+    const header = ref.current
+      ?.closest('.mantine-Modal-content')
+      ?.querySelector<HTMLElement>('.mantine-Modal-header')
+    if (!header) return
+    const measure = (): void => setTop(header.offsetHeight + 8)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [ref])
+  return top
 }

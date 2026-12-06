@@ -89,7 +89,10 @@ there, not with inline styles on a screen.
   on or off and moves cues within their module: the user preference `home.cues`, by
   the server's keys. Favourites and recent pages follow.
 - **FactBoxes** (`record/FactBoxPane.tsx`): a 300px column of bordered panels, an
-  accent rule on top, to the right of a saved record's tabs (under them when narrow).
+  accent rule on top, to the right of a saved record's tabs (under them when narrow),
+  ruled off by a thin line the record's full height. The pane stays in view while the
+  record scrolls (under the modal's title). A button at its top folds it to a thin
+  strip and back, remembered for every record (`record.factBoxesCollapsed`).
   A report's figures as label / value lines; a list's first rows, its first column a
   link, then "See all". Filled from the record as saved, asked again on each save. A
   card with FactBoxes opens in a large modal.
@@ -100,7 +103,8 @@ there, not with inline styles on a screen.
     bottom, a fixed height so it does not grow as sections open): everything else,
     several sections, collections, a summary, FactBoxes or a custom tab (product,
     customer, documents).
-  - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box.
+  - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box,
+    its scrollbar always shown while columns are cut.
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).

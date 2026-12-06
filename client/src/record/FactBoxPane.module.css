@@ -1,10 +1,48 @@
-/* NAV's FactBox pane: a column of bordered panels on the right of the record. */
+/* NAV's FactBox pane: a column of bordered panels on the right of the record, ruled
+   off from it by a thin line the record's full height. */
+.side {
+  flex: none;
+  align-self: stretch;
+  padding-left: 12px;
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+/* The pane stays in view while the record scrolls (the top is measured in a modal). */
+.sticky {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 0px) + 8px);
+}
+
+/* The fold button, above the panels; alone in a thin strip while folded. */
+.head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.side[data-collapsed] {
+  padding-left: 4px;
+}
+
 .pane {
   display: flex;
   flex-direction: column;
   gap: 6px;
   width: 300px;
-  flex: none;
+}
+
+/* Narrow: the pane goes under the record (RecordView.module.css), ruled off above. */
+@media (max-width: 900px) {
+  .side {
+    padding-left: 0;
+    padding-top: 8px;
+    border-left: none;
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+
+  .sticky {
+    position: static;
+  }
 }
 
 .box {

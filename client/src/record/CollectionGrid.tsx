@@ -323,7 +323,11 @@ export function CollectionGrid({
           {t('pasteNotFound', { values: notFound.join(', ') })}
         </Text>
       )}
-      <Table.ScrollContainer minWidth={c.columns.length * 140}>
+      <Table.ScrollContainer
+        minWidth={c.columns.length * 140}
+        // The sideways scrollbar shows whenever columns are cut, not only on hover.
+        scrollAreaProps={{ type: 'auto' }}
+      >
         <Table
           ref={table}
           data-collection={c.name}
