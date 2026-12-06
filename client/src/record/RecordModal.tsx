@@ -8,12 +8,11 @@ import { useIsTopModal } from '../platform/modalStack'
 import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
 import { useUnsavedGuard } from '../platform/unsaved'
 import { SaveDot } from '../shell/SaveDot'
-import { inlineCollections } from './values'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import { CommandLayer } from '../shell/CommandBar'
 import { ActionBar } from '../shell/Page'
-import { hasFactBoxes } from './factboxes'
+import { recordModalSize } from './modalSize'
 import classes from './RecordModal.module.css'
 import { RecordView } from './RecordView'
 
@@ -63,7 +62,7 @@ export function RecordModal({
     })
   }, [])
   const saveState = combineSaveStates(Object.values(states))
-  const isDocument = inlineCollections(resource).length > 0
+  const large = recordModalSize(resource) === 'large'
   const dirty = useRef(false)
   const [asking, setAsking] = useState(false)
   const onDirtyChange = useCallback((d: boolean) => {
@@ -108,8 +107,11 @@ export function RecordModal({
                 {notices}
               </div>
             }
-            // Room for the FactBox pane beside a card.
-            size={isDocument ? '90%' : hasFactBoxes(resource) ? 1080 : 'xl'}
+            // Small: a lookup table. Large: the window less a margin (docs/STYLE.md).
+            size={large ? '100%' : 640}
+            xOffset={large ? 24 : undefined}
+            yOffset={large ? 24 : undefined}
+            classNames={large ? { content: classes.large } : undefined}
             scrollAreaComponent={ScrollArea.Autosize}
             // Only the front modal: one Escape closes one modal.
             closeOnEscape={top && !asking}
