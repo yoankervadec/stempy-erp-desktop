@@ -2,7 +2,20 @@
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
 
-/* A large record modal keeps one height, so it does not grow as sections open. */
+/* A large record modal starts under the 36px title bar (the window's buttons and its
+   drag area) with 12px to spare, ends 12px above the bottom (60px in all, the modal's
+   yOffset), and keeps one height so it does not grow as sections open. */
+.largeInner {
+  padding-top: 48px;
+  padding-bottom: 12px;
+}
+
 .large {
   height: calc(100dvh - var(--modal-y-offset) * 2);
+}
+
+/* Mantine's scroll content is a table as wide as its widest child: keep it the
+   modal's width, so only a grid scrolls sideways. */
+.scrollContent {
+  display: block !important;
 }

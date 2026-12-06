@@ -96,9 +96,11 @@ there, not with inline styles on a screen.
 - **Record modal sizes** (`record/modalSize.ts`), read from the layout, no server hint:
   - small (640px, as tall as its content): a lookup table, one section and nothing but
     the History tab beside it (currency, unit of measure);
-  - large (the window less 24px on each side, a fixed height so it does not grow as
-    sections open): everything else, several sections, collections, a summary,
-    FactBoxes or a custom tab (product, customer, documents).
+  - large (24px from the sides, under the title bar with 12px to spare, 12px from the
+    bottom, a fixed height so it does not grow as sections open): everything else,
+    several sections, collections, a summary, FactBoxes or a custom tab (product,
+    customer, documents).
+  - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box.
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).
