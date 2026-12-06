@@ -296,6 +296,8 @@ const TEXTS = {
 
   // FactBoxes
   seeAll: { fr: 'Tout afficher', en: 'See all' },
+  hideFactBoxes: { fr: 'Masquer le volet Récapitulatif', en: 'Hide the FactBox pane' },
+  showFactBoxes: { fr: 'Afficher le volet Récapitulatif', en: 'Show the FactBox pane' },
 
   // History
   history: { fr: 'Historique', en: 'History' },

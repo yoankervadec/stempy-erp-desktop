@@ -451,7 +451,11 @@ export function DataGrid<T>({
   return (
     <Box pos="relative">
       <LoadingOverlay visible={!!loading} />
-      <Table.ScrollContainer minWidth={fixed ? table.getTotalSize() : columns.length * 120}>
+      <Table.ScrollContainer
+        minWidth={fixed ? table.getTotalSize() : columns.length * 120}
+        // The sideways scrollbar shows whenever columns are cut, not only on hover.
+        scrollAreaProps={{ type: 'auto' }}
+      >
         <Table
           stickyHeader
           className={classes.grid}
