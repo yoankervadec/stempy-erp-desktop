@@ -14,8 +14,8 @@
   height: calc(100dvh - var(--modal-y-offset) * 2);
 }
 
-/* Mantine's scroll content is a table as wide as its widest child: keep it the
-   modal's width, so only a grid scrolls sideways. */
+/* Mantine's scroll content is at least as wide as its widest child (min-content): keep
+   it the modal's width, so only a grid scrolls sideways. */
 .scrollContent {
-  display: block !important;
+  min-width: 0 !important;
 }

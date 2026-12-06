@@ -18,7 +18,7 @@ import { RecordView } from './RecordView'
 
 /**
  * The modal's scroll area, vertical only. Mantine's lets its content grow as wide as
- * the widest child (a line grid), which scrolls the whole modal sideways; here the
+ * the widest child (a line grid, min-content), which scrolls the whole modal sideways; here the
  * content keeps the modal's width and only the grid scrolls (its own container).
  */
 function RecordScroll(props: ScrollAreaAutosizeProps): React.JSX.Element {
