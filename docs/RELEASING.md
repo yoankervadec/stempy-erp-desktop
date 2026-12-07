@@ -11,7 +11,7 @@ auto-update.
 ### One-time setup
 
 1. **Developer ID Application certificate.** In Xcode: Settings > Accounts, add the
-   Apple ID, select the team, Manage Certificates, `+`, *Developer ID Application*.
+   Apple ID, select the team, Manage Certificates, `+`, _Developer ID Application_.
    (Only the account holder can create one.) It lands in the login keychain with its
    private key. Check:
 
@@ -28,7 +28,7 @@ auto-update.
 2. **Notarization credentials**, stored in the keychain under the profile name
    `stempy-notary` (the name `npm run release:mac` uses). Create an API key in App
    Store Connect: Users and Access > Integrations > App Store Connect API > Team
-   Keys, `+`, access *Developer*. Note the Key ID and the Issuer ID, download the
+   Keys, `+`, access _Developer_. Note the Key ID and the Issuer ID, download the
    `.p8` (it can be downloaded only once), then:
 
    ```bash
