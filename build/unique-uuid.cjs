@@ -42,6 +42,11 @@ function uuidFor(seed, arch) {
 
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return
+  // A universal build packs each arch into "<out>-x64-temp" / "<out>-arm64-temp",
+  // merges them, then calls this hook again on the merged app. Patching (and
+  // re-signing) the temp copies would make their framework signatures differ, and
+  // the merge refuses that; the merged executable is patched slice by slice below.
+  if (context.appOutDir.endsWith('-temp')) return
   const { appInfo } = context.packager
   const app = path.join(context.appOutDir, `${appInfo.productFilename}.app`)
   const exe = path.join(app, 'Contents', 'MacOS', appInfo.productFilename)
