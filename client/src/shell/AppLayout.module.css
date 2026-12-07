@@ -74,6 +74,21 @@
   font-weight: 500;
 }
 
+.updateButton {
+  background-color: var(--mantine-color-yellow-4);
+  color: var(--mantine-color-dark-9);
+  font-weight: 600;
+}
+
+.updateButton:hover {
+  background-color: var(--mantine-color-yellow-3);
+}
+
+.titleBandEnd {
+  margin-left: auto;
+  padding-right: 8px;
+}
+
 .headerText {
   color: inherit;
   padding: 0 8px;

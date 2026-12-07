@@ -1,5 +1,5 @@
 import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
-import { IPC, type MenuCommand } from '../shared/bridge'
+import { IPC, type MenuCommand, type UpdateState } from '../shared/bridge'
 
 /**
  * The application menu (the macOS menu bar: Stempy ERP, File, Edit, View, Window).
@@ -12,6 +12,8 @@ import { IPC, type MenuCommand } from '../shared/bridge'
 const TEXTS = {
   en: {
     about: 'About Stempy ERP',
+    checkUpdates: 'Check for Updates...',
+    restartToUpdate: (v: string) => `Restart to Update to ${v}`,
     hide: 'Hide Stempy ERP',
     quit: 'Quit Stempy ERP',
     customizeMenu: 'Customize Menu...',
@@ -47,6 +49,8 @@ const TEXTS = {
   },
   fr: {
     about: 'À propos de Stempy ERP',
+    checkUpdates: 'Rechercher des mises à jour...',
+    restartToUpdate: (v: string) => `Redémarrer pour passer à la version ${v}`,
     hide: 'Masquer Stempy ERP',
     quit: 'Quitter Stempy ERP',
     customizeMenu: 'Personnaliser le menu...',
@@ -88,6 +92,10 @@ export interface MenuState {
   language: 'fr' | 'en'
   signedIn: boolean
   dev: boolean
+  /** The app's own update: "Restart to Update" once one is downloaded. */
+  update: UpdateState
+  checkForUpdates: () => void
+  installUpdate: () => void
   /** File > New Window: a full app window on its home page. */
   newWindow: () => void
   /** Help > Copy Diagnostics: works signed in or not, from any window. */
@@ -109,6 +117,11 @@ export function installMenu(state: MenuState): void {
     extra: Partial<MenuItemConstructorOptions> = {}
   ): MenuItemConstructorOptions => ({ label, click: () => send(command), ...extra })
   const signedIn = { enabled: state.signedIn }
+  // Where each system puts it: the app menu on macOS, the Help menu elsewhere.
+  const updateItem: MenuItemConstructorOptions =
+    state.update.status === 'ready'
+      ? { label: t.restartToUpdate(state.update.version), click: state.installUpdate }
+      : { label: t.checkUpdates, click: state.checkForUpdates }
 
   const template: MenuItemConstructorOptions[] = [
     ...(mac
@@ -118,6 +131,7 @@ export function installMenu(state: MenuState): void {
             label: APP_NAME,
             submenu: [
               { role: 'about', label: t.about },
+              updateItem,
               { type: 'separator' },
               item(t.customizeMenu, 'customizeMenu', signedIn),
               item(t.changePassword, 'changePassword', signedIn),
@@ -212,7 +226,8 @@ export function installMenu(state: MenuState): void {
         item(t.filterSyntax, 'filterSyntax', signedIn),
         { type: 'separator' },
         { label: t.copyDiagnostics, click: state.copyDiagnostics },
-        { label: t.showLogFile, click: state.showLogFile }
+        { label: t.showLogFile, click: state.showLogFile },
+        ...(mac ? [] : ([{ type: 'separator' }, updateItem] as MenuItemConstructorOptions[]))
       ]
     }
   ]

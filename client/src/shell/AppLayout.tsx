@@ -36,6 +36,7 @@ import { formatDate } from '../platform/format'
 import { useMe } from '../platform/me'
 import { useLanguage } from '../platform/meta'
 import { TimeZoneDialog } from './TimeZoneDialog'
+import { UpdateButton } from './UpdateButton'
 import { WorkDateDialog } from './WorkDateDialog'
 
 function showError(error: unknown, requestIdLabel: string): void {
@@ -537,6 +538,7 @@ function MainLayout(): React.JSX.Element {
               </Group>
               <CommandBar appCommands={appCommands} />
               <Group gap={2} wrap="nowrap">
+                <UpdateButton />
                 <WorkDateIndicator onOpen={() => setSettingWorkDate(true)} />
                 <CompanyMenu />
                 <UserMenu

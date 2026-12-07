@@ -39,6 +39,15 @@ const TEXTS = {
   nothingMatches: { fr: 'Aucun résultat', en: 'Nothing matches' },
   pinMenu: { fr: 'Épingler le menu', en: 'Pin the menu' },
   unpinMenu: { fr: 'Détacher le menu', en: 'Unpin the menu' },
+  restartToUpdate: { fr: 'Redémarrer pour mettre à jour', en: 'Restart to update' },
+  updateReadyHint: {
+    fr: 'La version {version} est téléchargée. Les modifications non enregistrées vous seront signalées.',
+    en: 'Version {version} is downloaded. You will be told about anything not saved.'
+  },
+  updateDownloading: {
+    fr: 'La version {version} est en cours de téléchargement...',
+    en: 'Version {version} is downloading...'
+  },
   signIn: { fr: 'Se connecter', en: 'Sign in' },
   signOut: { fr: 'Se déconnecter', en: 'Sign out' },
   userNo: { fr: "Code d'utilisateur", en: 'User number' },

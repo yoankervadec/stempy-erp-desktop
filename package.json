@@ -21,10 +21,11 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "npm run build && electron-builder --mac",
-    "release:mac": "npm run build && APPLE_KEYCHAIN_PROFILE=stempy-notary electron-builder --mac -c.forceCodeSigning=true"
+    "release:mac": "sh scripts/release-mac.sh"
   },
   "dependencies": {
-    "@electron-toolkit/utils": "^4.0.0"
+    "@electron-toolkit/utils": "^4.0.0",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",

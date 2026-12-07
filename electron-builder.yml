@@ -3,14 +3,12 @@ productName: Stempy ERP
 copyright: Copyright (c) Les Constructions Sapete
 directories:
   buildResources: build
+# Only what the app runs: the built code, its icon, package.json. electron-builder
+# adds the production dependencies (electron-updater) itself.
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!client/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - out/**/*
+  - resources/**/*
+  - package.json
 afterPack: build/unique-uuid.cjs
 asarUnpack:
   - resources/**
@@ -44,3 +42,10 @@ mac:
 dmg:
   artifactName: stempy-erp-${version}-mac.${ext}
 npmRebuild: false
+# Releases go to GitHub as drafts (scripts/release-mac.sh); publishing the draft
+# on github.com is what makes installed apps update (src/main/updater.ts).
+publish:
+  provider: github
+  owner: yoankervadec
+  repo: stempy-erp-desktop
+  releaseType: draft

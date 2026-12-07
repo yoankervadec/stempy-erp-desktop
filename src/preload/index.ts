@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron'
-import { IPC, type MenuCommand, type StempyBridge } from '../shared/bridge'
+import { IPC, type MenuCommand, type StempyBridge, type UpdateState } from '../shared/bridge'
 
 /**
  * The only door between the renderer and the main process: a fixed set of
@@ -23,6 +23,16 @@ const bridge: StempyBridge = {
       ipcRenderer.on(IPC.sessionChanged, handler)
       return () => ipcRenderer.removeListener(IPC.sessionChanged, handler)
     }
+  },
+  updates: {
+    get: () => ipcRenderer.invoke(IPC.updatesGet),
+    onChanged: (listener) => {
+      const handler = (_: unknown, state: UpdateState): void => listener(state)
+      ipcRenderer.on(IPC.updatesChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.updatesChanged, handler)
+    },
+    check: () => ipcRenderer.invoke(IPC.updatesCheck),
+    install: () => ipcRenderer.invoke(IPC.updatesInstall)
   },
   window: {
     open: (path, kind) => ipcRenderer.invoke(IPC.windowOpen, path, kind)

@@ -44,7 +44,7 @@ auto-update.
    already shipped.
 
 2. **Notarization credentials**, stored in the keychain under the profile name
-   `stempy-notary` (the name `npm run release:mac` uses). Create an API key in App
+   `stempy-notary` (the name `scripts/release-mac.sh` uses). Create an API key in App
    Store Connect: Users and Access > Integrations > App Store Connect API > Team
    Keys, `+`, access _Developer_. Note the Key ID and the Issuer ID, download the
    `.p8` (it can be downloaded only once), then:
@@ -56,14 +56,34 @@ auto-update.
 
    Then move the `.p8` into the password manager; CI will need it later.
 
+3. **GitHub token**, to upload releases, stored in the keychain under the service
+   name `stempy-github-releases`. On github.com: Settings > Developer settings >
+   Personal access tokens > Fine-grained tokens > _Generate new token_; repository
+   access _Only select repositories_: `stempy-erp-desktop`; repository permission
+   _Contents: Read and write_. Copy it, then (it asks for the token, twice):
+
+   ```bash
+   security add-generic-password -s stempy-github-releases -a "$USER" -w
+   ```
+
+   A token expires: when uploads start failing with 401, make a new one and store it
+   again with `-U` added (update).
+
 ### Each release
 
-1. Set the server address in `.env` (`MAIN_VITE_SERVER_URL`): it is still built into
-   the app until the app asks for it at first launch.
-2. Bump the version: `npm version patch` (or `minor`), which commits and tags.
-3. `npm run release:mac`. It fails if the certificate is missing (`forceCodeSigning`)
-   and notarizes with the `stempy-notary` profile; notarization takes a few minutes.
-4. Verify:
+Releases are GitHub Releases of `yoankervadec/stempy-erp-desktop` (public). The
+app checks them 10 seconds after it starts and every 4 hours, downloads a newer
+published version in the background, shows _Restart to update_ in its title bar,
+and installs it on restart or on the next quit (`src/main/updater.ts`). A draft is
+never seen by the app.
+
+1. Bump the version: `npm version patch` (or `minor`), which commits and tags.
+2. `npm run release:mac` (`scripts/release-mac.sh`). It checks the certificate, the
+   notarization profile, the GitHub token and a clean working tree before anything,
+   then builds, signs, notarizes (a few minutes; the first submissions of a new
+   developer account can take an hour or more) and uploads the `.dmg`, the `.zip`,
+   their block maps and `latest-mac.yml` to a **draft** release `v<version>`.
+3. Verify the app it built:
 
    ```bash
    spctl -a -vvv -t exec "dist/mac-universal/Stempy ERP.app"
@@ -71,11 +91,21 @@ auto-update.
    xcrun stapler validate "dist/mac-universal/Stempy ERP.app"
    ```
 
-   Then download the `.dmg` through a browser on another Mac (or another user
-   account) and open it: that is the path a customer takes.
+4. Push the commit and its tag (`git push && git push --tags`), so the release's tag
+   is that commit (otherwise GitHub makes the tag from `main` when you publish).
+5. On github.com > Releases, open the draft, write what changed, _Publish release_.
+   Installed apps pick it up within 4 hours, or at their next start.
+
+The download link for new users is the release's `.dmg`; the latest one is always
+on `https://github.com/yoankervadec/stempy-erp-desktop/releases/latest`.
+
+Before the first release to someone else, try the whole path once: install version
+N from its `.dmg` downloaded through a browser, publish N+1, open N, and wait for
+_Restart to update_.
 
 `npm run build:mac` makes a local test build: signed with the certificate when it
-is there, ad hoc otherwise, and never notarized.
+is there, ad hoc otherwise, never notarized, never uploaded. Updates are off when
+the app is not packaged (`npm run dev`, e2e).
 
 ### Local Network
 

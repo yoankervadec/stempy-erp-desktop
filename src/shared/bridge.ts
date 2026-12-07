@@ -113,6 +113,14 @@ export interface SessionInfo {
   expiresAt: string
 }
 
+/** The app's own updates (src/main/updater.ts): downloaded in the background, installed on restart. */
+export type UpdateState =
+  /** Nothing new, not checked yet, or updates are off (development). */
+  | { status: 'idle' }
+  | { status: 'downloading'; version: string }
+  /** Downloaded: installed on the next restart or quit. */
+  | { status: 'ready'; version: string }
+
 /** Login, language or time zone change: the server's answer, and the session when it succeeded. */
 export interface SessionResult {
   response: ApiResponse
@@ -226,6 +234,16 @@ export interface StempyBridge {
      */
     onChanged(listener: () => void): () => void
   }
+  /** The app's own updates. */
+  updates: {
+    get(): Promise<UpdateState>
+    /** Called whenever the state changes. Returns an unsubscribe. */
+    onChanged(listener: (state: UpdateState) => void): () => void
+    /** Checks now, quietly (the answer comes through onChanged). */
+    check(): Promise<void>
+    /** Quits, installs the downloaded update and starts the new version. */
+    install(): Promise<void>
+  }
   /** Other windows of the app, sharing this session. */
   window: {
     open(path: string, kind: Exclude<WindowKind, 'main'>): Promise<void>
@@ -298,6 +316,10 @@ export const IPC = {
   clipboardWrite: 'stempy:clipboard:write',
   sessionChanged: 'stempy:session:changed',
   windowOpen: 'stempy:window:open',
+  updatesGet: 'stempy:updates:get',
+  updatesChanged: 'stempy:updates:changed',
+  updatesCheck: 'stempy:updates:check',
+  updatesInstall: 'stempy:updates:install',
   menuCommand: 'stempy:menu:command',
   displayZoom: 'stempy:display:zoom',
   diagnosticsContext: 'stempy:diagnostics:context',

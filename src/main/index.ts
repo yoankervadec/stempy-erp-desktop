@@ -20,6 +20,14 @@ import {
   onSessionChange,
   registerSessionIpc
 } from './session'
+import {
+  checkForUpdatesWithDialog,
+  installUpdate,
+  onUpdateChange,
+  registerUpdateIpc,
+  startUpdates,
+  updateState
+} from './updater'
 import { initialWindowBounds, trackWindowState } from './windowState'
 
 /** Production: the renderer is served from app://stempy, a stable origin with a strict CSP. */
@@ -222,12 +230,16 @@ app.whenReady().then(() => {
   registerSessionIpc(isTrustedUrl)
   registerWindowIpc()
   registerDiagnosticsIpc(isTrustedUrl)
+  registerUpdateIpc(isTrustedUrl)
   // The menu follows the user's language and whether someone is signed in.
   const menu = (): void =>
     installMenu({
       language: chromeLanguage(),
       signedIn: isSignedIn(),
       dev: is.dev,
+      update: updateState(),
+      checkForUpdates: () => void checkForUpdatesWithDialog(chromeLanguage()),
+      installUpdate,
       newWindow: () => createWindow('app', '/'),
       copyDiagnostics: () => {
         copyDiagnostics()
@@ -237,7 +249,9 @@ app.whenReady().then(() => {
     })
   menu()
   onSessionChange(menu)
+  onUpdateChange(menu)
   createWindow()
+  startUpdates()
 
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
