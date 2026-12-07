@@ -104,6 +104,13 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/presets.spec.ts` writes the user's preferences only (on the server): a
   report's parameters saved, picked back, run, deleted; it removes its own
   presets afterwards, even on failure.
+- `e2e/connect.spec.ts` signs in to nothing and needs only the server to answer:
+  the sign-in form's server and "Change server", each reason a server is refused
+  (http:// on the internet, not an address, an unknown company code, no answer,
+  not a Stempy server), Back, and a server that answers being kept. It leaves
+  the app on the build's server (`server.json` in the app's data folder).
+- The build's server (`.env`) is used only until one is chosen in the app, and
+  only unpackaged: a packaged app starts on the server choice.
 - `e2e/diagnostics.spec.ts` is read-only (one GET on a path the server lacks):
   "Copy Diagnostics" from the command bar and the Help menu, and the log file
   (sign-in and requests in it, never the password).

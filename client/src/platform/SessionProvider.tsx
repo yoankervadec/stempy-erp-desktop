@@ -17,6 +17,12 @@ function clearCaches(): void {
   setDisplayTimeZone(undefined)
 }
 
+/** Signed out: the sign-in form for the chosen server, or the server choice when there is none. */
+async function signedOutState(): Promise<SessionState> {
+  const server = await window.stempy.server.get().catch(() => null)
+  return server ? { status: 'signedOut', server } : { status: 'noServer', previous: null }
+}
+
 /** Mirrors the main process's session; the token itself never comes here. */
 export function SessionProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [state, setState] = useState<SessionState>({ status: 'loading' })
@@ -27,23 +33,25 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
     window.stempy.session
       .get()
       .catch(() => null)
-      .then((info) => {
-        if (alive) setState(info ? { status: 'signedIn', info } : { status: 'signedOut' })
+      .then(async (info) => {
+        const next: SessionState = info ? { status: 'signedIn', info } : await signedOutState()
+        if (alive) setState(next)
       })
     // Any 401: the main process has dropped the token; back to the sign-in form.
     const unsubscribe = window.stempy.session.onEnded(() => {
       void closePreferences()
       clearCaches()
-      setState({ status: 'signedOut' })
+      void signedOutState().then(setState)
     })
-    // Another window switched company or language, signed in or out: follow it.
+    // Another window switched company or language, signed in or out, chose a server: follow it.
     const unsubscribeChanged = window.stempy.session.onChanged(() => {
       void window.stempy.session
         .get()
         .catch(() => null)
-        .then((info) => {
+        .then(async (info) => {
+          const next: SessionState = info ? { status: 'signedIn', info } : await signedOutState()
           clearCaches()
-          setState(info ? { status: 'signedIn', info } : { status: 'signedOut' })
+          setState(next)
         })
     })
     return () => {
@@ -69,7 +77,23 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
     await closePreferences()
     await window.stempy.session.logout()
     clearCaches()
-    setState({ status: 'signedOut' })
+    setState(await signedOutState())
+  }, [])
+
+  const connect = useCallback(async (input: string) => {
+    const result = await window.stempy.server.connect(input)
+    if (result.server) setState({ status: 'signedOut', server: result.server })
+    return result
+  }, [])
+
+  const changeServer = useCallback(() => {
+    setState((s) => (s.status === 'signedOut' ? { status: 'noServer', previous: s.server } : s))
+  }, [])
+
+  const cancelChangeServer = useCallback(() => {
+    setState((s) =>
+      s.status === 'noServer' && s.previous ? { status: 'signedOut', server: s.previous } : s
+    )
   }, [])
 
   const setCompany = useCallback(async (companyId: number) => {
@@ -98,8 +122,28 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
   }, [])
 
   const api = useMemo(
-    () => ({ state, login, logout, setCompany, setLanguage, setTimeZone }),
-    [state, login, logout, setCompany, setLanguage, setTimeZone]
+    () => ({
+      state,
+      connect,
+      changeServer,
+      cancelChangeServer,
+      login,
+      logout,
+      setCompany,
+      setLanguage,
+      setTimeZone
+    }),
+    [
+      state,
+      connect,
+      changeServer,
+      cancelChangeServer,
+      login,
+      logout,
+      setCompany,
+      setLanguage,
+      setTimeZone
+    ]
   )
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

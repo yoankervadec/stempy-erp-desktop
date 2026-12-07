@@ -39,6 +39,42 @@ const TEXTS = {
   nothingMatches: { fr: 'Aucun résultat', en: 'Nothing matches' },
   pinMenu: { fr: 'Épingler le menu', en: 'Pin the menu' },
   unpinMenu: { fr: 'Détacher le menu', en: 'Unpin the menu' },
+  connectIntro: {
+    fr: 'À quel serveur cette application doit-elle se connecter?',
+    en: 'Which server should this application connect to?'
+  },
+  serverInput: {
+    fr: "Code d'entreprise ou adresse du serveur",
+    en: 'Company code or server address'
+  },
+  serverInputHint: {
+    fr: "Le code de votre entreprise (par exemple entreprise-a), ou l'adresse complète de son serveur.",
+    en: "Your company's code (for example company-a), or the full address of its server."
+  },
+  connect: { fr: 'Continuer', en: 'Continue' },
+  currentServer: { fr: 'Serveur actuel : {server}', en: 'Current server: {server}' },
+  server: { fr: 'Serveur', en: 'Server' },
+  changeServer: { fr: 'Changer de serveur', en: 'Change server' },
+  connectInvalid: {
+    fr: "Entrez un code d'entreprise (par exemple entreprise-a) ou l'adresse d'un serveur.",
+    en: 'Enter a company code (for example company-a) or a server address.'
+  },
+  connectInsecure: {
+    fr: 'Cette adresse utilise http://, qui enverrait votre mot de passe sans protection. Utilisez https://.',
+    en: 'This address uses http://, which would send your password unprotected. Use https://.'
+  },
+  connectUnknownCode: {
+    fr: "Aucun serveur Stempy n'a été trouvé pour le code {input}. Vérifiez le code.",
+    en: 'No Stempy server was found for the code {input}. Check the code.'
+  },
+  connectUnreachable: {
+    fr: "Le serveur ne répond pas. Vérifiez l'adresse et votre connexion Internet.",
+    en: 'The server does not answer. Check the address and your internet connection.'
+  },
+  connectNotStempy: {
+    fr: "Un serveur a répondu à cette adresse, mais ce n'est pas un serveur Stempy.",
+    en: 'A server answered at this address, but it is not a Stempy server.'
+  },
   signIn: { fr: 'Se connecter', en: 'Sign in' },
   signOut: { fr: 'Se déconnecter', en: 'Sign out' },
   userNo: { fr: "Code d'utilisateur", en: 'User number' },

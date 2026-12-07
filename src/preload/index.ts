@@ -6,6 +6,10 @@ import { IPC, type MenuCommand, type StempyBridge } from '../shared/bridge'
  * typed calls. ipcRenderer itself is never exposed.
  */
 const bridge: StempyBridge = {
+  server: {
+    get: () => ipcRenderer.invoke(IPC.serverGet),
+    connect: (input) => ipcRenderer.invoke(IPC.serverConnect, input)
+  },
   session: {
     get: () => ipcRenderer.invoke(IPC.sessionGet),
     login: (userNo, password) => ipcRenderer.invoke(IPC.sessionLogin, userNo, password),

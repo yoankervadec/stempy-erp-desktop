@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { isPreferenceKey, MAX_PREFERENCE_BYTES, type PreferenceItems } from '../shared/bridge'
-import { SERVER_URL } from './config'
+import { serverUrl } from './server'
 
 /**
  * The user's preferences on this machine, for a server that does not store them
@@ -18,7 +18,10 @@ interface LocalFile {
 }
 
 function fileFor(userId: number): string {
-  const name = createHash('sha256').update(`${SERVER_URL}|${userId}`).digest('hex').slice(0, 24)
+  const name = createHash('sha256')
+    .update(`${serverUrl() ?? ''}|${userId}`)
+    .digest('hex')
+    .slice(0, 24)
   // Not "preferences": Chromium has a "Preferences" file there, and macOS ignores case.
   return join(app.getPath('userData'), 'user-preferences', `${name}.json`)
 }
@@ -44,7 +47,7 @@ function serialized<T>(fn: () => Promise<T>): Promise<T> {
 async function save(userId: number, items: PreferenceItems): Promise<void> {
   const path = fileFor(userId)
   await mkdir(join(path, '..'), { recursive: true })
-  const body: LocalFile = { serverUrl: SERVER_URL, userId, items }
+  const body: LocalFile = { serverUrl: serverUrl() ?? '', userId, items }
   // Written aside, then renamed: a crash never leaves half a file.
   await writeFile(`${path}.tmp`, JSON.stringify(body), 'utf8')
   await rename(`${path}.tmp`, path)

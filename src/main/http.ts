@@ -7,9 +7,10 @@ import {
   type ApiResponse,
   type UploadBody
 } from '../shared/bridge'
-import { FILE_TIMEOUT_MS, REQUEST_TIMEOUT_MS, SERVER_URL } from './config'
+import { FILE_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from './config'
 import { fileNameFrom } from './fileName'
 import { logRequest } from './log'
+import { serverUrl } from './server'
 
 /** Headers the main process adds; the renderer cannot set these. */
 export interface ServerHeaders {
@@ -19,7 +20,7 @@ export interface ServerHeaders {
   acceptLanguage?: string
 }
 
-/** Refuses anything that is not a plain server path, so a request can only reach SERVER_URL. */
+/** Refuses anything that is not a plain server path, so a request can only reach the chosen server. */
 export function checkRequest(request: ApiRequest): void {
   if (!API_METHODS.includes(request.method)) {
     throw new Error(`Method not allowed: ${String(request.method)}`)
@@ -34,8 +35,8 @@ export function checkRequest(request: ApiRequest): void {
   }
 }
 
-function buildUrl(request: ApiRequest): string {
-  const url = new URL(SERVER_URL + request.path)
+function buildUrl(base: string, request: ApiRequest): string {
+  const url = new URL(base + request.path)
   for (const [key, value] of Object.entries(request.query ?? {})) {
     if (value !== null && value !== undefined) url.searchParams.set(key, String(value))
   }
@@ -86,7 +87,8 @@ function unreachable(
   request: ApiRequest,
   requestId: string,
   started: number,
-  e: unknown
+  e: unknown,
+  base: string | null
 ): ApiResponse {
   logRequest(request.method, request.path, 0, Date.now() - started, requestId, reason(e))
   return {
@@ -97,7 +99,7 @@ function unreachable(
     idempotentReplayed: false,
     body: null,
     // Name the server tried, so "unreachable" says where (a wrong URL, a stopped server).
-    networkError: `${SERVER_URL}: ${reason(e)}`
+    networkError: `${base ?? 'no server chosen'}: ${reason(e)}`
   }
 }
 
@@ -137,16 +139,18 @@ export async function send(
   const hasBody = request.body !== undefined
 
   const started = Date.now()
+  const base = serverUrl()
   let res: Response
   try {
-    res = await fetch(buildUrl(request), {
+    if (!base) throw new Error('no server chosen')
+    res = await fetch(buildUrl(base, request), {
       method: request.method,
       headers,
       body: raw ? Buffer.from(raw.bytes) : hasBody ? JSON.stringify(request.body) : undefined,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
   } catch (e) {
-    return unreachable(request, requestId, started, e)
+    return unreachable(request, requestId, started, e, base)
   }
 
   const body = parseJson(await res.text())
@@ -186,10 +190,12 @@ export async function sendFile(request: ApiRequest, server: ServerHeaders): Prom
   const requestId = randomUUID()
   const headers = headersFor(request, server, requestId, '*/*')
   const started = Date.now()
+  const base = serverUrl()
   let res: Response
   let bytes: Buffer
   try {
-    res = await fetch(buildUrl(request), {
+    if (!base) throw new Error('no server chosen')
+    res = await fetch(buildUrl(base, request), {
       method: request.method,
       headers,
       body: request.body !== undefined ? JSON.stringify(request.body) : undefined,
@@ -197,7 +203,7 @@ export async function sendFile(request: ApiRequest, server: ServerHeaders): Prom
     })
     bytes = Buffer.from(await res.arrayBuffer())
   } catch (e) {
-    return { response: unreachable(request, requestId, started, e) }
+    return { response: unreachable(request, requestId, started, e, base) }
   }
   const ok = res.status >= 200 && res.status < 300
   const body = ok ? null : parseJson(bytes.toString('utf8'))
