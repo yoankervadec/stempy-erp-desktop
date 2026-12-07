@@ -10,15 +10,33 @@ auto-update.
 
 ### One-time setup
 
-1. **Developer ID Application certificate.** In Xcode: Settings > Accounts, add the
-   Apple ID, select the team, Manage Certificates, `+`, _Developer ID Application_.
-   (Only the account holder can create one.) It lands in the login keychain with its
-   private key. Check:
+1. **Developer ID Application certificate**, made on the Mac that builds (the private
+   key is created there). Only the account holder can create one.
+   - Keychain Access > Certificate Assistant > Request a Certificate From a
+     Certificate Authority: email, name, _Saved to disk_. This puts the private key
+     in the login keychain.
+   - developer.apple.com/account > Certificates > `+` > _Developer ID Application_,
+     profile type _G2 Sub-CA_, upload the request, download the `.cer`.
+   - Import it into the login keychain from the command line (double-clicking it
+     while Keychain Access shows _System Roots_ fails: that keychain is read-only),
+     with Apple's intermediate certificate, which Xcode would otherwise install:
 
-   ```bash
-   security find-identity -v -p codesigning
-   # 1) ... "Developer ID Application: <Name> (<TEAMID>)"
-   ```
+     ```bash
+     security import ~/Downloads/developerID_application.cer -k ~/Library/Keychains/login.keychain-db
+     curl -fsSLO https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+     security import DeveloperIDG2CA.cer -k ~/Library/Keychains/login.keychain-db
+     security find-identity -v -p codesigning
+     # 1) ... "Developer ID Application: <Name> (<TEAMID>)"   1 valid identities found
+     ```
+
+   - Let `codesign` use the key: sign any file once from Terminal and answer the
+     prompt with the login password and _Always Allow_. Without it, signing from a
+     non-interactive shell fails with `errSecInternalComponent`.
+
+     ```bash
+     cp /usr/bin/true /tmp/sign-test
+     codesign --sign "Developer ID Application: <Name> (<TEAMID>)" --force /tmp/sign-test
+     ```
 
    Back it up now: Keychain Access > login > My Certificates, right-click the
    certificate > Export, as a `.p12` with a password, kept in a password manager.
