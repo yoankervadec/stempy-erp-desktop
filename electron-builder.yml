@@ -42,6 +42,17 @@ mac:
 dmg:
   artifactName: stempy-erp-${version}-mac.${ext}
 npmRebuild: false
+# Electron's fuses, flipped in the binary before signing. The signed app cannot be
+# run as Node (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect) with its permissions,
+# and loads only its own app.asar, checked against the hash in the signed app.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  # Only the PDF preview loads a file:// page; it needs no more than a browser gives.
+  grantFileProtocolExtraPrivileges: false
 # Releases go to GitHub as drafts (scripts/release-mac.sh); publishing the draft
 # on github.com is what makes installed apps update (src/main/updater.ts).
 publish:

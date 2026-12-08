@@ -107,6 +107,19 @@ _Restart to update_.
 is there, ad hoc otherwise, never notarized, never uploaded. Updates are off when
 the app is not packaged (`npm run dev`, e2e).
 
+### Fuses
+
+`electronFuses` in `electron-builder.yml` locks the packaged app: it cannot be run
+as Node (`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, `--inspect`), and it loads only its
+own `app.asar`, checked against the hash in the signed `Info.plist`. Playwright
+needs `--inspect`, so e2e runs against the unpackaged app only. Check the fuses
+of a build:
+
+```bash
+npx @electron/fuses read --app "dist/mac-universal/Stempy ERP.app"
+# RunAsNode is Disabled ... EnableEmbeddedAsarIntegrityValidation is Enabled
+```
+
 ### Local Network
 
 `build/unique-uuid.cjs` gives the executable its own Mach-O UUID so macOS Local

@@ -147,6 +147,8 @@ export async function send(
       method: request.method,
       headers,
       body: raw ? Buffer.from(raw.bytes) : hasBody ? JSON.stringify(request.body) : undefined,
+      // Followed, a redirect could lead to plain http or to another server.
+      redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
   } catch (e) {
@@ -199,6 +201,8 @@ export async function sendFile(request: ApiRequest, server: ServerHeaders): Prom
       method: request.method,
       headers,
       body: request.body !== undefined ? JSON.stringify(request.body) : undefined,
+      // Followed, a redirect could lead to plain http or to another server.
+      redirect: 'error',
       signal: AbortSignal.timeout(FILE_TIMEOUT_MS)
     })
     bytes = Buffer.from(await res.arrayBuffer())

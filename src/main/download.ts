@@ -1,10 +1,43 @@
 import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
-import { mkdtemp, writeFile } from 'fs/promises'
+import { mkdtemp, readdir, rm, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
 import type { DownloadResult, DownloadTarget } from '../shared/bridge'
 import { openableName } from './fileName'
 import { log } from './log'
 import { openPdfPreview } from './preview'
+
+/** The folder of each opened file: "stempy-" and mkdtemp's six characters. */
+const TEMP_PREFIX = 'stempy-'
+const TEMP_FOLDER = /^stempy-[A-Za-z0-9]{6}$/
+
+/** An opened file is kept this long: the app it opened in (Excel) may still have it open. */
+const TEMP_KEEP_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Removes the folders of files opened more than a day ago: an export holds
+ * business data, and nothing else would ever remove it. Called at startup;
+ * a file another app still holds (Windows locks it) stays until the next time.
+ */
+export async function removeOldTempFolders(): Promise<void> {
+  const temp = app.getPath('temp')
+  let removed = 0
+  try {
+    for (const name of await readdir(temp)) {
+      if (!TEMP_FOLDER.test(name)) continue
+      const folder = join(temp, name)
+      try {
+        if (Date.now() - (await stat(folder)).mtimeMs < TEMP_KEEP_MS) continue
+        await rm(folder, { recursive: true })
+        removed++
+      } catch {
+        // In use, or already gone: the next start tries again.
+      }
+    }
+  } catch {
+    // No temporary folder to read: nothing to remove.
+  }
+  if (removed > 0) log('info', 'download', `removed ${removed} old temporary folders`)
+}
 
 /** The folder the last file was saved in, for the next Save dialog (this run only). */
 let lastFolder: string | null = null
@@ -45,7 +78,7 @@ export async function deliver(
     return { outcome: 'opened', fileName: file.name, openError }
   }
   const pdf = file.contentType === 'application/pdf'
-  const folder = await mkdtemp(join(app.getPath('temp'), 'stempy-'))
+  const folder = await mkdtemp(join(app.getPath('temp'), TEMP_PREFIX))
   const path = join(folder, name)
   await writeFile(path, file.bytes)
   if (target === 'preview' && pdf) {

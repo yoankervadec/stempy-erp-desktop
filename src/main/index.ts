@@ -11,6 +11,7 @@ import {
   watchMainProcess,
   watchWindow
 } from './diagnostics'
+import { removeOldTempFolders } from './download'
 import { log, openLog } from './log'
 import { loadServer } from './server'
 import { installMenu } from './menu'
@@ -30,6 +31,12 @@ import {
   updateState
 } from './updater'
 import { initialWindowBounds, trackWindowState } from './windowState'
+
+/**
+ * electron-builder.yml's appId. Windows groups the app's windows, taskbar pins
+ * and notifications under it (the installer's shortcuts carry the same id).
+ */
+const APP_ID = 'com.lesconstructionssapete.stempyerpdesktop'
 
 /** Production: the renderer is served from app://stempy, a stable origin with a strict CSP. */
 const APP_SCHEME = 'app'
@@ -207,8 +214,18 @@ function registerWindowIpc(): void {
 
 watchMainProcess()
 
-app.whenReady().then(() => {
-  electronApp.setAppUserModelId('com.electron')
+/** A second launch of the app: its window in front comes forward (a new one if none is open). */
+function showApp(): void {
+  if (!app.isReady()) return
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  if (!window) return createWindow()
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+function ready(): void {
+  electronApp.setAppUserModelId(APP_ID)
   // macOS ~/Library/Logs/<app>, Windows %APPDATA%\<app>\logs.
   openLog(app.getPath('logs'))
   log(
@@ -217,6 +234,7 @@ app.whenReady().then(() => {
     `started ${app.getVersion()}${app.isPackaged ? '' : ' (development)'} on ${process.platform} ${process.getSystemVersion()}`
   )
   loadServer()
+  void removeOldTempFolders()
 
   // F12 opens DevTools in development; Cmd/Ctrl+R is ignored in production.
   app.on('browser-window-created', (_, window) => {
@@ -258,7 +276,19 @@ app.whenReady().then(() => {
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
+}
+
+/**
+ * One copy of the installed app: a second launch (its icon double-clicked while
+ * it runs) brings the open one forward instead of starting a second session
+ * beside it. Not in development, so e2e can run beside `npm run dev`.
+ */
+if (app.isPackaged && !app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', showApp)
+  app.whenReady().then(ready)
+}
 
 app.on('will-quit', () => log('info', 'app', 'quit'))
 
