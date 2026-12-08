@@ -1,5 +1,6 @@
 {
   "name": "com.lesconstructionssapete.stempyerpdesktop",
+  "productName": "Stempy ERP",
   "version": "1.0.0",
   "description": "Stempy ERP desktop client",
   "main": "./out/main/index.js",
