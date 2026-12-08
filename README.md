@@ -55,7 +55,7 @@ npm run dev
 ```
 
 The address in `.env` is used only when running from source, until another server
-is chosen. Installed builds never contain it.
+is chosen. Installed builds ignore it, and releases leave it out.
 
 | Command               | What it does                                    |
 | --------------------- | ----------------------------------------------- |
