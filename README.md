@@ -77,3 +77,7 @@ More in `docs/`:
 - [RELEASING.md](docs/RELEASING.md): signing, notarizing and publishing a release
 - [STYLE.md](docs/STYLE.md): the look and the keyboard
 - [ROADMAP.md](docs/ROADMAP.md): what comes next
+
+## License
+
+[MIT](LICENSE)

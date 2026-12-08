@@ -5,6 +5,7 @@
   "description": "Stempy ERP desktop client",
   "main": "./out/main/index.js",
   "author": "Yoan Kervadec",
+  "license": "MIT",
   "homepage": "https://stempy.lesconstructionssapete.com",
   "scripts": {
     "format": "prettier --write .",
