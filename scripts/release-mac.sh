@@ -22,5 +22,6 @@ export GH_TOKEN
 export APPLE_KEYCHAIN_PROFILE=stempy-notary
 
 echo "release-mac: version $(node -p "require('./package.json').version")"
-npm run build
+# A packaged app asks for its server; .env's development server stays out of it.
+MAIN_VITE_SERVER_URL= npm run build
 npx electron-builder --mac --publish always -c.forceCodeSigning=true

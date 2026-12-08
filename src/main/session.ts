@@ -304,7 +304,10 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
       if (!isDownloadTarget(target)) throw new Error(`Not a download target: ${String(target)}`)
       const answer = await authorizedFile(request as ApiRequest)
       if (!answer.file) return { response: answer.response }
-      return { response: answer.response, ...(await deliver(answer.file, target, event.sender)) }
+      return {
+        response: answer.response,
+        ...(await deliver(answer.file, target, event.sender, chromeLanguage()))
+      }
     }
   )
   handle(IPC.apiFetchBytes, async (request: unknown): Promise<BytesResult> => {

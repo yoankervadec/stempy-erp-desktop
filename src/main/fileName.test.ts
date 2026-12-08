@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileNameFrom } from './fileName'
+import { fileNameFrom, openableName } from './fileName'
 
 describe('fileNameFrom', () => {
   it('prefers filename* (UTF-8, accents) to filename', () => {
@@ -23,5 +23,24 @@ describe('fileNameFrom', () => {
   it('gives nothing without a name', () => {
     expect(fileNameFrom(null)).toBeUndefined()
     expect(fileNameFrom('attachment')).toBeUndefined()
+  })
+})
+
+describe('openableName', () => {
+  const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  it('keeps a name whose extension matches its type', () => {
+    expect(openableName('Produits 2026-12-03.xlsx', XLSX)).toBe('Produits 2026-12-03.xlsx')
+    expect(openableName('Facture.PDF', 'application/pdf')).toBe('Facture.PDF')
+    expect(openableName('Pieces.csv', 'text/csv')).toBe('Pieces.csv')
+  })
+  it('gives the extension of the type, whatever the name says', () => {
+    expect(openableName('export', XLSX)).toBe('export.xlsx')
+    expect(openableName('run.command', 'application/pdf')).toBe('run.command.pdf')
+    expect(openableName('setup.exe', 'text/csv')).toBe('setup.exe.csv')
+  })
+  it('refuses any other type', () => {
+    expect(openableName('run.command', 'application/octet-stream')).toBeNull()
+    expect(openableName('page.html', 'text/html')).toBeNull()
+    expect(openableName('export.xlsx', '')).toBeNull()
   })
 })

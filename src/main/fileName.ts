@@ -28,3 +28,25 @@ export function fileNameFrom(header: string | null): string | undefined {
     .slice(0, 200)
   return safe || undefined
 }
+
+/**
+ * The files the app hands to another app (Excel, a PDF viewer), by type: what
+ * the server exports. Anything else could be a program (.command, .exe, .bat)
+ * that the system would run.
+ */
+const OPENABLE: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'text/csv': 'csv'
+}
+
+/**
+ * The name to write a file under before the system opens it: its extension
+ * comes from its type, never from the name alone ("a.command" as a PDF is
+ * "a.command.pdf"). null when the type is not one the app opens.
+ */
+export function openableName(name: string, contentType: string): string | null {
+  const extension = OPENABLE[contentType.trim().toLowerCase()]
+  if (!extension) return null
+  return name.toLowerCase().endsWith(`.${extension}`) ? name : `${name}.${extension}`
+}
