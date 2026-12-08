@@ -1,14 +1,25 @@
-import { Button, Paper, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import {
+  Anchor,
+  Button,
+  Group,
+  Paper,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title
+} from '@mantine/core'
 import { useState } from 'react'
 import type { ApiError } from '../api/client'
-import { useSession } from '../platform/session'
+import { serverLabel, useSession } from '../platform/session'
 import { useText } from '../platform/useText'
 import { ErrorAlert } from './ErrorAlert'
 import { Splash } from './Splash'
 
 export function LoginPage(): React.JSX.Element {
   const t = useText()
-  const { login } = useSession()
+  const { login, state, changeServer } = useSession()
+  const server = state.status === 'signedOut' ? state.server : null
   const [userNo, setUserNo] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,6 +66,16 @@ export function LoginPage(): React.JSX.Element {
             <Button type="submit" loading={busy} disabled={!userNo.trim() || !password}>
               {t('signIn')}
             </Button>
+            {server && (
+              <Group justify="space-between" gap="xs" wrap="nowrap">
+                <Text size="xs" c="dimmed" truncate title={server.url}>
+                  {t('server')} : {serverLabel(server)}
+                </Text>
+                <Anchor size="xs" component="button" type="button" onClick={changeServer}>
+                  {t('changeServer')}
+                </Anchor>
+              </Group>
+            )}
           </Stack>
         </form>
       </Paper>

@@ -6,8 +6,8 @@ import {
   MAX_DIAGNOSTICS_NOTE,
   type DiagnosticsContext
 } from '../shared/bridge'
-import { SERVER_URL } from './config'
 import { describeError, log, logFilePath, recentFailures, recentLines } from './log'
+import { serverUrl } from './server'
 import { fromOurRenderer, sessionSummary } from './session'
 
 /**
@@ -57,7 +57,7 @@ export function diagnosticsText(note?: string): string {
   lines.push(
     `System:   ${process.platform} ${process.getSystemVersion()} (${release()}), ${arch()}, locale ${app.getLocale()}`
   )
-  lines.push(`Server:   ${SERVER_URL}`)
+  lines.push(`Server:   ${serverUrl() ?? 'none chosen'}`)
   lines.push(`Session:  ${sessionSummary()}`)
   lines.push(`Log file: ${logFilePath() ?? 'none'}`)
   lines.push('')

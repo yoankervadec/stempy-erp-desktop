@@ -12,6 +12,7 @@ import {
   watchWindow
 } from './diagnostics'
 import { log, openLog } from './log'
+import { loadServer } from './server'
 import { installMenu } from './menu'
 import {
   chromeLanguage,
@@ -215,6 +216,7 @@ app.whenReady().then(() => {
     'app',
     `started ${app.getVersion()}${app.isPackaged ? '' : ' (development)'} on ${process.platform} ${process.getSystemVersion()}`
   )
+  loadServer()
 
   // F12 opens DevTools in development; Cmd/Ctrl+R is ignored in production.
   app.on('browser-window-created', (_, window) => {

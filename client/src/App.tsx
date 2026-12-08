@@ -12,6 +12,7 @@ import { useSession, useSessionInfo } from './platform/session'
 import { router } from './router'
 import { CompanyPicker } from './shell/CompanyPicker'
 import { ErrorAlert } from './shell/ErrorAlert'
+import { ConnectPage } from './shell/ConnectPage'
 import { LoginPage } from './shell/LoginPage'
 import { Splash } from './shell/Splash'
 import { TitleBand } from './shell/TitleBand'
@@ -111,13 +112,19 @@ export default function App(): React.JSX.Element {
 
   // A new sign-in starts on the home screen, not where the last session was.
   useEffect(() => {
-    if (state.status === 'signedOut') router.history.replace('/')
+    if (state.status === 'signedOut' || state.status === 'noServer') router.history.replace('/')
   }, [state.status])
 
   if (state.status === 'loading')
     return (
       <Framed>
         <Splash />
+      </Framed>
+    )
+  if (state.status === 'noServer')
+    return (
+      <Framed>
+        <ConnectPage previous={state.previous} />
       </Framed>
     )
   if (state.status === 'signedOut')

@@ -121,6 +121,37 @@ export type UpdateState =
   /** Downloaded: installed on the next restart or quit. */
   | { status: 'ready'; version: string }
 
+/** The server this installation talks to, chosen at first launch (see src/main/server.ts). */
+export interface ServerInfo {
+  /** Its base address, e.g. https://company-a.lesconstructionssapete.com. */
+  url: string
+}
+
+/** Why a server could not be chosen. */
+export type ConnectFailure =
+  /** Not a company code or a web address. */
+  | 'invalid'
+  /** http:// to a server outside the local network: the password would travel in clear. */
+  | 'insecure'
+  /** A company code no Stempy server answers for. */
+  | 'unknownCode'
+  /** No answer at that address (offline, wrong address, server stopped). */
+  | 'unreachable'
+  /** Something answered, but not a Stempy server. */
+  | 'notStempy'
+
+/** server.connect(): the server now chosen, or why not. */
+export type ConnectResult =
+  | { server: ServerInfo; failure?: undefined }
+  | {
+      server: null
+      failure: ConnectFailure
+      /** The address tried, for the message. */ url?: string
+    }
+
+/** What the user may type: a company code or an address. */
+export const MAX_SERVER_INPUT = 300
+
 /** Login, language or time zone change: the server's answer, and the session when it succeeded. */
 export interface SessionResult {
   response: ApiResponse
@@ -215,6 +246,16 @@ export function isDiagnosticsContext(v: unknown): v is DiagnosticsContext {
 
 /** What the preload script exposes as `window.stempy`. */
 export interface StempyBridge {
+  /** The server this installation talks to. */
+  server: {
+    /** The chosen server, or null before the first one is chosen. */
+    get(): Promise<ServerInfo | null>
+    /**
+     * Resolves a company code or an address, checks that a Stempy server answers
+     * there, and keeps it. Only while signed out; the other windows are told.
+     */
+    connect(input: string): Promise<ConnectResult>
+  }
   session: {
     /** The current session, or null when signed out. Survives a renderer reload. */
     get(): Promise<SessionInfo | null>
@@ -299,6 +340,8 @@ export interface StempyBridge {
 
 /** IPC channel names. */
 export const IPC = {
+  serverGet: 'stempy:server:get',
+  serverConnect: 'stempy:server:connect',
   sessionGet: 'stempy:session:get',
   sessionLogin: 'stempy:session:login',
   sessionLogout: 'stempy:session:logout',

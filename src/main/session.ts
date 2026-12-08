@@ -19,6 +19,7 @@ import {
   isDownloadTarget,
   type LanguageChoice,
   MAX_TIME_ZONE_LENGTH,
+  MAX_SERVER_INPUT,
   type SessionInfo,
   type SessionResult
 } from '../shared/bridge'
@@ -26,6 +27,7 @@ import { deliver } from './download'
 import { checkRequest, checkUpload, send, sendFile, type FileAnswer } from './http'
 import { log } from './log'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
+import { connect, serverInfo } from './server'
 
 /**
  * The signed-in session. The token stays here, in memory: it is never sent to
@@ -256,6 +258,15 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     })
   }
 
+  handle(IPC.serverGet, () => serverInfo())
+  // A session belongs to its server: the server changes only while signed out.
+  handleChange(IPC.serverConnect, (input: unknown) => {
+    if (typeof input !== 'string' || input.length > MAX_SERVER_INPUT) {
+      throw new Error('input must be a short string')
+    }
+    if (session) throw new Error('Sign out before choosing another server')
+    return connect(input)
+  })
   handle(IPC.sessionGet, () => session?.info ?? null)
   handleChange(IPC.sessionLogin, (userNo: unknown, password: unknown) => {
     if (typeof userNo !== 'string' || typeof password !== 'string') {
