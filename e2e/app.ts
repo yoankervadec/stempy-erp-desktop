@@ -86,3 +86,17 @@ export function clipboardText(app: ElectronApplication): Promise<string> {
 /** The list's grid (the one the keyboard moves in). */
 export const grid = (page: Page): ReturnType<Page['locator']> =>
   page.locator('table[tabindex="0"]').first()
+
+/** Opens a page through a deep link (stempy://<company><path>) pasted into the app. */
+export async function openLink(app: ElectronApplication, page: Page, path: string): Promise<void> {
+  const company = await page.evaluate(async () => {
+    const info = await window.stempy.session.get()
+    return info?.companies.find((c) => c.id === info.companyId)?.code
+  })
+  await app.evaluate(
+    async ({ clipboard }, link) => clipboard.writeText(link),
+    `stempy://${company}${path}`
+  )
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press(`${MOD}+v`)
+}

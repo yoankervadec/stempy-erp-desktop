@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
-import { e2eUser, launch, MOD, needsServer, serverUrl } from './app'
+import { call, findOne, signIn, type Json } from './api'
+import { e2eUser, launch, needsServer, openLink } from './app'
 
 /**
  * Approvals by PIN (API_GUIDE 13e): an invoice discount above the cashier's
@@ -40,46 +41,6 @@ const PERMISSIONS = [
   'pricing.price.read',
   'pricing.reasonCode.read'
 ]
-
-type Json = Record<string, unknown>
-
-/** One request to the server; a refusal fails the setup with the server's answer. */
-async function call(
-  token: string | null,
-  method: string,
-  path: string,
-  body?: unknown
-): Promise<Json> {
-  const res = await fetch(`${serverUrl()}${path}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    },
-    body: body === undefined ? undefined : JSON.stringify(body)
-  })
-  const text = await res.text()
-  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${text}`)
-  return text ? (JSON.parse(text) as Json) : {}
-}
-
-async function signIn(userNo: string, password: string): Promise<string> {
-  return (await call(null, 'POST', '/auth/login', { userNo, password })).token as string
-}
-
-/** The first row where `field` equals `value`, or null. */
-async function findOne(
-  token: string,
-  path: string,
-  field: string,
-  value: unknown
-): Promise<Json | null> {
-  const page = await call(token, 'QUERY', path, {
-    where: { field, op: 'equals', value },
-    page: { limit: 1 }
-  })
-  return (page.data as Json[])[0] ?? null
-}
 
 /** Creates the row, or brings the existing one (found by `key`) to these values. */
 async function upsert(token: string, path: string, key: string, values: Json): Promise<Json> {
@@ -202,22 +163,8 @@ const modal = (p: Page): ReturnType<Page['locator']> => p.locator('section.manti
 const dot = (p: Page): Promise<string | null> =>
   p.locator('[role=status][data-state]').last().getAttribute('data-state')
 
-/** Opens a record through a deep link pasted into the app. */
-async function openLink(p: Page, path: string): Promise<void> {
-  const company = await p.evaluate(async () => {
-    const info = await window.stempy.session.get()
-    return info?.companies.find((c) => c.id === info.companyId)?.code
-  })
-  await app!.evaluate(
-    async ({ clipboard }, link) => clipboard.writeText(link),
-    `stempy://${company}${path}`
-  )
-  await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await p.keyboard.press(`${MOD}+v`)
-}
-
 test('a discount above the limit is saved with a supervisor PIN', async () => {
-  await openLink(page, `/r/salesInvoice/${invoiceId}`)
+  await openLink(app!, page, `/r/salesInvoice/${invoiceId}`)
   const record = modal(page).first()
   const discount = record.locator('[data-section="discount"]')
   await expect(discount).toBeVisible()
