@@ -1,7 +1,7 @@
 {
   "name": "com.lesconstructionssapete.stempyerpdesktop",
   "productName": "Stempy ERP",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Stempy ERP desktop client",
   "main": "./out/main/index.js",
   "author": "Yoan Kervadec",
