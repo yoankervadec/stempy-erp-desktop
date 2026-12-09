@@ -105,6 +105,14 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   the app on the build's server (`server.json` in the app's data folder).
 - The build's server (`.env`) is used only until one is chosen in the app, and
   only unpackaged: a packaged app starts on the server choice.
+- `e2e/approval.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every
+  permission: it sets up roles and users `E2E_CASHIER` (limit 5 %) and `E2E_SUPERVISOR`
+  (50 %) with their PINs and the reason code `E2E_DISC`, reused on later runs. As the
+  cashier, on a draft of its own: a reason picked from the field's lookup, a 15 %
+  invoice discount refused for approval, a wrong PIN and the cashier's own PIN (limit
+  too low) kept in the dialog, the supervisor's PIN saving it as the approver. It
+  deletes the draft and disables both users. Each run spends one of the 5 wrong PINs
+  the server allows per user number in 15 minutes.
 - `e2e/diagnostics.spec.ts` is read-only (one GET on a path the server lacks):
   "Copy Diagnostics" from the command bar and the Help menu, and the log file
   (sign-in and requests in it, never the password).

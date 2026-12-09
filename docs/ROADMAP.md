@@ -59,9 +59,8 @@ update it as items land or plans change.
 
 ## To check by hand
 
-- [ ] The approval dialog: a sales invoice line discounted above the user's limit asks for a
-      supervisor's user number and PIN, saves with them, keeps a wrong PIN and the
-      approver's own limit in the dialog; a new invoice above the limit is created once
+- [ ] The approval dialog beyond `e2e/approval.spec.ts` (an invoice discount on a stored
+      draft): a line discounted in the grid, a new invoice above the limit created once
       approved. "My PIN" in the user menu sets and removes a PIN.
 - [ ] Changing one's time zone (user menu > Time zone): every window reloads and
       shows moments in the new zone; the company's `timeZone` picker on its card

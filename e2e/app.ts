@@ -48,15 +48,22 @@ export function needsServer(): void {
   })
 }
 
-/** Starts the built app and signs in. */
-export async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+/** The user the tests sign in as (STEMPY_E2E_USER), for specs that set up data through the API. */
+export function e2eUser(): { userNo: string; password: string } {
+  return { userNo: user!, password: password! }
+}
+
+/** Starts the built app and signs in, as STEMPY_E2E_USER unless told otherwise. */
+export async function launch(
+  as: { userNo: string; password: string } = e2eUser()
+): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({ args: [ROOT], cwd: ROOT })
   const page = await app.firstWindow()
   page.setDefaultTimeout(8_000)
   await page.locator('input[type=password], h1').first().waitFor()
   if (await page.locator('input[type=password]').count()) {
-    await page.locator('input').first().fill(user!)
-    await page.locator('input[type=password]').fill(password!)
+    await page.locator('input').first().fill(as.userNo)
+    await page.locator('input[type=password]').fill(as.password)
     await page.keyboard.press('Enter')
   }
   await page.locator('h1').first().waitFor()
