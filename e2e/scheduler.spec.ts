@@ -50,7 +50,8 @@ test('the system schedules are a generic list, their jobs named', async () => {
   await openLink(page, '/r/systemSchedule')
   await expect(page.locator('h1').first()).toHaveText(/System scheduled jobs/)
   const row = grid(page).locator('tbody tr', { hasText: 'Prune audit log' })
-  await expect(row).toContainText('0 4 * * *')
+  // The job by its name in the user's language, not its key.
+  await expect(row).toContainText('Delete old audit entries')
 })
 
 test('a cron schedule shows its expression, not an interval', async () => {
