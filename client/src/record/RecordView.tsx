@@ -603,7 +603,8 @@ function RecordEditor({
       onClick: () => setAction(a)
     })),
     // The server prints what is stored: changes not saved yet would be missing.
-    resource.can.print && !creating && id != null
+    // _meta.can.print is the record's own answer (a draft price change does not print).
+    meta?.can.print && !creating && id != null
       ? [
           {
             key: 'print',

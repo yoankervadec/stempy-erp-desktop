@@ -50,7 +50,7 @@ export function documentResource(fields: MetaField[], lineColumns: MetaField[]):
 
 /** A stored record the user may update. */
 export function storedRow(values: Row): Row {
-  return { ...values, _meta: { can: { update: true, delete: true }, locked: [], actions: [] } }
+  return { ...values, _meta: { can: { update: true, delete: true, print: false }, locked: [], actions: [] } }
 }
 
 /** A record from GET /new. */
