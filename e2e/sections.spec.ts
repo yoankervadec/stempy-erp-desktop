@@ -44,11 +44,17 @@ test('additional fields wait behind "Show more"', async () => {
   await openPostedInvoice(page)
   const billTo = modal(page).locator('[data-section="billTo"]')
   await expect(billTo.locator('[data-field="billToName"]')).toBeVisible()
+  // The user may have left it showing more (remembered): start from less, put it back after.
+  const showLess = billTo.getByRole('button', { name: 'Show less' })
+  const wasMore = (await showLess.count()) > 0
+  if (wasMore) await showLess.click()
   await expect(billTo.locator('[data-field="billToCity"]')).toHaveCount(0)
   await billTo.getByRole('button', { name: 'Show more' }).click()
   await expect(billTo.locator('[data-field="billToCity"]')).toBeVisible()
-  await billTo.getByRole('button', { name: 'Show less' }).click()
-  await expect(billTo.locator('[data-field="billToCity"]')).toHaveCount(0)
+  if (!wasMore) {
+    await billTo.getByRole('button', { name: 'Show less' }).click()
+    await expect(billTo.locator('[data-field="billToCity"]')).toHaveCount(0)
+  }
   await page.keyboard.press('Escape')
 })
 
