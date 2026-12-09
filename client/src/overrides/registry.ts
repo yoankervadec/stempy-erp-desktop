@@ -4,9 +4,8 @@ import type { FieldInputProps } from '../fields/FieldInput'
 import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
-import { NumberSeriesScreen } from './numbering/NumberSeriesScreen'
 import { RolePermissionsPanel } from './RolePermissionsPanel'
-import { SchedulerScreen } from './scheduler/SchedulerScreen'
+import { SchedulePreviewPanel } from './SchedulePreviewPanel'
 
 /**
  * What the client builds itself, keyed by the server's names. Keep this
@@ -58,7 +57,12 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
     // A plain string on the wire, but only an IANA region is valid: a picker over
     // the regions beats a text box (UNKNOWN_TIME_ZONE). CLIENT_UPDATES 2026-12-05.
     fields: { timeZone: TimeZoneInput }
-  }
+  },
+  // A schedule's next fire times are computed, not stored: no field can show
+  // them. GET {path}/{id}/preview, for company and install-wide schedules alike.
+  // CLIENT_UPDATES 2026-12-08.
+  schedule: { tabs: { preview: SchedulePreviewPanel } },
+  systemSchedule: { tabs: { preview: SchedulePreviewPanel } }
 }
 
 /**
@@ -67,12 +71,5 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
  */
 export const screens: Record<string, ComponentType<{ screen: MetaScreen }>> = {
   // The company's members: GET /access/members, PUT /access/members/{userId}.
-  member: MembersScreen,
-  // The scheduler: schedules and runs are not resources (GET lists with
-  // limit / offset, not QUERY; no layout), so its texts and values come in the
-  // screen. API_GUIDE section 7.
-  schedule: SchedulerScreen,
-  // Document numbering: series and counters are not resources either (GET
-  // lists, a set-next call), so their fields come in the screen. API_GUIDE section 8.
-  numberSeries: NumberSeriesScreen
+  member: MembersScreen
 }

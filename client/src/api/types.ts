@@ -259,7 +259,7 @@ export interface MetaScreen {
   /** Labelled value lists, by name ("effect": GRANT, DENY). */
   values: Record<string, EnumValue[]>
   /**
-   * The records it shows and edits, by group ("schedule", "run"), described
+   * The records it shows and edits, by group ("member"), described
    * like a resource's fields; `writable` is for this user. Absent on an older
    * server.
    */
@@ -280,12 +280,6 @@ export interface ScreenField extends MetaParam {
   visibleWhen?: { field: string; values: unknown[] }
 }
 
-/** _meta of a row a screen's routes answer: what this user may do with it, fields its state freezes. */
-export interface RowMeta {
-  can: Record<string, boolean>
-  locked: string[]
-}
-
 export type FieldTypeName =
   | 'string'
   | 'integer'
@@ -296,7 +290,7 @@ export type FieldTypeName =
   | 'enum'
   /** A foreign key whose target the caller can read; see `ref`. */
   | 'reference'
-  /** Screens only: an object, edited as JSON text. */
+  /** An object, edited as JSON text; filtered with isNull only, never sorted. */
   | 'json'
   /** Screens only: an object whose values are among `values`. */
   | 'map'
@@ -364,6 +358,12 @@ export interface MetaField extends TypedInput {
    * a quick-entry field, except a multi-line text (true makes it one).
    */
   quickEntry?: boolean
+  /**
+   * Shown, and sent, only while that field of the record (an enum) has one of
+   * these values: a schedule's cronExpression for scheduleType CRON. The server
+   * clears the hidden one itself.
+   */
+  visibleWhen?: { field: string; values: unknown[] }
 }
 
 /** An action's or a report's parameter: the dialog's or the report form's input. */

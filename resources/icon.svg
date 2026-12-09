@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Stempy ERP icon</title>
+  <desc id="desc">A hand-drawn cream S with a small sprout on a deep green rounded square.</desc>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="#174E45"/>
+  <path d="M333 158c-22-24-51-37-88-37-52 0-88 29-88 70 0 39 28 57 89 71 56 13 91 28 91 73 0 43-39 73-96 73-39 0-71-15-96-43"
+        fill="none" stroke="#F7F2E8" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M336 155c7-26 25-43 52-49-2 27-19 45-52 49Z" fill="#E9B95F" stroke="#E9B95F" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M332 157c9-18 24-32 43-43" fill="none" stroke="#174E45" stroke-width="6" stroke-linecap="round"/>
+</svg>

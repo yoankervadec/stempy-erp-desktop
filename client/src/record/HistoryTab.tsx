@@ -8,8 +8,7 @@ import type {
   Id,
   MaskedChange,
   MetaField,
-  MetaResource,
-  ScreenField
+  MetaResource
 } from '../api/types'
 import { isMaskedChange } from '../api/types'
 import { formatInstant, formatValue } from '../platform/format'
@@ -30,7 +29,7 @@ function Entry({
   fields
 }: {
   entry: HistoryEntry
-  fields: Map<string, MetaField | ScreenField>
+  fields: Map<string, MetaField>
 }): React.JSX.Element {
   const t = useText()
   const language = useLanguage()
@@ -114,8 +113,7 @@ export function HistoryTab({
 
 /**
  * A history of changes, newest first, a page at a time. `fields` label and
- * format the changed values (an entry's own `labels` win). An answer without
- * `hasMore` (the scheduler's) may have more when its page is full.
+ * format the changed values (an entry's own `labels` win).
  */
 export function HistoryList({
   queryKey,
@@ -125,19 +123,16 @@ export function HistoryList({
   queryKey: unknown[]
   fetchPage: (page: { limit: number; offset: number }) => Promise<{
     data: HistoryEntry[]
-    page: { limit: number; offset: number; hasMore?: boolean }
+    page: { limit: number; offset: number; hasMore: boolean }
   }>
-  fields: (MetaField | ScreenField)[]
+  fields: MetaField[]
 }): React.JSX.Element {
   const t = useText()
   const history = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam }) => fetchPage({ limit: PAGE, offset: pageParam }),
     initialPageParam: 0,
-    getNextPageParam: (last) =>
-      (last.page.hasMore ?? last.data.length >= last.page.limit)
-        ? last.page.offset + last.page.limit
-        : undefined
+    getNextPageParam: (last) => (last.page.hasMore ? last.page.offset + last.page.limit : undefined)
   })
   const fields = new Map(fieldList.map((f) => [f.name, f]))
 

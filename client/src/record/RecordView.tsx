@@ -43,6 +43,8 @@ import { ErrorAlert } from '../shell/ErrorAlert'
 import { ChildList } from './ChildList'
 import { CollectionGrid } from './CollectionGrid'
 import { HistoryTab } from './HistoryTab'
+import { ApprovalDialog } from './ApprovalDialog'
+import { approvalAsks, isApprovalRefusal, onlyApprovalAsks, type Approval } from './approval'
 import { RecordSection } from './RecordSection'
 import { FactBoxPane } from './FactBoxPane'
 import { hasFactBoxes } from './factboxes'
@@ -61,6 +63,7 @@ import {
   createBody,
   inlineCollections,
   isNew,
+  isShown,
   patchBody,
   isEmptyLine,
   placeErrors,
@@ -179,6 +182,8 @@ function RecordEditor({
   const [deleting, setDeleting] = useState(false)
   const [action, setAction] = useState<{ action: MetaAction; confirm: string | null } | null>(null)
   const [printing, setPrinting] = useState(false)
+  /** A save refused for approval only: what asks too much, for the PIN dialog. */
+  const [asks, setAsks] = useState<FieldError[] | null>(null)
   const [tab, setTab] = useState<string | null>('details')
 
   const headerFields = sectionFields(resource)
@@ -274,11 +279,14 @@ function RecordEditor({
    * Not a check of the rules (the server makes them on save): only when to try.
    */
   function readyToCreate(values: FormValues): boolean {
-    const required = headerFields.filter((f) => f.required && canEditField(base, f))
+    const required = headerFields.filter(
+      (f) => f.required && canEditField(base, f) && isShown(resource, f, values)
+    )
     if (required.some((f) => toWire(f, values[f.name]) === null)) return false
     if (inline.length > 0) {
       const latest = calcRef.current
-      if (!latest || latest.errors.length > 0) return false
+      // Approval asks only: worth trying, the refusal opens the PIN dialog.
+      if (!latest || !onlyApprovalAsks(latest.errors)) return false
     }
     return true
   }
@@ -315,8 +323,12 @@ function RecordEditor({
     queryClient.setQueryData(recordQueryKey(resource, id), row)
   }
 
-  /** One save of what the form holds now. Answers whether nothing is left unsaved. */
-  async function saveOnce(): Promise<boolean> {
+  /**
+   * One save of what the form holds now. Answers whether nothing is left unsaved.
+   * With an approval, the same body with a supervisor's PIN (sent even though the
+   * body was refused); a refusal of the approval itself is thrown to its dialog.
+   */
+  async function saveOnce(approval?: Approval): Promise<boolean> {
     const sent = structuredClone(form.getValues())
     let body: Record<string, unknown>
     if (creating) {
@@ -329,7 +341,8 @@ function RecordEditor({
       body = p.body
     }
     const key = JSON.stringify(body)
-    if (key === refused.current) return false
+    if (!approval && key === refused.current) return false
+    if (approval) body = { ...body, approval }
     setSaving(true)
     try {
       if (creating) {
@@ -348,8 +361,11 @@ function RecordEditor({
       setRefusedNow(false)
       setError(null)
       setGeneralErrors([])
+      setAsks(null)
       return true
     } catch (e) {
+      if (approval && isApprovalRefusal(e)) throw e
+      setAsks(approvalAsks(e))
       refused.current = key
       setRefusedNow(true)
       form.clearErrors()
@@ -381,6 +397,18 @@ function RecordEditor({
   useEffect(() => {
     if (saveRef) saveRef.current = save
   })
+
+  /** The PIN dialog's Approve: after any save in flight, the same save with the approval. */
+  async function approve(approval: Approval): Promise<void> {
+    if (inFlight.current) await inFlight.current
+    const run = saveOnce(approval)
+    inFlight.current = run.finally(() => {
+      inFlight.current = null
+    })
+    await run
+    // A change made while it was sent: saved as usual.
+    if (again.current) void save()
+  }
 
   /**
    * Quick entry (NAV): Enter in a header field moves to the next field worth
@@ -664,7 +692,9 @@ function RecordEditor({
         {resource.layout.sections.map((section) => {
           const parts = sectionParts(section)
           const fieldsOf = (list: string[]): MetaField[] =>
-            list.map((name) => headerFields.find((f) => f.name === name)).filter((f) => !!f)
+            list
+              .map((name) => headerFields.find((f) => f.name === name))
+              .filter((f) => !!f && isShown(resource, f, values)) as MetaField[]
           const fields = fieldsOf(section.fields)
           if (fields.length === 0) return null
           const additional = fieldsOf(parts.additional)
@@ -853,6 +883,14 @@ function RecordEditor({
       >
         {t('deleteBody', { name: titleText || resource.labelOne })}
       </ConfirmDialog>
+      {asks && (
+        <ApprovalDialog
+          resource={resource}
+          asks={asks}
+          onApprove={approve}
+          onCancel={() => setAsks(null)}
+        />
+      )}
       {printing && id != null && (
         <PrintDialog resource={resource} id={id} title={title} onClose={() => setPrinting(false)} />
       )}

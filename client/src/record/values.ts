@@ -104,6 +104,18 @@ function fieldByName(resource: MetaResource, name: string): MetaField | undefine
   return resource.fields.find((f) => f.name === name)
 }
 
+/**
+ * Whether a header field is shown, and sent, with these form values: always,
+ * unless its `visibleWhen` names a field whose value is not one of its values.
+ */
+export function isShown(resource: MetaResource, f: MetaField, values: FormValues): boolean {
+  const when = f.visibleWhen
+  if (!when) return true
+  const control = fieldByName(resource, when.field)
+  const value = control ? toWire(control, values[when.field]) : values[when.field]
+  return when.values.some((v) => same(v, value))
+}
+
 /** The header fields the form shows: every section's fields, in order. */
 export function sectionFields(resource: MetaResource): MetaField[] {
   const out: MetaField[] = []
@@ -225,7 +237,7 @@ export function createBody(
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {}
   for (const f of sectionFields(resource)) {
-    if (!canEditField(row, f)) continue
+    if (!canEditField(row, f) || !isShown(resource, f, values)) continue
     const w = toWire(f, values[f.name])
     if (w !== null) body[f.name] = w
   }
@@ -250,7 +262,8 @@ export function patchBody(
   if (resource.versionField) body[resource.versionField] = row[resource.versionField]
   let changed = false
   for (const f of sectionFields(resource)) {
-    if (!canEditField(row, f)) continue
+    // Hidden by visibleWhen: left out, the server clears it when its condition goes.
+    if (!canEditField(row, f) || !isShown(resource, f, values)) continue
     const w = toWire(f, values[f.name])
     if (!same(w, row[f.name])) {
       body[f.name] = w
