@@ -23,7 +23,8 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "npm run build && electron-builder --mac",
-    "release:mac": "sh scripts/release-mac.sh"
+    "release:mac": "sh scripts/release-mac.sh",
+    "icons": "electron scripts/make-icons.cjs"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
