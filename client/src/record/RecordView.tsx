@@ -234,9 +234,16 @@ function RecordEditor({
     queryClient.setQueryData(recordQueryKey(resource, id), row)
   }
 
-  /** Lists show the change; the record's history has a new entry. */
+  /**
+   * Lists show the change; the record's history has a new entry. Collections of
+   * another resource are read again too: a save or an action may add to them (a
+   * schedule's Run now queues a run; a primary barcode moves).
+   */
   function changed(): void {
     void queryClient.invalidateQueries({ queryKey: ['list', resource.key] })
+    for (const c of resource.layout.collections) {
+      if (c.source) void queryClient.invalidateQueries({ queryKey: ['list', c.source.resource] })
+    }
     void queryClient.invalidateQueries({ queryKey: ['history', resource.key] })
     void queryClient.invalidateQueries({ queryKey: ['ref-options', resource.key] })
   }
