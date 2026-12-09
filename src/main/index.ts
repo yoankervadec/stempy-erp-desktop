@@ -2,7 +2,7 @@ import { app, dialog, ipcMain, shell, BrowserWindow, net, protocol } from 'elect
 import { join, normalize, relative, isAbsolute } from 'path'
 import { pathToFileURL } from 'url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import icon from '../../resources/icon.png?asset'
+import icon from '../../resources/icon.svg?asset'
 import { IPC, isWindowPath, type WindowKind } from '../shared/bridge'
 import {
   copyDiagnostics,

@@ -89,6 +89,18 @@ const TEXTS = {
   userNo: { fr: "Code d'utilisateur", en: 'User number' },
   password: { fr: 'Mot de passe', en: 'Password' },
   changePassword: { fr: 'Changer le mot de passe', en: 'Change password' },
+  myPin: { fr: 'Mon NIP', en: 'My PIN' },
+  myPinHint: {
+    fr: "Votre NIP sert à approuver ce qui dépasse la limite d'un autre utilisateur.",
+    en: "Your PIN approves what is above another user's limit."
+  },
+  newPin: { fr: 'Nouveau NIP', en: 'New PIN' },
+  confirmNewPin: { fr: 'Confirmer le nouveau NIP', en: 'Confirm the new PIN' },
+  pinsDiffer: { fr: 'Les deux NIP ne sont pas identiques', en: 'The two PINs are not the same' },
+  setPin: { fr: 'Enregistrer le NIP', en: 'Save PIN' },
+  removePin: { fr: 'Retirer le NIP', en: 'Remove PIN' },
+  pinSaved: { fr: 'NIP enregistré', en: 'PIN saved' },
+  pinRemoved: { fr: 'NIP retiré', en: 'PIN removed' },
   currentPassword: { fr: 'Mot de passe actuel', en: 'Current password' },
   newPassword: { fr: 'Nouveau mot de passe', en: 'New password' },
   confirmNewPassword: {
@@ -235,6 +247,15 @@ const TEXTS = {
     en: 'This record changed since you opened it. Reload it, or keep your changes to save them over the new version.'
   },
   reload: { fr: 'Recharger', en: 'Reload' },
+  approvalTitle: { fr: 'Approbation requise', en: 'Approval required' },
+  approvalLimit: {
+    fr: '{value} demandé : votre limite est {limit}',
+    en: '{value} asked: your limit is {limit}'
+  },
+  approverUserNo: { fr: 'Code du superviseur', en: "Supervisor's user number" },
+  pin: { fr: 'NIP', en: 'PIN' },
+  approve: { fr: 'Approuver', en: 'Approve' },
+  lineNo: { fr: 'Ligne {n}', en: 'Line {n}' },
   keepMine: { fr: 'Garder mes modifications', en: 'Keep my changes' },
   saveFirst: {
     fr: "Enregistrez ou annulez vos modifications d'abord",

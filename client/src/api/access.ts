@@ -24,6 +24,18 @@ export async function changeOwnPassword(body: ChangePasswordRequest): Promise<vo
   await call({ method: 'POST', path: '/auth/me/password', body })
 }
 
+/**
+ * PUT /auth/me/pin: the user's own PIN, to approve what is above someone else's
+ * limit. `pin` null removes it. 422 pin: INVALID_FORMAT, currentPassword:
+ * WRONG_PASSWORD (throttled like a password change).
+ */
+export async function setOwnPin(body: {
+  currentPassword: string
+  pin: string | null
+}): Promise<void> {
+  await call({ method: 'PUT', path: '/auth/me/pin', body })
+}
+
 /** The request's company's members, by user number. `path` is the member screen's. */
 export async function listMembers(path: string): Promise<Member[]> {
   return (await callJson<{ data: Member[] }>({ method: 'GET', path })).data

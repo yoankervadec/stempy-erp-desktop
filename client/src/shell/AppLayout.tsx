@@ -27,6 +27,7 @@ import { useText } from '../platform/useText'
 import { UnsavedGuardHost } from './UnsavedGuardHost'
 import classes from './AppLayout.module.css'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
+import { MyPinDialog } from './MyPinDialog'
 import { CommandBar } from './CommandBar'
 import { CustomizeMenu } from './CustomizeMenu'
 import { openHelp } from '../platform/help'
@@ -109,11 +110,13 @@ function WorkDateIndicator({ onOpen }: { onOpen: () => void }): React.JSX.Elemen
 
 function UserMenu({
   onChangePassword,
+  onMyPin,
   onDisplay,
   onWorkDate,
   onTimeZone
 }: {
   onChangePassword: () => void
+  onMyPin: () => void
   onDisplay: () => void
   onWorkDate: () => void
   onTimeZone: () => void
@@ -149,6 +152,7 @@ function UserMenu({
         <Menu.Item onClick={onWorkDate}>{t('setWorkDate')}</Menu.Item>
         <Menu.Item onClick={onDisplay}>{t('display')}</Menu.Item>
         <Menu.Item onClick={onChangePassword}>{t('changePassword')}</Menu.Item>
+        <Menu.Item onClick={onMyPin}>{t('myPin')}</Menu.Item>
         <Menu.Item color="red" onClick={() => logout()}>
           {t('signOut')}
         </Menu.Item>
@@ -362,6 +366,7 @@ function MainLayout(): React.JSX.Element {
   const [commands] = useState(() => new CommandStore())
   const [customizing, setCustomizing] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [settingPin, setSettingPin] = useState(false)
   const [displaying, setDisplaying] = useState(false)
   const [settingWorkDate, setSettingWorkDate] = useState(false)
   const [settingTimeZone, setSettingTimeZone] = useState(false)
@@ -476,6 +481,7 @@ function MainLayout(): React.JSX.Element {
     },
     { id: 'app:customizeMenu', label: t('customizeMenu'), run: customize },
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
+    { id: 'app:myPin', label: t('myPin'), run: () => setSettingPin(true) },
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
     { id: 'app:workDate', label: t('setWorkDate'), run: () => setSettingWorkDate(true) },
     { id: 'app:timeZone', label: t('timeZoneMenu'), run: () => setSettingTimeZone(true) },
@@ -543,6 +549,7 @@ function MainLayout(): React.JSX.Element {
                 <CompanyMenu />
                 <UserMenu
                   onChangePassword={() => setChangingPassword(true)}
+                  onMyPin={() => setSettingPin(true)}
                   onDisplay={() => setDisplaying(true)}
                   onWorkDate={() => setSettingWorkDate(true)}
                   onTimeZone={() => setSettingTimeZone(true)}
@@ -571,6 +578,7 @@ function MainLayout(): React.JSX.Element {
         </AppShell>
         <CustomizeMenu opened={customizing} onClose={() => setCustomizing(false)} />
         {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
+        {settingPin && <MyPinDialog onClose={() => setSettingPin(false)} />}
         {displaying && <DisplayDialog onClose={() => setDisplaying(false)} />}
         {settingWorkDate && <WorkDateDialog onClose={() => setSettingWorkDate(false)} />}
         {settingTimeZone && <TimeZoneDialog onClose={() => setSettingTimeZone(false)} />}
