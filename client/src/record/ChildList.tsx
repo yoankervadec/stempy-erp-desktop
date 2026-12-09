@@ -68,7 +68,7 @@ export function ChildList({
 
   if (!child) return null
   return (
-    <div>
+    <div data-collection={c.name}>
       <Title order={5} mb={4}>
         {c.label}
       </Title>

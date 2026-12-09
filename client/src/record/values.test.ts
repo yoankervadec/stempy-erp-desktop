@@ -4,6 +4,7 @@ import {
   createBody,
   formPath,
   isEmptyLine,
+  isShown,
   patchBody,
   toFormValues,
   toInput,
@@ -117,5 +118,56 @@ describe('isEmptyLine', () => {
 describe('formPath', () => {
   it('turns the server path into the form path', () => {
     expect(formPath('lines[2].quantity')).toBe('lines.2.quantity')
+  })
+})
+
+describe('visibleWhen', () => {
+  const kind = field('scheduleType', 'enum', {
+    values: [
+      { value: 'CRON', label: 'Cron' },
+      { value: 'INTERVAL', label: 'Interval' }
+    ]
+  })
+  const cron = field('cronExpression', 'string', {
+    visibleWhen: { field: 'scheduleType', values: ['CRON'] }
+  })
+  const every = field('interval', 'string', {
+    visibleWhen: { field: 'scheduleType', values: ['INTERVAL'] }
+  })
+  const base = documentResource([kind, cron, every], [])
+  const schedule = { ...base, layout: { ...base.layout, collections: [] } }
+  const stored = storedRow({
+    version: 3,
+    scheduleType: 'CRON',
+    cronExpression: '0 4 * * *',
+    interval: null
+  })
+
+  it('shows a field only while its condition holds', () => {
+    expect(isShown(schedule, cron, { scheduleType: 'CRON' })).toBe(true)
+    expect(isShown(schedule, cron, { scheduleType: 'INTERVAL' })).toBe(false)
+    expect(isShown(schedule, cron, { scheduleType: null })).toBe(false)
+    expect(isShown(schedule, kind, {})).toBe(true)
+  })
+
+  it('leaves the hidden field out of an update: the server clears it', () => {
+    const values = {
+      ...toFormValues(schedule, stored),
+      scheduleType: 'INTERVAL',
+      interval: 'PT15M'
+    }
+    expect(patchBody(schedule, stored, values).body).toEqual({
+      version: 3,
+      scheduleType: 'INTERVAL',
+      interval: 'PT15M'
+    })
+  })
+
+  it('leaves the hidden field out of a create', () => {
+    const values = { scheduleType: 'INTERVAL', interval: 'PT1H', cronExpression: '0 4 * * *' }
+    expect(createBody(schedule, newRow(), values)).toEqual({
+      scheduleType: 'INTERVAL',
+      interval: 'PT1H'
+    })
   })
 })

@@ -61,6 +61,7 @@ import {
   createBody,
   inlineCollections,
   isNew,
+  isShown,
   patchBody,
   isEmptyLine,
   placeErrors,
@@ -274,7 +275,9 @@ function RecordEditor({
    * Not a check of the rules (the server makes them on save): only when to try.
    */
   function readyToCreate(values: FormValues): boolean {
-    const required = headerFields.filter((f) => f.required && canEditField(base, f))
+    const required = headerFields.filter(
+      (f) => f.required && canEditField(base, f) && isShown(resource, f, values)
+    )
     if (required.some((f) => toWire(f, values[f.name]) === null)) return false
     if (inline.length > 0) {
       const latest = calcRef.current
@@ -664,7 +667,9 @@ function RecordEditor({
         {resource.layout.sections.map((section) => {
           const parts = sectionParts(section)
           const fieldsOf = (list: string[]): MetaField[] =>
-            list.map((name) => headerFields.find((f) => f.name === name)).filter((f) => !!f)
+            list
+              .map((name) => headerFields.find((f) => f.name === name))
+              .filter((f) => !!f && isShown(resource, f, values)) as MetaField[]
           const fields = fieldsOf(section.fields)
           if (fields.length === 0) return null
           const additional = fieldsOf(parts.additional)
