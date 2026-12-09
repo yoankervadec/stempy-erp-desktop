@@ -7,6 +7,8 @@ import { defineConfig } from '@playwright/test'
  */
 export default defineConfig({
   testDir: '.',
+  // Half a setup (a user without a password, a misspelt variable) fails the run.
+  globalSetup: './globalSetup.ts',
   // One app at a time: they share the server, its session and its data.
   workers: 1,
   fullyParallel: false,
