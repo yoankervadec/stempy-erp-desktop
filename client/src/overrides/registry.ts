@@ -12,6 +12,9 @@ import { SchedulePreviewPanel } from './SchedulePreviewPanel'
  * nearly empty: every entry needs a comment saying why the generic screen
  * does not do.
  *
+ * Pickers that take a code (a product's barcode) are in codeLookup.ts, apart:
+ * ReferencePicker reads them, and this file imports screens that use it.
+ *
  * Planned: glJournalEntry record (manual entry form; can.create is false and
  * its body names accounts by accountNo, lines by debit / credit, see
  * API_GUIDE section 9).

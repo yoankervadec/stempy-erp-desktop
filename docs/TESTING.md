@@ -113,6 +113,11 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   too low) kept in the dialog, the supervisor's PIN saving it as the approver. It
   deletes the draft and disables both users. Each run spends one of the 5 wrong PINs
   the server allows per user number in 15 minutes.
+- `e2e/scanning.spec.ts` writes (`STEMPY_E2E_WRITE=1`): a throwaway barcode on the
+  first enabled product and a draft invoice, both deleted afterwards. Typed as a
+  scanner does (the code and Enter at once) into new lines: a barcode and a product
+  number in lower case pick the product and Enter goes on; an unknown code shows the
+  server's message and stays, selected.
 - `e2e/diagnostics.spec.ts` is read-only (one GET on a path the server lacks):
   "Copy Diagnostics" from the command bar and the Help menu, and the log file
   (sign-in and requests in it, never the password).

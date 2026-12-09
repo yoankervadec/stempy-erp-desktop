@@ -705,6 +705,21 @@ export interface Kpi {
 // Rows and records (API_GUIDE section 5, ARCHITECTURE 23.9, 23.10)
 // ---------------------------------------------------------------------------
 
+/**
+ * GET /masterdata/products/lookup?code=: what a scanned or typed code is, by
+ * barcode then product number (API_GUIDE section 5). 404 NOT_FOUND when nothing.
+ */
+export interface ProductCodeMatch {
+  productId: Id
+  productNo: string
+  name: string
+  isEnabled: boolean
+  /** Decimal: units per scan (a case's barcode); 1 for a product number. */
+  quantity: Decimal
+  /** The barcode matched, or null when the code was a product number. */
+  barcode: string | null
+}
+
 /** The name of a referenced record, so lists show names instead of ids. */
 export interface RefTitle {
   id: Id

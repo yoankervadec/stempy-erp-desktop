@@ -65,6 +65,8 @@ update it as items land or plans change.
 - [ ] Changing one's time zone (user menu > Time zone): every window reloads and
       shows moments in the new zone; the company's `timeZone` picker on its card
       (the e2e tests do not write either).
+- [ ] A real barcode scanner (keyboard wedge) in a product picker: a line per scan, on
+      macOS and Windows (the e2e tests type as one does).
 - [ ] "Open in Excel" from a list (the e2e tests do not open Excel).
 - [ ] Printing on a real printer from the PDF preview window.
 - [ ] Report indentation and bold headings with real data (the dev chart has no

@@ -1,13 +1,16 @@
 import { Select, type SelectProps } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
+import { notifications } from '@mantine/notifications'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ApiError } from '../api/client'
 import { queryList } from '../api/query'
 import { recordQueryKey } from '../api/records'
 import { useText } from '../platform/useText'
 import { useRecordStack } from '../record/recordStackContext'
 import type { RefTitle, ResourceKey, Row } from '../api/types'
 import { useResource } from '../platform/meta'
+import { codeLookups } from '../overrides/codeLookup'
 
 const PAGE = 20
 /** The "+ New ..." option's value: never an id. */
@@ -46,10 +49,23 @@ export interface ReferencePickerProps extends Omit<
   allowCreate?: boolean
 }
 
+/** The message of a failed code lookup, with its request id unless the code is just unknown. */
+function lookupError(e: unknown): string {
+  if (!(e instanceof ApiError)) return String(e)
+  return e.code === 'NOT_FOUND' || !e.requestId ? e.message : `${e.message} (${e.requestId})`
+}
+
 /**
  * Picks one record of another resource, searched on the server (QUERY with
  * "search"), named by its title and subtitle. A target that isn't searchable
  * lists its first rows in its own order.
+ *
+ * A target with a code lookup (overrides/codeLookup.ts: products) also takes a
+ * code: Enter on typed text the user did not arrow through asks the server what
+ * it names (a barcode, a product number) and picks that. A scanner types the
+ * code and Enter faster than the search runs, so the options are never trusted
+ * then. Once picked, the Enter goes on to the field's own handlers (quick
+ * entry: the next field or cell), as a typed value's would.
  */
 export function ReferencePicker({
   resource: key,
@@ -67,6 +83,12 @@ export function ReferencePicker({
   const [search, setSearch] = useState('')
   const [debounced] = useDebouncedValue(search, 250)
   const [picked, setPicked] = useState<RefTitle | null>(selected ?? null)
+  // Controlled, so a code picked by Enter can close it (the option click does otherwise).
+  const [opened, setOpened] = useState(false)
+  const codeLookup = codeLookups[key]
+  /** The user moved through the options since typing: Enter picks the highlighted one. */
+  const navigated = useRef(false)
+  const looking = useRef(false)
   // While the input shows the picked option's label, it is not a search.
   const term = picked && debounced === optionLabel(picked) ? '' : debounced.trim()
 
@@ -95,9 +117,57 @@ export function ReferencePicker({
         (selected?.id === value ? selected : null))
   if (current && !refs.some((r) => r.id === current.id)) refs.unshift(current)
 
+  /** Enter on a typed code: resolved by the server, before the options see the key. */
+  const onKeyDownCapture = (e: React.KeyboardEvent<HTMLElement>): void => {
+    if (!codeLookup) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') navigated.current = true
+    if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    const code = search.trim()
+    if (navigated.current || code === '' || (current && search === optionLabel(current))) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (looking.current) return
+    looking.current = true
+    const input = e.target as HTMLInputElement
+    codeLookup(code)
+      .then((ref) => {
+        setPicked(ref)
+        setSearch(optionLabel(ref))
+        setOpened(false)
+        onChange(ref.id, ref)
+        // Once the dropdown is closed: the Enter the field's own handlers expect.
+        // Only `key` is set, so the options (which read `code`) ignore it.
+        setTimeout(() => {
+          if (document.activeElement === input) {
+            input.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+            )
+          }
+        }, 0)
+      })
+      .catch((err: unknown) => {
+        notifications.show({ color: 'red', message: lookupError(err) })
+        // The next scan replaces it.
+        input.select()
+      })
+      .finally(() => {
+        looking.current = false
+      })
+  }
+
   return (
     <Select
       {...props}
+      onKeyDownCapture={onKeyDownCapture}
+      dropdownOpened={opened}
+      onDropdownOpen={() => {
+        setOpened(true)
+        props.onDropdownOpen?.()
+      }}
+      onDropdownClose={() => {
+        setOpened(false)
+        props.onDropdownClose?.()
+      }}
       searchable
       clearable={props.clearable ?? !props.required}
       data={[
@@ -110,7 +180,10 @@ export function ReferencePicker({
       {...(target?.searchable ? { filter: ({ options }) => options } : {})}
       value={value == null ? null : String(value)}
       searchValue={search}
-      onSearchChange={setSearch}
+      onSearchChange={(text) => {
+        navigated.current = false
+        setSearch(text)
+      }}
       onChange={(v) => {
         if (v === NEW_OPTION) {
           // The value stays as it was until the new record exists.
