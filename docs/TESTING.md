@@ -52,6 +52,10 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - They launch the built app and sign in against the server the build points at
   (`MAIN_VITE_SERVER_URL` in `.env`). Without credentials, or with the server
   unreachable, every test is skipped, never failed.
+- Half a setup fails the whole run before any test (`e2e/globalSetup.ts`): a user
+  without a password or the other way round, `STEMPY_E2E_WRITE` other than `1` or
+  without credentials, and any `STEMPY_` variable the tests do not read (a typo
+  such as `STEMPY_2E2_PASSWORD` would otherwise skip nearly everything and pass).
 - `e2e/smoke.spec.ts` is read-only: sign-in and menu, a list with selection and
   copy, a record and a stacked reference, a report with totals in its currency, a
   report param's picker, back / forward, a pasted deep link. It needs the dev data (customers, invoices, GL postings).
