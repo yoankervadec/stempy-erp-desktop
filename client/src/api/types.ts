@@ -364,6 +364,13 @@ export interface MetaField extends TypedInput {
    * clears the hidden one itself.
    */
   visibleWhen?: { field: string; values: unknown[] }
+  /**
+   * A string field naming a record by one of its fields (a reason code): the
+   * same picker as a param's, with fixed-value conditions only. The value stays
+   * a plain string the server checks on save. Absent when the caller cannot read
+   * the target (keep the text box).
+   */
+  lookup?: ParamLookup
 }
 
 /** An action's or a report's parameter: the dialog's or the report form's input. */
@@ -709,7 +716,8 @@ export interface RefTitle {
 
 /** What one record allows now: permissions and its state combined. */
 export interface RecordMeta {
-  can: { update: boolean; delete: boolean }
+  /** print: this record prints now (the resource prints, the permission, its state). */
+  can: { update: boolean; delete: boolean; print: boolean }
   /** Fields its state freezes; "*" means all. */
   locked: string[]
   /** Record actions that apply now, with the confirmation already worded (null: none). */

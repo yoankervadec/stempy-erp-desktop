@@ -16,6 +16,7 @@ import { useRecordStack } from '../record/recordStackContext'
 import { useDrillDown } from '../platform/useDrillDown'
 import { toWire } from '../record/values'
 import { LookupInput } from './LookupInput'
+import { lookupWhere as lookupWhereOf } from './paramLookup'
 import { ReferencePicker } from './ReferencePicker'
 
 /** An arrow out of a box: open the record a reference names. */
@@ -260,7 +261,8 @@ export function FieldInput({
           <LookupInput
             {...common}
             lookup={field.lookup}
-            where={lookupWhere}
+            // A field's lookup has fixed conditions only, so no form values are needed.
+            where={lookupWhere ?? lookupWhereOf(field.lookup, [], {})}
             value={(value as string) ?? ''}
             onChange={onChange}
             maxLength={field.maxLength}
