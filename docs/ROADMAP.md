@@ -7,8 +7,10 @@ update it as items land or plans change.
 
 How the app handles things, not business features. Decided 2026-12-11 to do these
 next, one session each, before new business screens. Each is cheaper now than once
-there are more screens, more installs and real data. Order: 3 next (decided 2026-12-11, 2
-waits), then 4, both before the POS. 1, error boundaries, is done.
+there are more screens, more installs and real data. 1 (error boundaries) is done. 3 and 4 are decided and
+wait on the server (Server asks: Workstations, Session restore, PIN sign-in); their
+client side is built when those land. 2 waits (decided 2026-12-11); 5 to 8 need no
+server.
 
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
@@ -45,9 +47,8 @@ waits), then 4, both before the POS. 1, error boundaries, is done.
         changed. The server's lifetime stands (8 h idle, 7 days at most): it mostly
         spares a sign-in after an update, a crash or a reopen during the day. At launch:
         the stored token, then `GET /auth/session` ("Session restore" in Server asks)
-        for the user and companies; a 401 shows the sign-in form. Buildable before the
-        ask by keeping the non-secret session info beside the token and checking it with
-        `GET /auth/me`; the ask then replaces the copy.
+        for the user and companies; a 401 shows the sign-in form. Decided 2026-12-11
+        to wait for the ask rather than keep a copy of the session info meanwhile.
       - **Cashiers switch by PIN** on a register: a PIN signs in to a **full session**
         (what the user's roles allow, as a password would), but only from a paired,
         enabled workstation that is a register ("PIN sign-in" in Server asks). The
