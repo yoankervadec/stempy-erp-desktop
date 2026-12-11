@@ -6,7 +6,7 @@ import { grid, launch, MOD, needsServer } from './app'
  * ledger, a ledger line its journal entry, its source document column the
  * invoice; an invoice's Navigate opens its journal entries; a journal entry's
  * source no. opens its document; a figure opens a filtered list. Read-only.
- * Needs the dev data: posted invoices (account 1100 in 2026).
+ * Needs the dev data: posted invoices (receivables account 1200, as the ca-accounts setup profile gives it, in 2026).
  */
 needsServer()
 
@@ -40,17 +40,17 @@ const rows = (p: Page): ReturnType<Page['locator']> => grid(p).locator('tbody tr
 test('a trial balance row opens the account ledger for the same dates', async () => {
   await openLink(page, '/reports/glTrialBalance?from=2026-01-01&to=2026-12-31')
   await expect(page.locator('h1').first()).toHaveText(/Trial balance/)
-  const row = rows(page).filter({ hasText: '1100' }).first()
+  const row = rows(page).filter({ hasText: '1200' }).first()
   await row.locator('td').first().locator('span').first().click()
   await expect(page.locator('h1').first()).toHaveText(/Account ledger/)
-  await expect(page.getByLabel('Account no.', { exact: true })).toHaveValue('1100')
+  await expect(page.getByLabel('Account no.', { exact: true })).toHaveValue('1200')
   await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-01-01')
   await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-12-31')
   await expect(rows(page).first()).toBeVisible()
 })
 
 test('a ledger line opens its journal entry, and its source document the invoice', async () => {
-  await openLink(page, '/reports/glAccountLedger?accountNo=1100&from=2026-01-01&to=2026-12-31')
+  await openLink(page, '/reports/glAccountLedger?accountNo=1200&from=2026-01-01&to=2026-12-31')
   await expect(page.locator('h1').first()).toHaveText(/Account ledger/)
   const line = rows(page).filter({ hasText: 'INV-' }).first()
   await line.dblclick()

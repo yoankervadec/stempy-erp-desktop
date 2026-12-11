@@ -35,7 +35,14 @@ test('a list: rows from the server, selection and copy as a table', async () => 
 
 test('a record opens in a modal; a reference opens over it; Escape closes one', async () => {
   await goTo(page, 'Sales invoices')
-  await grid(page).locator('tbody tr').first().locator('td').first().locator('span').click()
+  // A numbered invoice: a draft has no number yet, so nothing to click in its first cell.
+  await grid(page)
+    .locator('tbody tr', { hasText: /INV-\d+/ })
+    .first()
+    .locator('td')
+    .first()
+    .locator('span')
+    .click()
   const modals = page.locator('section.mantine-Modal-content')
   await expect(modals).toHaveCount(1)
   await page.getByRole('button', { name: 'Open record' }).first().click()
@@ -64,7 +71,7 @@ test("a report's account is picked from the accounts that aren't headings", asyn
   await account.fill('1')
   const options = page.getByRole('option')
   await expect(options.first()).toBeVisible()
-  // An option reads "1100 Receivables"; picking it puts the number in the param.
+  // An option reads "1010 Bank"; picking it puts the number in the param.
   const shown = await options.first().innerText()
   await options.first().click()
   await expect(account).not.toHaveValue('1')

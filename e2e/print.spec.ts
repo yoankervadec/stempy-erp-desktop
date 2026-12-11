@@ -75,7 +75,14 @@ test('a list saves as a PDF', async () => {
 
 test('an invoice prints in the language chosen, in the preview window', async () => {
   await goTo(page, 'Sales invoices')
-  await grid(page).locator('tbody tr').first().locator('td').first().locator('span').click()
+  // A numbered invoice: a draft has no number yet, so nothing to click in its first cell.
+  await grid(page)
+    .locator('tbody tr', { hasText: /INV-\d+/ })
+    .first()
+    .locator('td')
+    .first()
+    .locator('span')
+    .click()
   await page.getByRole('button', { name: 'Print...', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Print' })
   await dialog.getByText('Français').click()

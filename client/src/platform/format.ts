@@ -53,7 +53,12 @@ function formatDecimal(
 ): string {
   const digits = f.scale ?? 2
   const s = String(value)
-  const fractions = { minimumFractionDigits: digits, maximumFractionDigits: digits }
+  // At least the field's scale, and never fewer than the value's own significant
+  // decimals: a stored "9.975000" under a scale of 2 is 9.975, not 9.98.
+  const fractions = {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: Math.min(20, Math.max(digits, significantDecimals(s)))
+  }
   if (f.format === 'percent') {
     // 5.25 means 5.25 %.
     return new Intl.NumberFormat(locale(language), {
@@ -67,6 +72,12 @@ function formatDecimal(
     ...fractions,
     ...(currency ? { style: 'currency', currency } : {})
   }).format(s as Intl.StringNumericLiteral)
+}
+
+/** The decimals of a decimal string up to its last non-zero one: "9.975000" has 3. */
+function significantDecimals(s: string): number {
+  const m = /\.(\d*?)0*$/.exec(s)
+  return m ? m[1].length : 0
 }
 
 /** "2027-04-01" as a calendar date: read and written in UTC, so no time zone shifts it. */

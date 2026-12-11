@@ -220,7 +220,17 @@ function RecordEditor({
   }, [])
 
   const patch = creating ? null : patchBody(resource, base, values)
-  const dirty = creating ? form.formState.isDirty : !!patch?.changed
+  // A new record is changed once what it would send differs from what it opened
+  // with: an empty line the lines grid keeps at the end is never sent, so it
+  // changes nothing (react-hook-form's isDirty would count it).
+  const opened = useMemo(
+    () =>
+      creating ? JSON.stringify(createBody(resource, base, toFormValues(resource, base))) : '',
+    [creating, resource, base]
+  )
+  const createChanged = (v: FormValues): boolean =>
+    JSON.stringify(createBody(resource, base, v)) !== opened
+  const dirty = creating ? createChanged(values) : !!patch?.changed
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
 
@@ -339,7 +349,7 @@ function RecordEditor({
     const sent = structuredClone(form.getValues())
     let body: Record<string, unknown>
     if (creating) {
-      if (!form.formState.isDirty) return true
+      if (!createChanged(sent)) return true
       if (!readyToCreate(sent)) return false
       body = createBody(resource, base, sent)
     } else {
