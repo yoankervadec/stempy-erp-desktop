@@ -7,10 +7,10 @@ update it as items land or plans change.
 
 How the app handles things, not business features. Decided 2026-12-11 to do these
 next, one session each, before new business screens. Each is cheaper now than once
-there are more screens, more installs and real data. 1 (error boundaries) is done. 3 and 4 are decided and
-wait on the server (Server asks: Workstations, Session restore, PIN sign-in); their
-client side is built when those land. 2 waits (decided 2026-12-11); 5 to 8 need no
-server.
+there are more screens, more installs and real data. 1 (error boundaries) is done.
+3 and 4 are decided and wait on the server (Server asks: Workstations, Session
+restore, PIN sign-in); their client side is built when those land. 2 waits (decided
+2026-12-11); 5 to 8 need no server.
 
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
