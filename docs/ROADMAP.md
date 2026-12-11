@@ -7,8 +7,8 @@ update it as items land or plans change.
 
 How the app handles things, not business features. Decided 2026-12-11 to do these
 next, one session each, before new business screens. Each is cheaper now than once
-there are more screens, more installs and real data. Suggested order: 2 next (1, error
-boundaries, is done), then 3 and 4 as decisions before the POS.
+there are more screens, more installs and real data. Order: 3 next (decided 2026-12-11, 2
+waits), then 4, both before the POS. 1, error boundaries, is done.
 
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
@@ -17,19 +17,31 @@ boundaries, is done), then 3 and 4 as decisions before the POS.
       answer); the client compares it with its own version and shows the same update
       screen, with the updater's "Update now" (`src/main/updater.ts`). Write the ask in
       "Server asks", then build the client side to it.
-- [ ] **3. Where settings live.** Three layers: the user's (server, `/auth/me/preferences`,
-      docs/PREFERENCES_API.md), the company's (server resources), and the machine's
-      (today only `server.json`, `src/main/serverAddress.ts`). The POS needs machine
-      settings: which store and register this is, the receipt printer, the cash drawer,
-      the customer display. Decide the machine layer (a typed file in the app's data
-      folder, read and written by the main process through the bridge, a settings
-      screen) and move `server.json` into it, before the POS adds its own files.
+- [ ] **3. Where settings live.** Decided 2026-12-11: on the server, as far as it can
+      go. Three layers: the user's (`/auth/me/preferences`, docs/PREFERENCES_API.md),
+      the company's (server resources), and each computer's, which is **also a server
+      resource**: a `workstation` row per computer (its printers, cash drawer, customer
+      display, payment terminal), drawn by the generic screens, set up centrally,
+      audited, kept when a computer is replaced. See "Workstations" in Server asks.
+      The computer keeps only what the server cannot hold:
+      - `machine.json` in the app's data folder, typed, read and written by the main
+        process only: the server address (moved from `server.json`, read once from the
+        old file then removed) and an `installId` (a random UUID made at first launch).
+      - The device keys from pairing, one per server and company, encrypted with
+        `safeStorage` (a credential: never in the renderer, never in the log or
+        diagnostics). Sent as `X-Device-Key` on that company's requests.
+      - Window positions (`window-state.json`, a cache, not a setting).
+      Client side, once the ask lands: pairing ("Pair this computer" on a workstation,
+      an override: the client adds `installId`, the host name and its version to the
+      body), "This computer" in the user menu (`GET .../current`: the paired row, or
+      none), the key dropped on `DEVICE_NOT_PAIRED`. The local file can be built now,
+      before the ask.
 - [ ] **4. Session model.** The token is only in memory (CLAUDE.md, Security), so every
       launch signs in again. Decide "stay signed in" (the token in the OS keychain with
       `safeStorage`, its lifetime the server's 7 days, cleared on sign-out and on 401)
       and quick user switching by PIN for registers (the server has PINs for
       approvals: check whether it can sign in by PIN on a known register, else a server
-      ask). Settle it before the POS builds on it.
+      ask; "known" means a paired workstation, its `X-Device-Key`, item 3). Settle it before the POS builds on it.
 - [ ] **5. Field gallery.** A dev-only screen (not in production builds) drawing every
       field type, format and state from fixtures: read-only, error, server-filled hint,
       locked, required, in a header and in a lines grid, light and dark density. Today's
@@ -186,5 +198,6 @@ notes it in its `docs/CLIENT_UPDATES.md`).
 | Email a PDF | Send a printable record (`can.print`) by email from the server: e.g. `POST {path}/{id}/email { to, cc?, subject?, message?, language? }`, the PDF attached, defaults (the customer's address, a subject and message in the printout's language) from `GET {path}/{id}/email/new`; `/meta` says which resources can (`can.email`). |
 | Scan quantity | A scan into a product picker gives a `quantity` (`GET /masterdata/products/lookup`: units per scan, 12 for a case barcode, 1 for a product number), but nothing says where it goes, so the client drops it and the line is refused with `quantity: REQUIRED` until one is typed. The client must not guess a column name. Two things in `/meta`, both ignored by older clients. **1. On the target resource**, how to look a code up, so `codeLookup.ts` (the client's hard-coded route) can go: on `product`, `"codeLookup": { "path": "/masterdata/products/lookup", "param": "code", "idField": "productId", "quantityField": "quantity" }` (what to call and which keys of the answer are the record's id and the units per scan); only for callers who can read the resource, absent on resources without one. **2. On each reference field or collection column whose picker takes a scan with a quantity**, the field of the same row that receives it: `"scanQuantity": "quantity"` on `salesInvoiceLine.productId`, and on every other line that has a product and a quantity (inventory journal lines, credit notes; not price change lines, which have none). Absent: the scan's quantity is not used. **Rule to state in the docs, which the client applies as written:** the client puts the scan's quantity in that field only when the field is empty; a quantity already there (typed, or from an earlier scan) is left as is. The value is the decimal string from the answer, sent as it is; the server checks it on save as any typed quantity. Note it in `CLIENT_UPDATES.md` with the field list. |
 | Tax rate scale | `/meta` gives `taxRate.rate` `scale: 2`, but the `ca-tax` profile's `QST_9_975` is 9.975 %: the field declares no scale, so `MetaRoutes` sends `DEFAULT_SCALE` (2). The client shows it as 9.975 % anyway (a value's significant decimals are never cut, `platform/format.ts`), but a scale of 2 says that two decimals is what the field holds, and an input or a column sized by it is wrong for Quebec. **Ask:** declare `.scale(3)` on `TaxRate.RATE` (`modules/tax/TaxRate.java`), so `/meta` gives `scale: 3` and a rate shows as `9.975 %`, `5.000 %`. The rule narrows with it (ARCHITECTURE 35.6): 4 or more decimals become `422 TOO_MANY_DECIMALS`; no shipped rate has more than 3 (check `company-setup/ca-tax/tax-rates.json`). `recoverablePercent` stays at 2. Note it in `CLIENT_UPDATES.md`; the client needs no change. Worth a look at the same time: any other `percent` field holding rates with more than 2 decimals and no declared scale. |
+| Workstations | Decided 2026-12-11: a computer's settings live on the server, the computer holds only an id and a key (ROADMAP item 3). **Resource** `workstation`, company-scoped (`403 SYSTEM_COMPANY` in the SYSTEM company), e.g. `/devices/workstations`, in `/meta` like any resource (list, card, history, permissions `devices.workstation.*`), `enabledField: isEnabled`. **Fields:** `code` (string 20, unique in the company), `description`, `isEnabled`; peripherals, each optional: `receiptPrinterAddress` (host or host:port, ESC/POS over TCP, port 9100 by default), `receiptPrinterWidth` (enum: 58 / 80 mm), `cashDrawer` (enum: none, through the receipt printer), `customerDisplay` (boolean: a second window on a second screen), `paymentTerminalAddress` and `paymentTerminalId` (strings until a processor is picked; its credentials never here, see below), `labelPrinterAddress`. A store reference joins when stores exist (POS ask). **Read only, filled by the server:** `paired` (boolean), `pairedAt`, `pairedHost` (the computer's name), `pairedPlatform` (`mac` / `win`), `clientVersion`, `lastSeenAt` (updated at most every few minutes). **Pairing**, run on the computer being paired: `POST {path}/{id}/pair { installId, host, platform, clientVersion }`, permission `devices.workstation.pair`, with the row's `version`. Answers `{ deviceKey, workstation }`: `deviceKey` 256-bit random, shown this once, stored as SHA-256 (as session tokens). Pairing a paired row replaces its key (the old computer is unpaired); pairing another row from the same `installId` unpairs the first (one row per install and company). In `_meta.actions` as `pair` (label, `confirm` text naming the row, and when paired "this replaces the pairing with {pairedHost}"), no `params`: the client fills the body itself, an override. `POST {path}/{id}/unpair` (an ordinary action, from any computer): drops the key. Both audited. **Identifying:** the client sends `X-Device-Key` on that company's requests once paired. `GET {path}/current`: the row this key is paired to (with `_meta`), or `404 DEVICE_NOT_PAIRED` for no key, an unknown or a revoked one (the client then drops its key). Elsewhere a missing or wrong key is ignored; routes that will need a device (POS sale, PIN sign-in, register sessions) answer `403 DEVICE_NOT_PAIRED`. The key is a device credential, not a user's: it never signs anyone in by itself. Later (item 4, POS): PIN sign-in requires a paired, enabled workstation; posted sales, register sessions and approvals record the `workstationId`. **Payment credentials** (merchant id, API keys) stay on the server, in a company setup or a secret store, and ideally the server talks to the processor; nothing secret in a workstation's fields or `/meta`. Note it in `CLIENT_UPDATES.md` with the header, the error codes and the `pair` body. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
-| POS | Stores and registers; register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |
+| POS | Stores, and registers (a role or a reference on a `workstation`, see Workstations); register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; PIN sign-in per register; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |
