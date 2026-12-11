@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { Condition, LayoutTab, MetaResource, MetaScreen, ResourceKey, Row } from '../api/types'
 import type { FieldInputProps } from '../fields/FieldInput'
 import { TimeZoneInput } from '../fields/TimeZoneInput'
+import { JobKeyInput } from './JobKeyInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
 import { RolePermissionsPanel } from './RolePermissionsPanel'
@@ -61,11 +62,16 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
     // the regions beats a text box (UNKNOWN_TIME_ZONE). CLIENT_UPDATES 2026-12-05.
     fields: { timeZone: TimeZoneInput }
   },
-  // A schedule's next fire times are computed, not stored: no field can show
-  // them. GET {path}/{id}/preview, for company and install-wide schedules alike.
-  // CLIENT_UPDATES 2026-12-08.
-  schedule: { tabs: { preview: SchedulePreviewPanel } },
-  systemSchedule: { tabs: { preview: SchedulePreviewPanel } }
+  schedule: {
+    // A schedule's next fire times are computed, not stored: no field can show
+    // them. GET {path}/{id}/preview. CLIENT_UPDATES 2026-12-08. The install-wide
+    // schedules are this resource in the SYSTEM company (2026-12-10).
+    tabs: { preview: SchedulePreviewPanel },
+    // jobKey's values in /meta are every job type; only those GET
+    // /scheduler/job-types returns may be scheduled in this company, and no
+    // field metadata says which. CLIENT_UPDATES 2026-12-10.
+    fields: { jobKey: JobKeyInput }
+  }
 }
 
 /**

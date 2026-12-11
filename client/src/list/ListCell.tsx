@@ -34,7 +34,10 @@ export function ListCell({ field, row }: { field: MetaField; row: Row }): React.
   }
 
   const text = formatValue(field, row[field.name], row, language)
-  const deleted = field.type === 'reference' && row._refs?.[field.name]?.deleted
+  const ref = field.type === 'reference' ? row._refs?.[field.name] : undefined
+  const deleted = !!ref?.deleted
+  // Disabled: still valid on this row, no longer offered in pickers.
+  const disabled = !deleted && !!ref?.disabled
   // A value that leads somewhere (its field's drillDown): a link to it. Ctrl / Cmd and
   // Shift+click select rows as anywhere else.
   const target = field.drillDown && text !== '' ? drill.resolve(field.drillDown, { row }) : null
@@ -52,11 +55,12 @@ export function ListCell({ field, row }: { field: MetaField; row: Row }): React.
       </span>
     )
   }
-  return deleted ? (
-    <Text span size="sm" td="line-through" c="dimmed">
-      {text}
-    </Text>
-  ) : (
-    <>{text}</>
-  )
+  if (deleted || disabled) {
+    return (
+      <Text span size="sm" td={deleted ? 'line-through' : undefined} c="dimmed">
+        {text}
+      </Text>
+    )
+  }
+  return <>{text}</>
 }

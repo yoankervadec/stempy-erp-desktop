@@ -8,7 +8,8 @@ import {
   patchBody,
   toFormValues,
   toInput,
-  toWire
+  toWire,
+  trimDecimal
 } from './values'
 
 const qty = field('quantity', 'decimal', { scale: 4 })
@@ -23,6 +24,15 @@ describe('toInput / toWire', () => {
   it('keeps decimals as strings and accepts a comma', () => {
     expect(toInput(qty, '2.5000')).toBe('2.5000')
     expect(toWire(qty, '2,5')).toBe('2.5')
+  })
+  it('drops zeros past the scale, never other digits', () => {
+    // Percentages are stored with 6 decimals and shown at their field's scale.
+    expect(toInput(field('discountPercent', 'decimal', { scale: 2 }), '15.000000')).toBe('15.00')
+    expect(trimDecimal('15.250000', 2)).toBe('15.25')
+    expect(trimDecimal('15.123400', 2)).toBe('15.1234')
+    expect(trimDecimal('-3.000', 0)).toBe('-3')
+    expect(trimDecimal('7', 2)).toBe('7')
+    expect(trimDecimal('15.000000', undefined)).toBe('15.000000')
   })
   it('turns empty text into null', () => {
     expect(toWire(note, '')).toBeNull()

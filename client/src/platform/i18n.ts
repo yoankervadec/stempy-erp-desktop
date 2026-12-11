@@ -117,6 +117,8 @@ const TEXTS = {
   },
   chooseCompany: { fr: 'Choisissez une entreprise', en: 'Choose a company' },
   company: { fr: 'Entreprise', en: 'Company' },
+  /** The SYSTEM company, shown apart from the working ones (install administration). */
+  administration: { fr: 'Administration', en: 'Administration' },
   language: { fr: 'Langue', en: 'Language' },
   languageCompanyDefault: { fr: "Celle de l'entreprise", en: "The company's" },
   languageFr: { fr: 'Français', en: 'Français' },

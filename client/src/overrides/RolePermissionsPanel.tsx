@@ -25,7 +25,8 @@ import type { RecordPanelProps } from './registry'
 
 /**
  * The permissions a role gives: every declared permission, ticked when the
- * role has it. Saved by itself shortly after each tick (the whole set, with the
+ * role has it, listed under its resource (the catalogue's `group`), a
+ * resource's field permissions (which hide fields, named in `fields`) last. Saved by itself shortly after each tick (the whole set, with the
  * version its read gave), so it never mixes with the role's form. Whether the
  * user may give a permission is the server's call (403 CANNOT_GRANT names the
  * missing ones): a refused set stays ticked, with the error, until changed or
@@ -99,9 +100,11 @@ export function RolePermissionsPanel({
     ? rows.filter(
         (p) =>
           p.name.toLowerCase().includes(needle) ||
+          (p.group ?? '').toLowerCase().includes(needle) ||
           (p.description ?? '').toLowerCase().includes(needle)
       )
     : rows
+  const groups = byGroup(shown)
 
   if (role.isError || declared.isError) {
     return (
@@ -213,29 +216,45 @@ export function RolePermissionsPanel({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {shown.map((p) => (
-            <Table.Tr key={p.name}>
-              <Table.Td>
-                <Checkbox
-                  size="xs"
-                  aria-label={p.name}
-                  checked={allPermissions || selected.has(p.name)}
-                  disabled={!canEdit}
-                  onChange={(e) => toggle(p.name, e.currentTarget.checked)}
-                />
-              </Table.Td>
-              <Table.Td>
-                <Text size="xs" ff="monospace">
-                  {p.name}
-                </Text>
-              </Table.Td>
-              <Table.Td>
-                <Text size="xs" c={p.declared ? undefined : 'red'}>
-                  {p.declared ? p.description : t('permissionNotDeclared')}
-                </Text>
-              </Table.Td>
-            </Table.Tr>
-          ))}
+          {groups.map(([group, permissions]) => [
+            group !== '' && (
+              <Table.Tr key={`group:${group}`}>
+                <Table.Td colSpan={3} bg="var(--mantine-color-gray-1)">
+                  <Text size="xs" fw={700} ff="monospace">
+                    {group}
+                  </Text>
+                </Table.Td>
+              </Table.Tr>
+            ),
+            ...permissions.map((p) => (
+              <Table.Tr key={p.name}>
+                <Table.Td>
+                  <Checkbox
+                    size="xs"
+                    aria-label={p.name}
+                    checked={allPermissions || selected.has(p.name)}
+                    disabled={!canEdit}
+                    onChange={(e) => toggle(p.name, e.currentTarget.checked)}
+                  />
+                </Table.Td>
+                <Table.Td>
+                  <Text size="xs" ff="monospace">
+                    {p.name}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="xs" c={p.declared ? undefined : 'red'}>
+                    {p.declared ? p.description : t('permissionNotDeclared')}
+                  </Text>
+                  {p.field && p.fields && p.fields.length > 0 && (
+                    <Text size="xs" c="dimmed" ff="monospace">
+                      {p.fields.join(', ')}
+                    </Text>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))
+          ])}
           {shown.length === 0 && (
             <Table.Tr>
               <Table.Td colSpan={3}>
@@ -249,4 +268,28 @@ export function RolePermissionsPanel({
       </Table>
     </Stack>
   )
+}
+
+/**
+ * The permissions by resource, in the catalogue's order of first appearance;
+ * within one, the action permissions first, then the field ones. Without a
+ * group (an older server, or a stored permission no longer declared): one
+ * unnamed group, last.
+ */
+function byGroup(rows: PermissionView[]): [string, PermissionView[]][] {
+  const out = new Map<string, PermissionView[]>()
+  for (const p of rows) {
+    const key = p.group ?? ''
+    const list = out.get(key)
+    if (list) list.push(p)
+    else out.set(key, [p])
+  }
+  const named = [...out].filter(([g]) => g !== '')
+  const rest = out.get('')
+  const sorted = (list: PermissionView[]): PermissionView[] =>
+    [...list].sort((a, b) => Number(!!a.field) - Number(!!b.field))
+  return [
+    ...named.map(([g, list]): [string, PermissionView[]] => [g, sorted(list)]),
+    ...(rest ? [['', rest] as [string, PermissionView[]]] : [])
+  ]
 }

@@ -106,7 +106,8 @@ export interface SessionInfo {
     language: LanguageChoice
     timeZone: TimeZoneChoice
   }
-  companies: { id: number; code: string; description: string | null }[]
+  /** isSystem: the SYSTEM company, for administration only, not a working company (absent on an older server). */
+  companies: { id: number; code: string; description: string | null; isSystem?: boolean }[]
   defaultCompanyId: number | null
   /** Sent as X-Company-Id. Null until one is chosen (several companies, no default). */
   companyId: number | null

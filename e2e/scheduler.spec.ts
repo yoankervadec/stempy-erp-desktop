@@ -2,12 +2,13 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { grid, launch, MOD, needsServer } from './app'
 
 /**
- * The scheduler as generic resources (CLIENT_UPDATES 2026-12-08): schedules
- * and system schedules on the generic list and record, `visibleWhen` on the
- * timing fields, the `preview` custom tab, the `runNow` action. Needs the
- * server's own install-wide schedules and a user with scheduler.system.manage
- * (the dev U1). Reads only, except with STEMPY_E2E_WRITE=1: a run of "Purge
- * dead sessions" (housekeeping).
+ * The scheduler as generic resources (CLIENT_UPDATES 2026-12-08): schedules on
+ * the generic list and record, `visibleWhen` on the timing fields, the `preview`
+ * custom tab, the `runNow` action. The install-wide schedules are the `schedule`
+ * resource in the SYSTEM company (2026-12-10), so the user (the dev U1) must be
+ * a member of it with scheduler.schedule.manage, and of a working company.
+ * Reads only, except with STEMPY_E2E_WRITE=1: a run of "Purge dead sessions"
+ * (housekeeping).
  */
 needsServer()
 
@@ -24,11 +25,18 @@ test.afterAll(async () => {
 const modal = (p: Page): Locator => p.locator('section.mantine-Modal-content').last()
 const field = (p: Page, name: string): Locator => modal(p).locator(`[data-field="${name}"]`)
 
-async function openLink(p: Page, route: string): Promise<void> {
-  const company = await p.evaluate(async () => {
+/** Opens a route in the SYSTEM company (install-wide schedules) or in a working one. */
+async function openLink(p: Page, route: string, system = false): Promise<void> {
+  const company = await p.evaluate(async (system) => {
     const info = await window.stempy.session.get()
-    return info?.companies.find((c) => c.id === info.companyId)?.code
-  })
+    const current = info?.companies.find((c) => c.id === info.companyId)
+    if (!system && current && !current.isSystem) return current.code
+    return info?.companies.find((c) => !!c.isSystem === system)?.code
+  }, system)
+  expect(
+    company,
+    system ? 'U1 is not a member of the SYSTEM company' : 'no working company'
+  ).toBeTruthy()
   await app.evaluate(
     async ({ clipboard }, link) => clipboard.writeText(link),
     `stempy://${company}${route}`
@@ -40,15 +48,15 @@ async function openLink(p: Page, route: string): Promise<void> {
 /** The install-wide schedule of that name, open in its record. */
 async function openSystemSchedule(p: Page, name: string): Promise<void> {
   const filter = encodeURIComponent(JSON.stringify([{ field: 'name', op: 'equals', value: name }]))
-  await openLink(p, `/r/systemSchedule?filter=${filter}`)
-  await expect(p.locator('h1').first()).toHaveText(/System scheduled jobs/)
+  await openLink(p, `/r/schedule?filter=${filter}`, true)
+  await expect(p.locator('h1').first()).toHaveText(/Scheduled jobs/)
   await grid(p).locator('tbody tr').first().locator('td').first().locator('span').first().click()
   await expect(field(p, 'name').locator('input')).toHaveValue(name)
 }
 
-test('the system schedules are a generic list, their jobs named', async () => {
-  await openLink(page, '/r/systemSchedule')
-  await expect(page.locator('h1').first()).toHaveText(/System scheduled jobs/)
+test('the install-wide schedules are a generic list, their jobs named', async () => {
+  await openLink(page, '/r/schedule', true)
+  await expect(page.locator('h1').first()).toHaveText(/Scheduled jobs/)
   const row = grid(page).locator('tbody tr', { hasText: 'Prune audit log' })
   // The job by its name in the user's language, not its key.
   await expect(row).toContainText('Delete old audit entries')

@@ -96,6 +96,11 @@ export function ReferencePicker({
     queryKey: ['ref-options', key, target?.searchable ? term : ''],
     queryFn: () =>
       queryList(target!, {
+        // Disabled rows are not offered anew (422 DISABLED); one already chosen
+        // stays shown as the current value. ARCHITECTURE 35.5.
+        ...(target!.enabledField
+          ? { where: { field: target!.enabledField, op: 'equals', value: true } }
+          : {}),
         sort: target!.defaultSort,
         page: { limit: PAGE },
         ...(target!.searchable && term ? { search: term.slice(0, 100) } : {})

@@ -105,6 +105,12 @@ export interface CompanySummary {
   id: Id
   code: string
   description: string | null
+  /**
+   * The SYSTEM company (id 1): install administration only (users, access,
+   * install-wide schedules). Not a working company: shown apart. Absent on an
+   * older server. CLIENT_UPDATES 2026-12-10.
+   */
+  isSystem?: boolean
 }
 
 export interface LoginResponse {
@@ -122,7 +128,10 @@ export interface LoginResponse {
     timeZone?: string | null
   }
   companies: CompanySummary[]
-  /** Null when the user has several companies and no default: send X-Company-Id. */
+  /**
+   * Null when the user has several companies and no default: send X-Company-Id.
+   * The server prefers the user's only working company over the SYSTEM one.
+   */
   defaultCompanyId: Id | null
   /** The effective language for the default company. */
   language: Language
@@ -170,6 +179,21 @@ export interface PermissionView {
   description: string | null
   /** False: still stored on a role, but the code no longer declares it (sending it back is UNKNOWN_PERMISSION). */
   declared: boolean
+  /** The resource it belongs to ("masterdata.product"); absent on an older server. */
+  group?: string
+  /** A field permission: it hides fields rather than allowing an action. */
+  field?: boolean
+  /** What a field permission hides, as entity.field ("product.unitCost"); [] for the others. */
+  fields?: string[]
+}
+
+/** GET /scheduler/job-types: a bare array, the job types the request's company may schedule. */
+export interface JobTypeView {
+  key: string
+  /** English, as the code declares it; the jobKey field's values carry the translated names. */
+  description: string
+  scope: string
+  permission: string | null
 }
 
 /** A role as a member lists it. */
@@ -184,6 +208,8 @@ export type OverrideEffect = 'GRANT' | 'DENY'
 
 /** GET /access/members ({ data: Member[] }) and /access/members/{userId}: access to the request's company. */
 export interface Member {
+  /** The company this membership is in (assign-role and copy-access answer for several). */
+  companyId?: Id
   userId: Id
   userNo: string
   name: string
@@ -438,6 +464,11 @@ export interface MetaResource {
   defaultSort: SortKey[]
   /** QUERY "search" works. */
   searchable: boolean
+  /**
+   * The flag a picker of this resource narrows on (only rows where it is true);
+   * lists still show every row. Null or absent: no such flag. ARCHITECTURE 35.5.
+   */
+  enabledField?: string | null
   fields: MetaField[]
   layout: RecordLayout
   /** Only those the caller holds the permission for. */
@@ -727,6 +758,8 @@ export interface RefTitle {
   subtitle?: string | null
   /** The target was soft-deleted; it keeps its name. */
   deleted?: boolean
+  /** The target is disabled (isEnabled false): still valid where it is, not offered anew. */
+  disabled?: boolean
 }
 
 /** What one record allows now: permissions and its state combined. */
