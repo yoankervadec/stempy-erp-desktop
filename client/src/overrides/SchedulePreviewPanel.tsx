@@ -18,7 +18,7 @@ interface SchedulePreview {
 }
 
 /**
- * A schedule's next runs (the `preview` tab of `schedule` and `systemSchedule`):
+ * A schedule's next runs (the `preview` tab of `schedule`, install-wide ones included):
  * each fire time in the user's time zone (`at`) and in the schedule's own
  * (`local`, where a cron is evaluated). Of the stored schedule: it is read
  * again whenever the record's version moves. The words are the tab's.

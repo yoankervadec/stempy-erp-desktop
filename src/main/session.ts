@@ -55,9 +55,15 @@ function isLoginBody(body: unknown): body is LoginBody {
   return !!b && typeof b.token === 'string' && !!b.user && Array.isArray(b.companies)
 }
 
-/** The company a fresh session acts in: the default, else the only one, else none yet. */
+/**
+ * The company a fresh session acts in: the default, else the only working one
+ * (the SYSTEM company is for administration, chosen on purpose), else the only
+ * one, else none yet.
+ */
 function initialCompany(body: LoginBody): number | null {
   if (body.defaultCompanyId != null) return body.defaultCompanyId
+  const working = body.companies.filter((c) => !c.isSystem)
+  if (working.length === 1) return working[0].id
   return body.companies.length === 1 ? body.companies[0].id : null
 }
 

@@ -73,12 +73,14 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/sections.spec.ts` is read-only: on a posted invoice, "Show more" and "Show less"
   in Bill to, the Posting section collapsed (its status in the heading, remembered on
   the next invoice) and opened again. It leaves the user's preference as it found it.
-- `e2e/scheduler.spec.ts` reads the system schedules on the generic list, shows a
+- `e2e/scheduler.spec.ts` reads the install-wide schedules (the `schedule` resource in
+  the SYSTEM company) on the generic list, shows a
   cron schedule without its interval field (`visibleWhen`), its next runs on the
   `preview` tab, and a new schedule switched to an interval (nothing created,
   discarded). With `STEMPY_E2E_WRITE=1` it also runs "Purge dead sessions" with
   Run now (its confirmation first) and finds the run by hand in the run history.
-  Needs the server's install-wide schedules and `scheduler.system.manage`.
+  Needs the user to be a member of the SYSTEM company with `scheduler.schedule.manage`,
+  and of a working company.
 - `e2e/numbering.spec.ts` is read-only: the series on the generic list (document
   types named), a used series' pattern locked, its counters and the "Set the next
   number" action. Needs the customers' series CA, used.

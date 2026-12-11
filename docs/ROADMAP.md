@@ -27,6 +27,14 @@ update it as items land or plans change.
         `open-url` event on macOS, the second-instance argv on Windows) so a link
         clicked in an email opens the app on that page. Needs a packaged build.
   - [ ] Links in the first column of copied HTML tables.
+- [ ] **Administration: create a company** (CLIENT_UPDATES 2026-12-11, API_GUIDE 12b). In
+      the SYSTEM company only (plain routes, not `/meta` resources): the setup profiles to
+      offer (`GET /system/setup-profiles`, `base` always applied), `POST /system/companies`,
+      `POST /system/companies/{id}/apply-profiles` (show what it skipped), then
+      `assign-role` for its first administrator. The session's company list comes from the
+      login, so a new company shows after signing in again unless the server adds a route.
+- [ ] **Access across companies** in the members screen: `POST /access/users/{id}/assign-role`
+      (one role in several companies) and `copy-access` (API_GUIDE 12, "Across companies").
 - [ ] **Row selection in the document lines grid** (copy some lines, not all).
 - [ ] **Relative dates in report date params** (`t`, `cm`, `cy`, as in list filters),
       so a saved parameter set like "this month" stays current.
@@ -74,6 +82,11 @@ update it as items land or plans change.
 - [ ] Printing on a real printer from the PDF preview window.
 - [ ] Report indentation and bold headings with real data (the dev chart has no
       heading accounts).
+- [ ] Against the server's foundation baseline (2026-12-11): the SYSTEM company as
+      "Administration" (login picker, header menu; only users and scheduling there), a
+      schedule's job list narrowed in each company, pickers leaving disabled rows out and
+      lists dimming them, percentages shown at their scale, the role editor grouped by
+      resource with the cost field permission, and the new tax screens.
 
 ## Later: follow the server modules
 

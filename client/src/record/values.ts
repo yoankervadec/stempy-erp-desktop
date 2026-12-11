@@ -26,11 +26,25 @@ export interface FormLine extends FormValues {
 
 type Typed = MetaField | MetaParam
 
+/**
+ * A stored decimal as the input shows it: zeros past the field's scale dropped
+ * ("15.000000" at scale 2 is "15.00"; percentages are stored with 6 decimals).
+ * Only zeros: a value with more significant digits is shown whole.
+ */
+export function trimDecimal(s: string, scale: number | undefined): string {
+  if (scale === undefined) return s
+  const m = /^(-?\d+)\.(\d*?)(0*)$/.exec(s)
+  if (!m || m[2].length > scale) return m ? `${m[1]}.${m[2]}` : s
+  const frac = (m[2] + m[3]).slice(0, scale)
+  return frac === '' ? m[1] : `${m[1]}.${frac}`
+}
+
 export function toInput(f: Typed, wire: unknown): unknown {
   switch (f.type) {
+    case 'decimal':
+      return wire === null || wire === undefined ? '' : trimDecimal(String(wire), f.scale)
     case 'string':
     case 'integer':
-    case 'decimal':
     case 'date':
       return wire === null || wire === undefined ? '' : String(wire)
     case 'timestamp':

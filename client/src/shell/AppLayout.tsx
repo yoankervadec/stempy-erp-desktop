@@ -57,10 +57,19 @@ function CompanyMenu(): React.JSX.Element | null {
   const { setCompany } = useSession()
   const router = useRouter()
   const current = info.companies.find((c) => c.id === info.companyId)
+  // The SYSTEM company is administration, not a working company: named so, and listed apart.
+  const name = current?.isSystem ? t('administration') : current?.code
+  const working = info.companies.filter((c) => !c.isSystem)
+  const system = info.companies.find((c) => c.isSystem)
+  const switchTo = async (id: number): Promise<void> => {
+    // The open screen showed the other company's records. Kept there (unsaved
+    // changes the user chose to keep): no switch.
+    if (await leaveTo(router, '/')) await setCompany(id)
+  }
   if (info.companies.length < 2) {
     return current ? (
       <Text size="sm" className={classes.headerText}>
-        {current.code}
+        {name}
       </Text>
     ) : null
   }
@@ -68,25 +77,32 @@ function CompanyMenu(): React.JSX.Element | null {
     <Menu position="bottom-end">
       <Menu.Target>
         <Button variant="subtle" className={classes.headerButton} title={t('company')}>
-          {current?.code}
+          {name}
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Label>{t('company')}</Menu.Label>
-        {info.companies.map((c) => (
+        {working.map((c) => (
           <Menu.Item
             key={c.id}
             disabled={c.id === info.companyId}
-            onClick={async () => {
-              // The open screen showed the other company's records. Kept there (unsaved
-              // changes the user chose to keep): no switch.
-              if (await leaveTo(router, '/')) await setCompany(c.id)
-            }}
+            onClick={() => void switchTo(c.id)}
           >
             {c.code}
             {c.description ? ` - ${c.description}` : ''}
           </Menu.Item>
         ))}
+        {system && (
+          <>
+            {working.length > 0 && <Menu.Divider />}
+            <Menu.Item
+              disabled={system.id === info.companyId}
+              onClick={() => void switchTo(system.id)}
+            >
+              {t('administration')}
+            </Menu.Item>
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   )
