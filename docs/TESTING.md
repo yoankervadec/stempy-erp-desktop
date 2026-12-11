@@ -136,6 +136,11 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   on a company without a logo.
 - `e2e/autosave.spec.ts` writes: it changes the first customer's Contact and
   puts it back (two history entries more). Only with `STEMPY_E2E_WRITE=1`.
+- `e2e/crash.spec.ts` is read-only: the error boundaries (`shell/ErrorBoundary.tsx`).
+  It forces a failure with `window.stempyFaults = ['<scope>']` (`platform/faults.ts`):
+  the boundary with that scope throws when it next draws. Scopes: `tab:<resource>.<tab>`
+  (a record's tab), `record:<resource>` (a record's form), `recordModal:<resource>`
+  (the modal itself), `window` (everything). Pages use the router's error component.
 - On a failure, `test-results/` holds what the page showed (git-ignored).
 - What they cannot see: native window chrome (traffic lights, the Windows
   buttons) and the macOS menu bar. Check those by hand.

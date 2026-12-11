@@ -10,6 +10,7 @@ import { useUnsavedGuard } from '../platform/unsaved'
 import { SaveDot } from '../shell/SaveDot'
 import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
+import { ErrorBoundary } from '../shell/ErrorBoundary'
 import { CommandLayer } from '../shell/CommandBar'
 import { ActionBar } from '../shell/Page'
 import { recordModalSize } from './modalSize'
@@ -158,7 +159,10 @@ export function RecordModal({
                 <ActionBar groups={actions} />
               </Group>
             )}
-            {body}
+            {/* A failing form leaves the modal's frame: its title, Escape, the close button. */}
+            <ErrorBoundary scope={`record:${resource.key}`} kind="record" resetKey={id}>
+              {body}
+            </ErrorBoundary>
           </Modal>
         )}
       />

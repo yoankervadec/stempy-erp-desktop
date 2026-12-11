@@ -322,6 +322,46 @@ const TEXTS = {
     fr: 'Diagnostics copiés. Collez-les dans votre message au soutien.',
     en: 'Diagnostics copied. Paste them into your message to support.'
   },
+  // A render error caught by an error boundary (shell/ErrorBoundary.tsx): one of the
+  // crash.* titles at random, then the plain words.
+  'crash.1': {
+    fr: 'Oups, cette partie a trébuché sur ses lacets.',
+    en: 'Oops, this part tripped over its own shoelaces.'
+  },
+  'crash.2': {
+    fr: "Un lutin s'est glissé dans le grand livre.",
+    en: 'A gremlin got into the ledger.'
+  },
+  'crash.3': {
+    fr: 'Ça ne balance pas. Pas du tout, même.',
+    en: "This doesn't balance. Not even close."
+  },
+  'crash.4': {
+    fr: 'Cet écran a pris une pause café imprévue.',
+    en: 'This screen took an unscheduled coffee break.'
+  },
+  'crash.5': {
+    fr: 'Débit, crédit... et un bogue.',
+    en: 'Debit, credit... and a bug.'
+  },
+  'crash.6': {
+    fr: "Ce n'était pas censé arriver.",
+    en: "Well, that wasn't supposed to happen."
+  },
+  crashBody: {
+    fr: "Une erreur inattendue s'est produite ici. Le reste de l'application fonctionne toujours.",
+    en: 'Something unexpected went wrong here. The rest of the application still works.'
+  },
+  crashBodyRecord: {
+    fr: "Une erreur inattendue s'est produite dans cette fiche. Les modifications déjà enregistrées sont sauvegardées.",
+    en: 'Something unexpected went wrong in this record. Changes already saved are safe.'
+  },
+  crashBodyWindow: {
+    fr: "Une erreur inattendue s'est produite dans cette fenêtre. Rechargez-la pour continuer.",
+    en: 'Something unexpected went wrong in this window. Reload it to carry on.'
+  },
+  tryAgain: { fr: 'Réessayer', en: 'Try again' },
+  reloadWindow: { fr: 'Recharger la fenêtre', en: 'Reload the window' },
   openInNewWindow: { fr: 'Ouvrir dans une nouvelle fenêtre', en: 'Open in a new window' },
   openTableWindow: {
     fr: 'Ouvrir la table dans sa propre fenêtre',
