@@ -42,6 +42,7 @@ import type { ActionGroups, PageAction } from '../shell/Page'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import { ChildList } from './ChildList'
 import { CollectionGrid } from './CollectionGrid'
+import { ErrorBoundary } from '../shell/ErrorBoundary'
 import { HistoryTab } from './HistoryTab'
 import { ApprovalDialog } from './ApprovalDialog'
 import { approvalAsks, isApprovalRefusal, onlyApprovalAsks, type Approval } from './approval'
@@ -853,20 +854,23 @@ function RecordEditor({
             const Panel = x.custom ? overrides[resource.key]?.tabs?.[x.name] : undefined
             return (
               <Tabs.Panel key={x.name} value={x.name}>
-                {Panel ? (
-                  <Panel
-                    resource={resource}
-                    tab={x}
-                    record={base}
-                    dirty={dirty}
-                    onChanged={() => {
-                      changed()
-                      if (id != null) void getRecord(resource, id).then(rebase, failed)
-                    }}
-                  />
-                ) : (
-                  <HistoryTab resource={resource} id={id!} />
-                )}
+                {/* A failing tab leaves the record and its other tabs usable. */}
+                <ErrorBoundary scope={`tab:${resource.key}.${x.name}`} resetKey={id}>
+                  {Panel ? (
+                    <Panel
+                      resource={resource}
+                      tab={x}
+                      record={base}
+                      dirty={dirty}
+                      onChanged={() => {
+                        changed()
+                        if (id != null) void getRecord(resource, id).then(rebase, failed)
+                      }}
+                    />
+                  ) : (
+                    <HistoryTab resource={resource} id={id!} />
+                  )}
+                </ErrorBoundary>
               </Tabs.Panel>
             )
           })}

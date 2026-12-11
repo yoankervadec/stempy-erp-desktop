@@ -7,17 +7,9 @@ update it as items land or plans change.
 
 How the app handles things, not business features. Decided 2026-12-11 to do these
 next, one session each, before new business screens. Each is cheaper now than once
-there are more screens, more installs and real data. Suggested order: 1 and 2 first
-(small, they protect everything after), then 3 and 4 as decisions before the POS.
+there are more screens, more installs and real data. Suggested order: 2 next (1, error
+boundaries, is done), then 3 and 4 as decisions before the POS.
 
-- [ ] **1. Error boundaries.** Nothing catches a render error today: no React error
-      boundary, no TanStack Router `errorComponent`, so one bad value from the server
-      blanks the window (or shows the router's bare English default). Add one boundary
-      per page, per record modal (`record/RecordStack.tsx`) and per custom tab
-      (`overrides/registry.ts` panels): the error, its request id when there is one,
-      "Copy Diagnostics" (`platform/diagnostics.ts`), the rest of the app still usable.
-      Log it to the main process log. Its texts are client chrome (`platform/i18n.ts`).
-      An e2e test that forces a panel to throw.
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
       nothing says "this server needs client 1.0.3 or later" without one. Server ask: a

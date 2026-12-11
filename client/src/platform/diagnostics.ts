@@ -51,6 +51,21 @@ export function errorNote(error: unknown): string {
   return String(error)
 }
 
+/**
+ * Logs a render error (React's onCaughtError / onUncaughtError): console.error
+ * reaches the main process log (src/main/diagnostics.ts, watchWindow). The
+ * component stack says where; the last lines go into "Copy Diagnostics".
+ */
+export function logRenderError(
+  caught: boolean,
+  error: unknown,
+  info: { componentStack?: string | null }
+): void {
+  const what = caught ? 'Render error (caught by a boundary)' : 'Render error (not caught)'
+  const where = (info.componentStack ?? '').trim().split('\n').slice(0, 12).join('\n')
+  console.error(`${what}: ${errorNote(error)}${where ? `\nComponents:\n${where}` : ''}`)
+}
+
 /** Copies the diagnostics, an error first when there is one, and says so. */
 export async function copyDiagnostics(copiedMessage: string, error?: unknown): Promise<void> {
   await window.stempy.diagnostics.copy(error === undefined ? undefined : errorNote(error))

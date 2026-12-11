@@ -10,12 +10,18 @@ import { ReportPage } from './screens/ReportPage'
 import { ResourcePage } from './screens/ResourcePage'
 import { ScreenPage } from './screens/ScreenPage'
 import { AppLayout } from './shell/AppLayout'
+import { PageCrash, PageNotFound, WindowCrash } from './shell/RouteCrash'
 
 /**
  * The signed-in screens. Sign-in, the company choice and loading /meta happen
  * before the router is mounted (App.tsx), so every route can rely on /meta.
  */
-const rootRoute = createRootRoute({ component: AppLayout })
+const rootRoute = createRootRoute({
+  component: AppLayout,
+  // The header itself failed: nothing of the app is left around the error.
+  errorComponent: WindowCrash,
+  notFoundComponent: PageNotFound
+})
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage })
 
@@ -71,6 +77,9 @@ const routeTree = rootRoute.addChildren([
 // every value stays text, as the server reads it, and links stay readable.
 export const router = createRouter({
   routeTree,
+  // A page that fails to draw shows the error in its place; the header, the menu and
+  // the other pages still work. Another page (or Try again) clears it.
+  defaultErrorComponent: PageCrash,
   history: createHashHistory(),
   parseSearch: (query) => Object.fromEntries(new URLSearchParams(query)),
   stringifySearch: (search) => {
