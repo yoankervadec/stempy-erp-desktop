@@ -24,18 +24,18 @@ waits), then 4, both before the POS. 1, error boundaries, is done.
       display, payment terminal), drawn by the generic screens, set up centrally,
       audited, kept when a computer is replaced. See "Workstations" in Server asks.
       The computer keeps only what the server cannot hold:
-      - `machine.json` in the app's data folder, typed, read and written by the main
-        process only: the server address (moved from `server.json`, read once from the
-        old file then removed) and an `installId` (a random UUID made at first launch).
+      - `machine.json` in the app's data folder (done 2026-12-11, `src/main/machine.ts`):
+        the server address (moved from `server.json`) and an `installId` (shown in
+        Copy Diagnostics).
       - The device keys from pairing, one per server and company, encrypted with
         `safeStorage` (a credential: never in the renderer, never in the log or
-        diagnostics). Sent as `X-Device-Key` on that company's requests.
+        diagnostics). Sent as `X-Device-Key` on that company's requests. Waits on the
+        ask: a later `machine.json` version, read by this one without loss.
       - Window positions (`window-state.json`, a cache, not a setting).
       Client side, once the ask lands: pairing ("Pair this computer" on a workstation,
       an override: the client adds `installId`, the host name and its version to the
       body), "This computer" in the user menu (`GET .../current`: the paired row, or
-      none), the key dropped on `DEVICE_NOT_PAIRED`. The local file can be built now,
-      before the ask.
+      none), the key dropped on `DEVICE_NOT_PAIRED`.
 - [ ] **4. Session model.** The token is only in memory (CLAUDE.md, Security), so every
       launch signs in again. Decide "stay signed in" (the token in the OS keychain with
       `safeStorage`, its lifetime the server's 7 days, cleared on sign-out and on 401)

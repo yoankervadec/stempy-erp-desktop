@@ -14,6 +14,7 @@ import {
 } from './diagnostics'
 import { removeOldTempFolders } from './download'
 import { log, openLog } from './log'
+import { loadMachine } from './machine'
 import { loadServer } from './server'
 import { installMenu } from './menu'
 import {
@@ -234,6 +235,7 @@ function ready(): void {
     'app',
     `started ${app.getVersion()}${app.isPackaged ? '' : ' (development)'} on ${process.platform} ${process.getSystemVersion()}`
   )
+  loadMachine()
   loadServer()
   void removeOldTempFolders()
 
