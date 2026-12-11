@@ -8,6 +8,7 @@ import { alignOf, formatValue } from '../platform/format'
 import { formatHotkey, isHotkey, LINE_DELETE_HOTKEY, LINE_INSERT_HOTKEY } from '../platform/hotkeys'
 import { useLanguage, useMeta } from '../platform/meta'
 import { useText } from '../platform/useText'
+import classes from './CollectionGrid.module.css'
 import { isCells, lookupReferences, parseTsv, pastedValue, type RefLookup } from './linePaste'
 import {
   canEditCollection,
@@ -49,8 +50,11 @@ function cellOf(target: EventTarget | null): Cell | null {
  * in place. Columns the server computes are read-only and show the last
  * /calculate answer when there is one. Footer sums add the shown values exactly.
  *
- * Keyboard, as in NAV: Up / Down move between lines (Down on the last line adds
- * one, unless that one is still empty), Enter / Shift+Enter to the next or
+ * As in NAV, an editable collection always ends with an empty line to type a new
+ * one in: once it holds something, another empty one follows. Empty lines at the
+ * end are never sent (values.ts linesBody), so this one changes nothing.
+ *
+ * Keyboard, as in NAV: Up / Down move between lines, Enter / Shift+Enter to the next or
  * previous editable cell, Ctrl+Insert / Ctrl+Delete (Cmd+Shift+Enter /
  * Cmd+Shift+Backspace on a Mac) insert a line below or remove the current one.
  * An open dropdown keeps its keys. Cells copied from a spreadsheet paste over the
@@ -164,6 +168,25 @@ export function CollectionGrid({
     insert(index + 1, blankLine())
     pendingFocus.current = { line: index + 1, col: firstEditable(index + 1) }
   }
+  // The empty line at the end: added whenever the last line holds something (the
+  // form was read, saved, or the user typed in the empty one). Once per render
+  // that needs it: an append shows in `lines` only on the next one.
+  const appendingBlank = useRef(false)
+  const lastLine = lines[lines.length - 1]
+  const endsBlank = !!lastLine && isEmptyLine(c, lastLine)
+  useEffect(() => {
+    if (!canAddRemove || endsBlank) {
+      appendingBlank.current = false
+      return
+    }
+    if (appendingBlank.current) return
+    appendingBlank.current = true
+    append(blankLine(), { shouldFocus: false })
+  })
+  /** The lines before the empty ones at the end: what is copied and summed. */
+  let filledCount = lines.length
+  while (filledCount > 0 && isEmptyLine(c, lines[filledCount - 1])) filledCount--
+
   const removeLine = (index: number, col: number): void => {
     remove(index)
     const next = Math.min(index, fields.length - 2)
@@ -285,7 +308,7 @@ export function CollectionGrid({
   const copyLines = (): void => {
     void copyTable({
       columns: c.columns.map((col) => ({ label: col.label, align: alignOf(col.type) })),
-      rows: lines.map((_, index) =>
+      rows: lines.slice(0, filledCount).map((_, index) =>
         c.columns.map((col) => {
           // As shown: an empty cell the server fills (description, price) copies its value.
           const typed = toWire(col, cellInput(index, col.name, isEditableCell(index, col)))
@@ -301,19 +324,9 @@ export function CollectionGrid({
       <Group justify="space-between" mb={4}>
         <Title order={5}>{c.label}</Title>
         <Group gap="xs">
-          {lines.length > 0 && (
+          {filledCount > 0 && (
             <Button size="xs" variant="default" onClick={copyLines}>
               {t('copyLines')}
-            </Button>
-          )}
-          {canAddRemove && (
-            <Button
-              size="xs"
-              variant="light"
-              title={formatHotkey(LINE_INSERT_HOTKEY)}
-              onClick={() => addLineAtEnd()}
-            >
-              {t('addLine')}
             </Button>
           )}
         </Group>
@@ -330,6 +343,7 @@ export function CollectionGrid({
       >
         <Table
           ref={table}
+          className={classes.lines}
           data-collection={c.name}
           onKeyDownCapture={onKeyDownCapture}
           onPaste={(e) => void onPaste(e)}
@@ -389,23 +403,26 @@ export function CollectionGrid({
                   )
                 })}
                 {canAddRemove && (
-                  <Table.Td>
-                    <ActionIcon
-                      variant="subtle"
-                      color="red"
-                      aria-label={t('removeLine')}
-                      title={`${t('removeLine')} - ${formatHotkey(LINE_DELETE_HOTKEY)}`}
-                      tabIndex={-1}
-                      onClick={() => remove(index)}
-                    >
-                      <RemoveIcon />
-                    </ActionIcon>
+                  <Table.Td className={classes.remove}>
+                    {/* The empty line at the end is where a new one is typed: nothing to remove. */}
+                    {!(index === fields.length - 1 && isEmptyLine(c, lines[index])) && (
+                      <ActionIcon
+                        variant="subtle"
+                        color="red"
+                        aria-label={t('removeLine')}
+                        title={`${t('removeLine')} - ${formatHotkey(LINE_DELETE_HOTKEY)}`}
+                        tabIndex={-1}
+                        onClick={() => remove(index)}
+                      >
+                        <RemoveIcon />
+                      </ActionIcon>
+                    )}
                   </Table.Td>
                 )}
               </Table.Tr>
             ))}
           </Table.Tbody>
-          {c.footerSums.length > 0 && fields.length > 0 && (
+          {c.footerSums.length > 0 && filledCount > 0 && (
             <Table.Tfoot>
               <Table.Tr>
                 {c.columns.map((col) => {

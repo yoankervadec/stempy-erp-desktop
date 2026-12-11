@@ -100,7 +100,28 @@ export function toWire(f: Typed, input: unknown): unknown {
   }
 }
 
-function same(a: unknown, b: unknown): boolean {
+/**
+ * A decimal string in one spelling: no leading zeros, no trailing ones, so
+ * "15.00" (the form, at the field's scale) and "15.000000" (stored) are one value.
+ * Text that isn't a decimal is left as it is.
+ */
+function canonicalDecimal(s: string): string {
+  const m = /^(-?)0*(\d+?)(?:\.(\d*?)0*)?$/.exec(s.trim())
+  if (!m) return s
+  const [, sign, int, frac] = m
+  const out = frac ? `${int}.${frac}` : int
+  return out === '0' ? out : sign + out
+}
+
+/** Whether a field's value as sent equals the stored one: decimals by value, the rest as JSON. */
+function same(f: Typed, a: unknown, b: unknown): boolean {
+  if (f.type === 'decimal' && a != null && b != null) {
+    return canonicalDecimal(String(a)) === canonicalDecimal(String(b))
+  }
+  return sameJson(a, b)
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 }
 
@@ -127,7 +148,7 @@ export function isShown(resource: MetaResource, f: MetaField, values: FormValues
   if (!when) return true
   const control = fieldByName(resource, when.field)
   const value = control ? toWire(control, values[when.field]) : values[when.field]
-  return when.values.some((v) => same(v, value))
+  return when.values.some((v) => sameJson(v, value))
 }
 
 /** The header fields the form shows: every section's fields, in order. */
@@ -229,7 +250,7 @@ function linesBody(
     for (const col of c.columns) {
       if (!canEditColumn(row, c, col)) continue
       const w = toWire(col, line[col.name])
-      if (!same(w, before[col.name])) {
+      if (!same(col, w, before[col.name])) {
         out[col.name] = w
         changed = true
       }
@@ -279,7 +300,7 @@ export function patchBody(
     // Hidden by visibleWhen: left out, the server clears it when its condition goes.
     if (!canEditField(row, f) || !isShown(resource, f, values)) continue
     const w = toWire(f, values[f.name])
-    if (!same(w, row[f.name])) {
+    if (!same(f, w, row[f.name])) {
       body[f.name] = w
       changed = true
     }

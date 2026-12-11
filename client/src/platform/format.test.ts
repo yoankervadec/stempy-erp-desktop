@@ -12,8 +12,15 @@ describe('formatDate', () => {
 describe('formatValue', () => {
   it('formats a decimal string exactly (no float rounding)', () => {
     const f = field('x', 'decimal', { scale: 2 })
-    expect(formatValue(f, '0.105', {}, 'en')).toBe('0.11')
+    expect(formatValue(f, '0.1', {}, 'en')).toBe('0.10')
     expect(formatValue(f, '12345678901234.25', {}, 'en')).toBe('12,345,678,901,234.25')
+  })
+  it('shows at least the scale, never fewer than the significant decimals', () => {
+    // A tax rate stored as 9.975000 under a scale of 2: 9.975 %, not 9.98 %.
+    const rate = field('rate', 'decimal', { scale: 2, format: 'percent' })
+    expect(formatValue(rate, '9.975000', {}, 'en')).toBe('9.975%')
+    expect(formatValue(rate, '15.000000', {}, 'en')).toBe('15.00%')
+    expect(formatValue(field('x', 'decimal', { scale: 2 }), '0.105', {}, 'en')).toBe('0.105')
   })
   it('shows money in the currency the row names, with French separators', () => {
     const f = field('t', 'decimal', { scale: 2, format: 'money', currencyField: 'currencyId' })

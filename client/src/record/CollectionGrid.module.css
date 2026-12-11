@@ -1,0 +1,45 @@
+/*
+ * A document's lines, drawn like a list (grid/DataGrid.module.css): the inputs
+ * fill their cells without a box of their own, so a row reads as plain text in
+ * the table's borders and stripes. The cell being typed in has the list's
+ * active-cell outline; a field error, a red edge.
+ */
+.lines td {
+  padding: 0;
+}
+
+.lines :global(.mantine-Input-input) {
+  border-color: transparent;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.lines :global(.mantine-Input-input):focus,
+.lines :global(.mantine-Input-input):focus-within {
+  border-color: transparent;
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.lines :global(.mantine-Input-input)[data-error] {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--mantine-color-error);
+}
+
+/* A dropdown's chevron only where the user is: the row under the mouse, the cell with the focus. */
+.lines
+  tr:not(:hover)
+  td:not(:focus-within)
+  :global(.mantine-Input-section):has(:global(.mantine-ComboboxChevron-chevron)) {
+  opacity: 0;
+}
+
+/* Checkboxes and the remove button sit in the middle of their cells. */
+.lines :global(.mantine-Checkbox-root) {
+  display: flex;
+  justify-content: center;
+}
+
+.remove :global(.mantine-ActionIcon-root) {
+  margin-inline: auto;
+}

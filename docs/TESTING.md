@@ -42,13 +42,17 @@ Shared fixtures (fields, a document resource, rows, the OS locale) are in
 ## End-to-end tests (Playwright, Electron)
 
 ```bash
-export STEMPY_E2E_USER=U1
+export STEMPY_E2E_USER=ADMIN
 export STEMPY_E2E_PASSWORD=...        # never in a file of the repository
 npm run test:e2e                      # builds, then runs e2e/
 
 STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 ```
 
+- **Sample data**: a dev database made from the setup profiles holds none. Fill the
+  working company with `python3 scripts/seed-dev-data.py [company id]` (the same
+  `STEMPY_E2E_USER` / `STEMPY_E2E_PASSWORD`, the server from `.env`): the customers,
+  products, fiscal year and invoices the tests below read. Run again, it adds nothing.
 - They launch the built app and sign in against the server the build points at
   (`MAIN_VITE_SERVER_URL` in `.env`). Without credentials, or with the server
   unreachable, every test is skipped, never failed.
@@ -65,7 +69,7 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/drilldown.spec.ts` is read-only: trial balance row to account ledger, ledger
   line to journal entry and to its source invoice, an invoice's Navigate (counted) to
   its journal entries, a journal entry's source no. to its document, a figure to the
-  list it counts. Needs posted invoices on account 1100 in 2026.
+  list it counts. Needs posted invoices on the receivables account 1200 in 2026.
 - `e2e/rolecenter.spec.ts` is read-only: a cue's count and the filtered list it
   opens (its footer counting the same total), a KPI in its currency, a cue unticked in Customize home and ticked again, a
   customer's FactBoxes (sales figures, latest invoices, "See all"). Needs open GL

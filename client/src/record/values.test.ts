@@ -115,6 +115,27 @@ describe('patchBody', () => {
     ]
     expect(patchBody(doc, stored, values).changed).toBe(false)
   })
+
+  it('compares decimals by value: zeros past the scale are no change', () => {
+    // Stored with more decimals than the field shows (percentages: 6, shown at 2).
+    const wide = storedRow({
+      id: 1,
+      version: 3,
+      customerId: 4,
+      note: null,
+      lines: [{ id: 31, productId: 9, quantity: '1.500000', lineAmount: '2.00' }]
+    })
+    const values = toFormValues(doc, wide)
+    expect((values.lines as { quantity: string }[])[0].quantity).toBe('1.5000')
+    expect(patchBody(doc, wide, values).changed).toBe(false)
+    ;(values.lines as { quantity: string }[])[0].quantity = '01.50'
+    expect(patchBody(doc, wide, values).changed).toBe(false)
+    ;(values.lines as { quantity: string }[])[0].quantity = '1.51'
+    expect(patchBody(doc, wide, values).body).toEqual({
+      version: 3,
+      lines: [{ id: 31, quantity: '1.51' }]
+    })
+  })
 })
 
 describe('isEmptyLine', () => {
