@@ -3,6 +3,62 @@
 What is left to build. Done work leaves this file (git history and the code keep it);
 update it as items land or plans change.
 
+## Next: app foundations
+
+How the app handles things, not business features. Decided 2026-12-11 to do these
+next, one session each, before new business screens. Each is cheaper now than once
+there are more screens, more installs and real data. Suggested order: 1 and 2 first
+(small, they protect everything after), then 3 and 4 as decisions before the POS.
+
+- [ ] **1. Error boundaries.** Nothing catches a render error today: no React error
+      boundary, no TanStack Router `errorComponent`, so one bad value from the server
+      blanks the window (or shows the router's bare English default). Add one boundary
+      per page, per record modal (`record/RecordStack.tsx`) and per custom tab
+      (`overrides/registry.ts` panels): the error, its request id when there is one,
+      "Copy Diagnostics" (`platform/diagnostics.ts`), the rest of the app still usable.
+      Log it to the main process log. Its texts are client chrome (`platform/i18n.ts`).
+      An e2e test that forces a panel to throw.
+- [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
+      blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
+      nothing says "this server needs client 1.0.3 or later" without one. Server ask: a
+      minimum client version (e.g. `/meta.minClientVersion`, or a header on every
+      answer); the client compares it with its own version and shows the same update
+      screen, with the updater's "Update now" (`src/main/updater.ts`). Write the ask in
+      "Server asks", then build the client side to it.
+- [ ] **3. Where settings live.** Three layers: the user's (server, `/auth/me/preferences`,
+      docs/PREFERENCES_API.md), the company's (server resources), and the machine's
+      (today only `server.json`, `src/main/serverAddress.ts`). The POS needs machine
+      settings: which store and register this is, the receipt printer, the cash drawer,
+      the customer display. Decide the machine layer (a typed file in the app's data
+      folder, read and written by the main process through the bridge, a settings
+      screen) and move `server.json` into it, before the POS adds its own files.
+- [ ] **4. Session model.** The token is only in memory (CLAUDE.md, Security), so every
+      launch signs in again. Decide "stay signed in" (the token in the OS keychain with
+      `safeStorage`, its lifetime the server's 7 days, cleared on sign-out and on 401)
+      and quick user switching by PIN for registers (the server has PINs for
+      approvals: check whether it can sign in by PIN on a known register, else a server
+      ask). Settle it before the POS builds on it.
+- [ ] **5. Field gallery.** A dev-only screen (not in production builds) drawing every
+      field type, format and state from fixtures: read-only, error, server-filled hint,
+      locked, required, in a header and in a lines grid, light and dark density. Today's
+      lines-grid restyle showed how a look spreads; the gallery makes it one place to
+      check, and gives Playwright screenshot tests (`toHaveScreenshot`) something stable
+      to compare that doesn't depend on the dev data.
+- [ ] **6. Contract check against the live server.** The types (`client/src/api/types.ts`)
+      are trusted, never checked. An e2e test that reads the live `/meta` (every company
+      the test user has, the SYSTEM one included) and fails on a field `type`, `format`,
+      layout element, action shape or screen key the client doesn't handle. The next
+      server change is then found by the test, not by hand.
+- [ ] **7. Windows.** Everything has been built and tested on macOS. Keyboard shortcuts
+      (Ctrl+Insert / Ctrl+Delete, `platform/hotkeys.ts`), the title-bar header, file
+      dialogs, printing and fonts differ on Windows. Run the e2e suite and a manual pass
+      on a Windows machine (needs one: ask) and fix what differs; note Windows specifics
+      in docs/TESTING.md.
+- [ ] **8. CI.** Lint, typecheck and unit tests run only by hand. A GitHub Actions
+      workflow on every push to `main` (and on tags, before a release build): `npm ci`,
+      `npm run lint`, `npm run typecheck`, `npm test`. The e2e tests stay local (they
+      need the LAN server).
+
 ## Decisions this rests on
 
 - **One company, several stores, always online.** No offline mode, at the POS or anywhere
