@@ -112,7 +112,7 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   the sign-in form's server and "Change server", each reason a server is refused
   (http:// on the internet, not an address, an unknown company code, no answer,
   not a Stempy server), Back, and a server that answers being kept. It leaves
-  the app on the build's server (`server.json` in the app's data folder).
+  the app on the build's server (`machine.json` in the app's data folder).
 - The build's server (`.env`) is used only until one is chosen in the app, and
   only unpackaged: a packaged app starts on the server choice.
 - `e2e/approval.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every

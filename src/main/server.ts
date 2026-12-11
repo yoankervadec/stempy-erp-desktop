@@ -1,15 +1,13 @@
-import { readFileSync } from 'node:fs'
-import { mkdir, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { app } from 'electron'
 import type { ConnectResult, ServerInfo } from '../shared/bridge'
 import { log } from './log'
+import { storedServerUrl, updateMachine } from './machine'
 import { resolveServerInput } from './serverAddress'
 
 /**
  * The server this installation talks to. One app serves every customer, each with
  * a server of its own: the user names it at first launch (a company code or an
- * address), and it is kept in the app's data folder.
+ * address), and it is kept in machine.json (machine.ts).
  *
  * Not packaged (development, e2e), .env's MAIN_VITE_SERVER_URL stands in until a
  * server is chosen; a packaged app has no built-in server.
@@ -20,21 +18,10 @@ const PROBE_TIMEOUT_MS = 10_000
 
 let current: string | null = null
 
-function file(): string {
-  return join(app.getPath('userData'), 'server.json')
-}
-
-/** Reads the chosen server. Called once at startup, before any window. */
+/** Takes the chosen server. Called once at startup, after loadMachine(), before any window. */
 export function loadServer(): void {
-  try {
-    const stored = JSON.parse(readFileSync(file(), 'utf8')) as { url?: unknown } | null
-    if (typeof stored?.url === 'string') {
-      const resolved = resolveServerInput(stored.url)
-      if ('url' in resolved) current = resolved.url
-    }
-  } catch {
-    // None chosen yet (or an unreadable file): the connect screen asks.
-  }
+  // Checked when read (machineFile.ts); none chosen yet: the connect screen asks.
+  current = storedServerUrl()
   const fromEnv = import.meta.env.MAIN_VITE_SERVER_URL
   if (!current && !app.isPackaged && fromEnv) current = fromEnv.replace(/\/+$/, '')
   log('info', 'server', current ?? 'none chosen')
@@ -93,11 +80,7 @@ export async function connect(input: string): Promise<ConnectResult> {
   }
   if (failure) return { server: null, failure, url }
 
-  const path = file()
-  await mkdir(join(path, '..'), { recursive: true })
-  // Written aside, then renamed: a crash never leaves half a file.
-  await writeFile(`${path}.tmp`, JSON.stringify({ url }), 'utf8')
-  await rename(`${path}.tmp`, path)
+  await updateMachine({ serverUrl: url })
   current = url
   log('info', 'server', `chose ${url}`)
   return { server: { url } }

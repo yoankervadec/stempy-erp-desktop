@@ -37,6 +37,7 @@ test('the command bar copies the diagnostics: app, server, session, windows, fai
   const text = await clipboardText(app)
   expect(text).toMatch(/^Stempy ERP diagnostics, \d{4}-/)
   expect(text).toMatch(/\nApp: +\S+/)
+  expect(text).toMatch(/\nInstall: +[0-9a-f-]{36}\n/)
   expect(text).toMatch(/\nServer: +http/)
   expect(text).toContain(`Session:  ${process.env.STEMPY_E2E_USER} (id `)
   expect(text).toMatch(
