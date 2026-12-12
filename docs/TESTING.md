@@ -23,7 +23,6 @@ the client's own logic, where a mistake would be silent:
 | `api/bulk.test.ts` | actions on selected rows: batches of at most `max`, the ids a bulk print left out (`X-Skipped-Ids`) |
 | `platform/drillDown.test.ts` | links: values from the row, the run or constants, `unless`, a record by its type, a report run only once its required parameters are set, a list's filter in its route |
 | `record/sections.test.ts` | field importance: additional fields behind "Show more" in the section's order, the remembered collapsed sections |
-| `record/approval.test.ts` | approvals by PIN: a save refused for approval only opens the PIN dialog (not with other errors), a refusal of the approval itself stays in it, where an ask is (a line's column and number, a header field) |
 | `screens/homeLayout.test.ts` | the Role Center as arranged: cues and KPIs hidden, cues moved within their module (kept when the server adds one), "10 000+" and uncounted cues |
 | `platform/timeZone.test.ts` | moments in the user's zone (`/auth/me`), not the machine's: wall time both ways, clock changes, a day's start, today |
 | `platform/unsaved.test.ts` | the unsaved-changes guard: saved first, asked once, given up only on yes |
@@ -115,14 +114,12 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   the app on the build's server (`machine.json` in the app's data folder).
 - The build's server (`.env`) is used only until one is chosen in the app, and
   only unpackaged: a packaged app starts on the server choice.
-- `e2e/approval.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every
-  permission: it sets up roles and users `E2E_CASHIER` (limit 5 %) and `E2E_SUPERVISOR`
-  (50 %) with their PINs and the reason code `E2E_DISC`, reused on later runs. As the
-  cashier, on a draft of its own: a reason picked from the field's lookup, a 15 %
-  invoice discount refused for approval, a wrong PIN and the cashier's own PIN (limit
-  too low) kept in the dialog, the supervisor's PIN saving it as the approver. It
-  deletes the draft and disables both users. Each run spends one of the 5 wrong PINs
-  the server allows per user number in 15 minutes.
+- `e2e/overlimit.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every
+  permission: it sets up the role and user `E2E_CASHIER` (discount limit 5 %) and the
+  reason code `E2E_DISC`, reused on later runs. As the cashier, on a draft of its own:
+  a reason picked from the field's lookup, a 15 % invoice discount refused on its field
+  (`422 OVER_LIMIT`), no dialog, nothing saved. It deletes the draft and disables the
+  user.
 - `e2e/scanning.spec.ts` writes (`STEMPY_E2E_WRITE=1`): a throwaway barcode on the
   first enabled product and a draft invoice, both deleted afterwards. Typed as a
   scanner does (the code and Enter at once) into new lines: a barcode and a product
