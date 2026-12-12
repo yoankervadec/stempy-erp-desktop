@@ -8,9 +8,9 @@ update it as items land or plans change.
 How the app handles things, not business features. Decided 2026-12-11 to do these
 next, one session each, before new business screens. Each is cheaper now than once
 there are more screens, more installs and real data. 1 (error boundaries) is done.
-3 and 4 are decided and wait on the server (Server asks: Workstations, Session
-restore, PIN sign-in); their client side is built when those land. 2 waits (decided
-2026-12-11); 5 to 8 need no server.
+3 and 4 are decided, and the server delivered what they need on 2026-12-12; their
+client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 2 waits
+(decided 2026-12-11); 5 to 8 need no server.
 
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
@@ -24,17 +24,18 @@ restore, PIN sign-in); their client side is built when those land. 2 waits (deci
       the company's (server resources), and each computer's, which is **also a server
       resource**: a `workstation` row per computer (its printers, cash drawer, customer
       display, payment terminal), drawn by the generic screens, set up centrally,
-      audited, kept when a computer is replaced. See "Workstations" in Server asks.
+      audited, kept when a computer is replaced (server: API_GUIDE 13h). Built in
+      sessions 2 and 3 of `docs/plans/2026-12-12-server-updates.md`.
       The computer keeps only what the server cannot hold:
       - `machine.json` in the app's data folder (done 2026-12-11, `src/main/machine.ts`):
         the server address (moved from `server.json`) and an `installId` (shown in
         Copy Diagnostics).
       - The device keys from pairing, one per server and company, encrypted with
         `safeStorage` (a credential: never in the renderer, never in the log or
-        diagnostics). Sent as `X-Device-Key` on that company's requests. Waits on the
-        ask: a later `machine.json` version, read by this one without loss.
+        diagnostics). Sent as `X-Device-Key` on that company's requests. In
+        `machine.json` version 2, read by this one without loss.
       - Window positions (`window-state.json`, a cache, not a setting).
-      Client side, once the ask lands: pairing ("Pair this computer" on a workstation,
+      Client side: pairing ("Pair this computer" on a workstation,
       an override: the client adds `installId`, the host name and its version to the
       body), "This computer" in the user menu (`GET .../current`: the paired row, or
       none), the key dropped on `DEVICE_NOT_PAIRED`.
@@ -42,19 +43,21 @@ restore, PIN sign-in); their client side is built when those land. 2 waits (deci
       - **Stay signed in**: a checkbox on the sign-in form, off by default. Ticked, the
         token is kept across restarts, encrypted with `safeStorage` (the OS keychain /
         DPAPI) in `session.json` beside `machine.json`, one per server; never written
-        when `safeStorage` is unavailable, never on a register (a workstation with a
-        register, item 3). Dropped on sign-out, on any 401 and when the server is
+        when `safeStorage` is unavailable. Allowed on store computers too (decided
+        2026-12-12): on a paired store workstation both the account token and the POS
+        token are kept, so a till restart keeps its cashier. Dropped on sign-out, on any
+        account 401 and when the server is
         changed. The server's lifetime stands (8 h idle, 7 days at most): it mostly
         spares a sign-in after an update, a crash or a reopen during the day. At launch:
-        the stored token, then `GET /auth/session` ("Session restore" in Server asks)
-        for the user and companies; a 401 shows the sign-in form. Decided 2026-12-11
-        to wait for the ask rather than keep a copy of the session info meanwhile.
-      - **Cashiers switch by PIN** on a register: a PIN signs in to a **full session**
-        (what the user's roles allow, as a password would), but only from a paired,
-        enabled workstation that is a register ("PIN sign-in" in Server asks). The
-        register's screen offers user number and PIN, "Switch cashier" ends the current
-        session and asks again; the sign-in form keeps the password for everywhere
-        else. Built with the POS screens, on the ask.
+        the stored token, then `GET /auth/session` (the login answer without the token)
+        for the user and companies; a 401 shows the sign-in form. Session 4 of the plan.
+      - **Employees sign in to the POS with their staff ID and PIN**, under the store
+        account (a user signed in on a paired store workstation): this opens a POS
+        session, not a user session (API_GUIDE 13i). "Switch cashier" ends it and asks
+        again. A POS-token 401 (30 min idle, the employee or workstation changed, a
+        re-pair) ends only the POS session, back to the PIN prompt; the account stays
+        signed in. Plumbing and a bare POS shell in session 5 of the plan; the sale
+        screens come later.
       - CLAUDE.md, Security, already allows the keychain for "stay signed in".
 - [ ] **5. Field gallery.** A dev-only screen (not in production builds) drawing every
       field type, format and state from fixtures: read-only, error, server-filled hint,
@@ -144,9 +147,9 @@ restore, PIN sign-in); their client side is built when those land. 2 waits (deci
 
 ## To check by hand
 
-- [ ] The approval dialog beyond `e2e/approval.spec.ts` (an invoice discount on a stored
-      draft): a line discounted in the grid, a new invoice above the limit created once
-      approved. "My PIN" in the user menu sets and removes a PIN.
+- [ ] Over the limit beyond `e2e/overlimit.spec.ts` (an invoice discount on a stored
+      draft): a line discount in the grid refused with `OVER_LIMIT` on its cell, and a
+      new invoice above the limit not created while `/calculate` reports it.
 - [ ] Changing one's time zone (user menu > Time zone): every window reloads and
       shows moments in the new zone; the company's `timeZone` picker on its card
       (the e2e tests do not write either).
@@ -184,7 +187,9 @@ Always online, several stores, macOS and Windows.
   (cash, card, gift card, store credit), change, returns with and without receipt, void,
   suspend / recall, reprint, layaway.
 - Register session screens: open with float, cash drop, close with count, X / Z report.
-- Quick cashier switch by PIN; manager override dialog (supervisor PIN for one action).
+- Employees sign in with their staff ID and PIN under the store account, "Switch
+  cashier" to the next one (plumbing in the 2026-12-12 plan); manager override dialog
+  (supervisor PIN for one action).
 - Connection lost: full-screen block with retry, never a silent queue.
 
 **Hardware (main process, both OSes)**
@@ -212,8 +217,5 @@ notes it in its `docs/CLIENT_UPDATES.md`).
 | Email a PDF | Send a printable record (`can.print`) by email from the server: e.g. `POST {path}/{id}/email { to, cc?, subject?, message?, language? }`, the PDF attached, defaults (the customer's address, a subject and message in the printout's language) from `GET {path}/{id}/email/new`; `/meta` says which resources can (`can.email`). |
 | Scan quantity | A scan into a product picker gives a `quantity` (`GET /masterdata/products/lookup`: units per scan, 12 for a case barcode, 1 for a product number), but nothing says where it goes, so the client drops it and the line is refused with `quantity: REQUIRED` until one is typed. The client must not guess a column name. Two things in `/meta`, both ignored by older clients. **1. On the target resource**, how to look a code up, so `codeLookup.ts` (the client's hard-coded route) can go: on `product`, `"codeLookup": { "path": "/masterdata/products/lookup", "param": "code", "idField": "productId", "quantityField": "quantity" }` (what to call and which keys of the answer are the record's id and the units per scan); only for callers who can read the resource, absent on resources without one. **2. On each reference field or collection column whose picker takes a scan with a quantity**, the field of the same row that receives it: `"scanQuantity": "quantity"` on `salesInvoiceLine.productId`, and on every other line that has a product and a quantity (inventory journal lines, credit notes; not price change lines, which have none). Absent: the scan's quantity is not used. **Rule to state in the docs, which the client applies as written:** the client puts the scan's quantity in that field only when the field is empty; a quantity already there (typed, or from an earlier scan) is left as is. The value is the decimal string from the answer, sent as it is; the server checks it on save as any typed quantity. Note it in `CLIENT_UPDATES.md` with the field list. |
 | Tax rate scale | `/meta` gives `taxRate.rate` `scale: 2`, but the `ca-tax` profile's `QST_9_975` is 9.975 %: the field declares no scale, so `MetaRoutes` sends `DEFAULT_SCALE` (2). The client shows it as 9.975 % anyway (a value's significant decimals are never cut, `platform/format.ts`), but a scale of 2 says that two decimals is what the field holds, and an input or a column sized by it is wrong for Quebec. **Ask:** declare `.scale(3)` on `TaxRate.RATE` (`modules/tax/TaxRate.java`), so `/meta` gives `scale: 3` and a rate shows as `9.975 %`, `5.000 %`. The rule narrows with it (ARCHITECTURE 35.6): 4 or more decimals become `422 TOO_MANY_DECIMALS`; no shipped rate has more than 3 (check `company-setup/ca-tax/tax-rates.json`). `recoverablePercent` stays at 2. Note it in `CLIENT_UPDATES.md`; the client needs no change. Worth a look at the same time: any other `percent` field holding rates with more than 2 decimals and no declared scale. |
-| Workstations | Decided 2026-12-11: a computer's settings live on the server, the computer holds only an id and a key (ROADMAP item 3). **Resource** `workstation`, company-scoped (`403 SYSTEM_COMPANY` in the SYSTEM company), e.g. `/devices/workstations`, in `/meta` like any resource (list, card, history, permissions `devices.workstation.*`), `enabledField: isEnabled`. **Fields:** `code` (string 20, unique in the company), `description`, `isEnabled`; peripherals, each optional: `receiptPrinterAddress` (host or host:port, ESC/POS over TCP, port 9100 by default), `receiptPrinterWidth` (enum: 58 / 80 mm), `cashDrawer` (enum: none, through the receipt printer), `customerDisplay` (boolean: a second window on a second screen), `paymentTerminalAddress` and `paymentTerminalId` (strings until a processor is picked; its credentials never here, see below), `labelPrinterAddress`. A store reference joins when stores exist (POS ask). **This replaces ARCHITECTURE 33.2's register pairing** (`POST /pos/registers/{id}/pair`) and its "hardware is the client's": a register gets a `workstationId` (unique: one register per workstation) and the POS checks that workstation's key instead of a register secret; the hardware's settings live on the workstation, the client still drives it. Pairing covers back-office computers too (no register). **Read only, filled by the server:** `paired` (boolean), `pairedAt`, `pairedHost` (the computer's name), `pairedPlatform` (`mac` / `win`), `clientVersion`, `lastSeenAt` (updated at most every few minutes). **Pairing**, run on the computer being paired: `POST {path}/{id}/pair { installId, host, platform, clientVersion }`, permission `devices.workstation.pair`, with the row's `version`. Answers `{ deviceKey, workstation }`: `deviceKey` 256-bit random, shown this once, stored as SHA-256 (as session tokens). Pairing a paired row replaces its key (the old computer is unpaired); pairing another row from the same `installId` unpairs the first (one row per install and company). In `_meta.actions` as `pair` (label, `confirm` text naming the row, and when paired "this replaces the pairing with {pairedHost}"), no `params`: the client fills the body itself, an override. `POST {path}/{id}/unpair` (an ordinary action, from any computer): drops the key. Both audited. **Identifying:** the client sends `X-Device-Key` on that company's requests once paired. `GET {path}/current`: the row this key is paired to (with `_meta`), or `404 DEVICE_NOT_PAIRED` for no key, an unknown or a revoked one (the client then drops its key). Elsewhere a missing or wrong key is ignored; routes that will need a device (POS sale, PIN sign-in, register sessions) answer `403 DEVICE_NOT_PAIRED`. The key is a device credential, not a user's: it never signs anyone in by itself. Later (item 4, POS): PIN sign-in requires a paired, enabled workstation; posted sales, register sessions and approvals record the `workstationId`. **Payment credentials** (merchant id, API keys) stay on the server, in a company setup or a secret store, and ideally the server talks to the processor; nothing secret in a workstation's fields or `/meta`. Note it in `CLIENT_UPDATES.md` with the header, the error codes and the `pair` body. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
-| Session restore | "Stay signed in" (ROADMAP item 4) keeps the token across restarts, but the user and the companies come only in the login answer. **Ask:** `GET /auth/session`, signed in is enough (no company): the login answer without `token`: `{ expiresAt, idleTimeoutSeconds, user, companies, defaultCompanyId, language }`, in the same shapes. A `401` for an ended session as everywhere. It also lets the client show a company added since the sign-in (12b) without signing in again. Note it in `CLIENT_UPDATES.md`. |
-| PIN sign-in | Decided 2026-12-11 (ROADMAP item 4): a cashier signs in by user number and PIN on a register, to a **full session** (the user's roles, as a password gives), and only there. **Ask:** `POST /auth/pin-login { userNo, pin }` with `X-Device-Key` (Workstations ask): answers as `POST /auth/login`. Refused unless the key is a paired, enabled workstation that has an enabled register (`403 DEVICE_NOT_PAIRED`, `403 NOT_A_REGISTER`), and unless the user may sell in that workstation's company (`pos.sale`, ARCHITECTURE 33.3), else `401 INVALID_CREDENTIALS` as for a wrong PIN (no hint which). Throttled per user number (as approvals: 5 in 15 minutes, `429 LOGIN_RATE_LIMITED`) and per workstation, so one till can't be used to try many users' PINs. The session records it was opened by PIN and on which workstation (audit, the sessions list), and starts in the workstation's company. A user without a PIN can't use it. Note it in `CLIENT_UPDATES.md`. |
-| POS | Stores, and registers (a role or a reference on a `workstation`, see Workstations); register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; PIN sign-in per register (its own ask above); manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |
+| POS | Stores, workstations and POS sign-in exist (2026-12-12). Still to come: registers (on a `workstation`); register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |

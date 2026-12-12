@@ -44,8 +44,6 @@ import { ChildList } from './ChildList'
 import { CollectionGrid } from './CollectionGrid'
 import { ErrorBoundary } from '../shell/ErrorBoundary'
 import { HistoryTab } from './HistoryTab'
-import { ApprovalDialog } from './ApprovalDialog'
-import { approvalAsks, isApprovalRefusal, onlyApprovalAsks, type Approval } from './approval'
 import { RecordSection } from './RecordSection'
 import { FactBoxPane } from './FactBoxPane'
 import { hasFactBoxes } from './factboxes'
@@ -183,8 +181,6 @@ function RecordEditor({
   const [deleting, setDeleting] = useState(false)
   const [action, setAction] = useState<{ action: MetaAction; confirm: string | null } | null>(null)
   const [printing, setPrinting] = useState(false)
-  /** A save refused for approval only: what asks too much, for the PIN dialog. */
-  const [asks, setAsks] = useState<FieldError[] | null>(null)
   const [tab, setTab] = useState<string | null>('details')
 
   const headerFields = sectionFields(resource)
@@ -303,8 +299,8 @@ function RecordEditor({
     if (required.some((f) => toWire(f, values[f.name]) === null)) return false
     if (inline.length > 0) {
       const latest = calcRef.current
-      // Approval asks only: worth trying, the refusal opens the PIN dialog.
-      if (!latest || !onlyApprovalAsks(latest.errors)) return false
+      // What /calculate already refuses (OVER_LIMIT included) is shown, not sent.
+      if (!latest || latest.errors.length > 0) return false
     }
     return true
   }
@@ -343,10 +339,8 @@ function RecordEditor({
 
   /**
    * One save of what the form holds now. Answers whether nothing is left unsaved.
-   * With an approval, the same body with a supervisor's PIN (sent even though the
-   * body was refused); a refusal of the approval itself is thrown to its dialog.
    */
-  async function saveOnce(approval?: Approval): Promise<boolean> {
+  async function saveOnce(): Promise<boolean> {
     const sent = structuredClone(form.getValues())
     let body: Record<string, unknown>
     if (creating) {
@@ -359,8 +353,7 @@ function RecordEditor({
       body = p.body
     }
     const key = JSON.stringify(body)
-    if (!approval && key === refused.current) return false
-    if (approval) body = { ...body, approval }
+    if (key === refused.current) return false
     setSaving(true)
     try {
       if (creating) {
@@ -379,11 +372,8 @@ function RecordEditor({
       setRefusedNow(false)
       setError(null)
       setGeneralErrors([])
-      setAsks(null)
       return true
     } catch (e) {
-      if (approval && isApprovalRefusal(e)) throw e
-      setAsks(approvalAsks(e))
       refused.current = key
       setRefusedNow(true)
       form.clearErrors()
@@ -415,18 +405,6 @@ function RecordEditor({
   useEffect(() => {
     if (saveRef) saveRef.current = save
   })
-
-  /** The PIN dialog's Approve: after any save in flight, the same save with the approval. */
-  async function approve(approval: Approval): Promise<void> {
-    if (inFlight.current) await inFlight.current
-    const run = saveOnce(approval)
-    inFlight.current = run.finally(() => {
-      inFlight.current = null
-    })
-    await run
-    // A change made while it was sent: saved as usual.
-    if (again.current) void save()
-  }
 
   /**
    * Quick entry (NAV): Enter in a header field moves to the next field worth
@@ -905,14 +883,6 @@ function RecordEditor({
       >
         {t('deleteBody', { name: titleText || resource.labelOne })}
       </ConfirmDialog>
-      {asks && (
-        <ApprovalDialog
-          resource={resource}
-          asks={asks}
-          onApprove={approve}
-          onCancel={() => setAsks(null)}
-        />
-      )}
       {printing && id != null && (
         <PrintDialog resource={resource} id={id} title={title} onClose={() => setPrinting(false)} />
       )}
