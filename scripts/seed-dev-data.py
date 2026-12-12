@@ -2,8 +2,8 @@
 """
 Sample data the end-to-end tests read (docs/TESTING.md), in the working company,
 through the API: a 2026 fiscal year, customers CA000001 (Yoan Kervadec) and
-CA000002 (Blanche Kervadec) and three more, four products, a sales staff member,
-five posted invoices and two drafts. For a dev database made from the setup
+CA000002 (Blanche Kervadec) and three more, four products, a store and an employee
+(the invoices' sales staff), five posted invoices and two drafts. For a dev database made from the setup
 profiles (ca-tax, ca-accounts). Run again, it adds nothing twice.
 
     STEMPY_E2E_USER=... STEMPY_E2E_PASSWORD=... python3 scripts/seed-dev-data.py [company id]
@@ -139,8 +139,12 @@ invoices = [
     ('Rénovations Tremblay', '2026-12-09', [('PR0002', '2'), ('PR0003', '6')], False),
     ('Blanche Kervadec', '2026-12-10', [('PR0001', '3')], False),
 ]
-staff = one('/sales/sales-staff', 'code', 'S01') or call(
-    'POST', '/sales/sales-staff', {'code': 'S01', 'name': 'Marie Tremblay'})
+# A store, and an employee working there (sales staff are employees since 2026-12-12).
+store = one('/inventory/sites', 'kind', 'STORE') or call('POST', '/inventory/sites', {
+    'code': 'MTL', 'name': 'Magasin Montréal', 'kind': 'STORE', 'addressLine1': '1000 rue Sherbrooke O',
+    'city': 'Montréal', 'provinceCode': 'QC', 'postalCode': 'H3A 3G4', 'countryCode': 'CA'})
+staff = one('/staff/employees', 'employeeNo', 'S01') or call(
+    'POST', '/staff/employees', {'employeeNo': 'S01', 'name': 'Marie Tremblay', 'homeSiteId': store['id']})
 for name, date, lines, post in invoices:
     found = q('/sales/invoices', {'and': [{'field': 'customerId', 'op': 'equals', 'value': ids[name]},
                                           {'field': 'invoiceDate', 'op': 'equals', 'value': date}]})

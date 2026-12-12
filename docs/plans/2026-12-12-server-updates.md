@@ -17,7 +17,7 @@ with: "Do the next session of docs/plans/2026-12-12-server-updates.md". This fil
 
 | # | Session | Branch | Depends on | Done |
 |---|---|---|---|---|
-| 1 | Breaking cleanup: no PIN approvals, no "My PIN"; docs | `fix/no-pin-approvals` | - | [ ] |
+| 1 | Breaking cleanup: no PIN approvals, no "My PIN"; docs | `fix/no-pin-approvals` | - | [x] 2026-12-12, see git log |
 | 2 | New screens and the POS role permissions tab | `feature/staff-and-devices` | 1 | [ ] |
 | 3 | Workstation pairing and `X-Device-Key` (ROADMAP item 3) | `feature/workstation-pairing` | 1 | [ ] |
 | 4 | Stay signed in, `GET /auth/session` (ROADMAP item 4a) | `feature/stay-signed-in` | 1 | [ ] |
@@ -26,6 +26,18 @@ with: "Do the next session of docs/plans/2026-12-12-server-updates.md". This fil
 ## Notes for later sessions
 
 (Each session adds what the next ones must know: decisions made on the way, server gaps found, things left out.)
+
+Session 1 (2026-12-12):
+- `.claude/CLAUDE.md` is gitignored: its edits (Global behaviour: the POS 401 exception, `X-Device-Key`) are local
+  only, never in a commit. Edit it all the same.
+- A new document is no longer sent while `/calculate` reports any error (`OVER_LIMIT` included); before, approval
+  asks alone let it through to open the PIN dialog.
+- `scripts/seed-dev-data.py` makes a store site (`MTL`, or the first `STORE`) and employee `S01` in place of the
+  removed sales staff. After a dev DB rebuild: rerun it, and the e2e suite needs the company's language `en`.
+- `pos.sale.make` is already declared by the server (`PosModule`), so session 5's prerequisite holds in code; check
+  the dev server still lists it in `GET /staff/pos-permissions`.
+- `e2e/autosave.spec.ts` and the scheduler "Run now" test timed out once in the full run (an `afterAll` close, a
+  click) and passed alone: flaky, not caused by this change.
 
 ---
 
