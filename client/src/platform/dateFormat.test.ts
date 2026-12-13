@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { dateBounds } from '../list/filterExpression'
 import {
   displayDate,
+  firstDayOfWeek,
   numericDate,
   numericDateTime,
   parseDate,
@@ -112,5 +113,12 @@ describe('dateBounds with a date format', () => {
     expect(dateBounds('01/02/2026', today)).toEqual(['2026-02-01', '2026-02-01'])
     // The spans stay.
     expect(dateBounds('2026-02', today)).toEqual(['2026-02-01', '2026-02-28'])
+  })
+})
+
+describe('firstDayOfWeek', () => {
+  it('starts the week on Sunday in Canada, in French and English', () => {
+    expect(firstDayOfWeek('fr')).toBe(0)
+    expect(firstDayOfWeek('en')).toBe(0)
   })
 })
