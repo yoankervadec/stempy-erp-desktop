@@ -34,6 +34,7 @@ import {
   updateState
 } from './updater'
 import { initialWindowBounds, trackWindowState } from './windowState'
+import { hasLayerOpen, setLayerOpen } from './windowLayers'
 
 /**
  * electron-builder.yml's appId. Windows groups the app's windows, taskbar pins
@@ -215,6 +216,13 @@ function registerWindowIpc(): void {
     if (!window || typeof onTop !== 'boolean') return
     if (new URL(event.sender.getURL()).searchParams.get('window') !== 'table') return
     window.setAlwaysOnTop(onTop)
+  })
+  // What File > Close (Cmd+W) closes: the front record or dialog, else the window.
+  ipcMain.on(IPC.windowLayer, (event, isOpen: unknown) => {
+    if (!isTrustedUrl(event.senderFrame?.url ?? '') || typeof isOpen !== 'boolean') return
+    const id = event.sender.id
+    if (isOpen && !hasLayerOpen(id)) event.sender.once('destroyed', () => setLayerOpen(id, false))
+    setLayerOpen(id, isOpen)
   })
   ipcMain.handle(IPC.windowOpen, (event, path: unknown, kind: unknown) => {
     fromOurRenderer(event, isTrustedUrl)

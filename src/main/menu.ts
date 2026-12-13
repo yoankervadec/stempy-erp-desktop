@@ -1,5 +1,6 @@
 import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
 import { IPC, type MenuCommand, type UpdateState } from '../shared/bridge'
+import { hasLayerOpen } from './windowLayers'
 
 /**
  * The application menu (the macOS menu bar: Stempy ERP, File, Edit, View, Window).
@@ -20,7 +21,7 @@ const TEXTS = {
     changePassword: 'Change Password...',
     file: 'File',
     newWindow: 'New Window',
-    closeWindow: 'Close Window',
+    closeWindow: 'Close',
     signOut: 'Sign Out',
     edit: 'Edit',
     copyLink: 'Copy Link',
@@ -57,7 +58,7 @@ const TEXTS = {
     changePassword: 'Changer le mot de passe...',
     file: 'Fichier',
     newWindow: 'Nouvelle fenêtre',
-    closeWindow: 'Fermer la fenêtre',
+    closeWindow: 'Fermer',
     signOut: 'Se déconnecter',
     edit: 'Édition',
     copyLink: 'Copier le lien',
@@ -155,7 +156,18 @@ export function installMenu(state: MenuState): void {
         // The page's own print: a list's or report's preview, a record's print dialog.
         item(t.print, 'page:print', { ...signedIn, accelerator: 'CmdOrCtrl+P' }),
         { type: 'separator' },
-        { role: 'close', label: t.closeWindow },
+        {
+          label: t.closeWindow,
+          accelerator: 'CmdOrCtrl+W',
+          // Over a record, a dialog or the command bar: the front one closes, not the window.
+          click: () => {
+            const window = BrowserWindow.getFocusedWindow()
+            if (!window) return
+            if (hasLayerOpen(window.webContents.id)) {
+              window.webContents.send(IPC.menuCommand, 'closeFront' satisfies MenuCommand)
+            } else window.close()
+          }
+        },
         { type: 'separator' },
         item(t.signOut, 'signOut', signedIn),
         ...(mac
