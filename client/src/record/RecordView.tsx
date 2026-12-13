@@ -170,7 +170,14 @@ function RecordEditor({
   const queryClient = useQueryClient()
 
   /** The record the form started from: as last read, saved, or reloaded. */
-  const [base, setBase] = useState<Row>(loaded)
+  const [base, setBaseState] = useState<Row>(loaded)
+  // The base as last set, ahead of the render it brings: a save that runs right after
+  // another one (save's loop) must send the version the first one got back.
+  const baseRef = useRef(base)
+  const setBase = (row: Row): void => {
+    baseRef.current = row
+    setBaseState(row)
+  }
   const form = useForm<FormValues>({ defaultValues: toFormValues(resource, loaded) })
   const values = useWatch({ control: form.control }) as FormValues
   const creating = isNew(base)
@@ -311,6 +318,7 @@ function RecordEditor({
   // presses Enter, or closes the record. One save at a time: a change made while one
   // runs is saved right after it.
   const inFlight = useRef<Promise<boolean> | null>(null)
+  const created = useRef(false)
   const again = useRef(false)
   /** The body the server last refused: not sent again until something changes. */
   const refused = useRef<string | null>(null)
@@ -372,7 +380,11 @@ function RecordEditor({
    * One save of what the form holds now. Answers whether nothing is left unsaved.
    */
   async function saveOnce(): Promise<boolean> {
+    // Created already (this editor gives way to the stored record's): not twice.
+    if (created.current) return true
     const sent = structuredClone(form.getValues())
+    const base = baseRef.current
+    const creating = isNew(base)
     let body: Record<string, unknown>
     if (creating) {
       if (!createChanged(sent)) return true
@@ -391,6 +403,7 @@ function RecordEditor({
         const row = await createRecord(resource, body)
         changed()
         const newId = row[resource.idField] as Id
+        created.current = true
         queryClient.setQueryData(recordQueryKey(resource, newId), row)
         onDirtyChange?.(false)
         onOpen(newId)

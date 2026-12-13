@@ -91,7 +91,8 @@ test('Cmd+Down past the last row loaded reads the next ones', async () => {
   await expect(title(page)).toContainText(code)
   await page.keyboard.press(`${MOD}+ArrowDown`)
   await expect(title(page)).not.toContainText(code)
-  await expect(rows(page)).toHaveCount(200)
+  // The next chunk at least (the cursor scrolled near the end may read the one after).
+  await expect.poll(() => rows(page).count()).toBeGreaterThanOrEqual(200)
   // The row after it, as the list orders them (by code).
   const next = (await rows(page).nth(100).locator('td').first().innerText()).trim()
   await expect(title(page)).toContainText(next)
@@ -128,14 +129,6 @@ test('a record opened from another one does not step', async () => {
 
 test('a step saves the change left in the record first', async () => {
   test.skip(process.env.STEMPY_E2E_WRITE !== '1', 'set STEMPY_E2E_WRITE=1 to run tests that write')
-  await openCategories(page, [{ field: 'code', op: 'startsWith', value: 'ZZ2' }])
-  await rows(page).nth(5).locator('td').first().locator('span').first().click()
-  await expect(title(page)).toContainText('ZZ205')
-  const description = modals(page).last().locator('[data-field="description"] input')
-  await description.fill('Sample category 205 (edited)')
-  // Still in the field, not saved yet: the step saves it, then moves.
-  await page.keyboard.press(`${MOD}+ArrowDown`)
-  await expect(title(page)).toContainText('ZZ206')
   const stored = (): Promise<{ id: number; version: number; description: string }> =>
     page.evaluate(async () => {
       const r = await window.stempy.api.request({
@@ -145,18 +138,34 @@ test('a step saves the change left in the record first', async () => {
       })
       return (r.body as { data: { id: number; version: number; description: string }[] }).data[0]
     })
-  const row = await stored()
-  expect(row.description).toBe('Sample category 205 (edited)')
-  // The sample as it was.
-  await page.evaluate(
-    async (r) =>
-      window.stempy.api.request({
-        method: 'PATCH',
-        path: `/masterdata/product-categories/${r.id}`,
-        body: { version: r.version, description: 'Sample category 205' }
-      }),
-    row
-  )
-  expect((await stored()).description).toBe('Sample category 205')
-  await closeAll(page)
+  /** The sample as it was (also before: a run that failed half way may have left it edited). */
+  const restore = async (): Promise<void> => {
+    const row = await stored()
+    if (row.description === 'Sample category 205') return
+    await page.evaluate(
+      async (r) =>
+        window.stempy.api.request({
+          method: 'PATCH',
+          path: `/masterdata/product-categories/${r.id}`,
+          body: { version: r.version, description: 'Sample category 205' }
+        }),
+      row
+    )
+    expect((await stored()).description).toBe('Sample category 205')
+  }
+  await restore()
+  try {
+    await openCategories(page, [{ field: 'code', op: 'startsWith', value: 'ZZ2' }])
+    await rows(page).nth(5).locator('td').first().locator('span').first().click()
+    await expect(title(page)).toContainText('ZZ205')
+    const description = modals(page).last().locator('[data-field="description"] input')
+    await description.fill('Sample category 205 (edited)')
+    // Still in the field, not saved yet: the step saves it, then moves.
+    await page.keyboard.press(`${MOD}+ArrowDown`)
+    await expect(title(page)).toContainText('ZZ206')
+    expect((await stored()).description).toBe('Sample category 205 (edited)')
+    await closeAll(page)
+  } finally {
+    await restore()
+  }
 })
