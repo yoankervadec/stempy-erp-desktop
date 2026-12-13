@@ -51,7 +51,8 @@ there, not with inline styles on a screen.
   - the command bar trigger in the center
   - the company and user menus
 - **Menu bar:** a 30px bar under the app header, built from `/meta.menu`.
-  - Each module is a dropdown listing its resources, then a rule, then its reports.
+  - Each module is a dropdown listing its resources, then a rule, then its reports. It
+    opens on hover (or a click, or the keyboard).
   - The module holding the open page is underlined in the accent color.
   - **Pinned** (the default): the bar always shows and the page sits below it.
   - **Unpinned:** the bar is hidden. The menu button shows it over the page, and it

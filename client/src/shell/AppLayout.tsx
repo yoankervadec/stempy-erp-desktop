@@ -231,8 +231,16 @@ function MenuBar({
     body: React.ReactNode
   ): React.JSX.Element => (
     // Not portaled: an unpinned bar closes on a click outside it, and its
-    // dropdowns must count as inside.
-    <Menu key={id} position="bottom-start" offset={0} withinPortal={false}>
+    // dropdowns must count as inside. Opens on hover; a click and the keyboard still work.
+    <Menu
+      key={id}
+      position="bottom-start"
+      offset={0}
+      withinPortal={false}
+      trigger="click-hover"
+      openDelay={60}
+      closeDelay={150}
+    >
       <Menu.Target>
         <UnstyledButton className={classes.menuButton} data-active={active || undefined}>
           {label}
