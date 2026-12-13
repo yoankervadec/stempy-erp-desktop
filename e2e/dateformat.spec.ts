@@ -69,3 +69,43 @@ test('a date is typed in that order, and words still work', async () => {
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText(/^Work date:/)).toHaveCount(0)
 })
+
+test('the calendar is walked from the field, and t is the work date', async () => {
+  await pickFormat(page, 1)
+  // A work date: `t` in a date field is that day (NAV's), in the work date dialog today.
+  await runCommand(page, 'Work date')
+  const dialog = page.getByRole('dialog', { name: 'Work date' })
+  const input = dialog.getByLabel('Work date')
+  await input.fill('2026-01-15')
+  // Alt+Down from that day, a day on and a week back, Enter: 2026-01-09.
+  await input.press('Alt+ArrowDown')
+  await expect(page.locator('.mantine-DatePicker-day').first()).toBeVisible()
+  await input.press('ArrowRight')
+  await input.press('ArrowUp')
+  await input.press('Enter')
+  await expect(page.locator('.mantine-DatePicker-day')).toHaveCount(0)
+  // Enter took the day, not the form.
+  await expect(dialog).toBeVisible()
+  await expect(input).toHaveValue('2026-01-09')
+  // Page Down a month on, Escape: the calendar closes, the date stays.
+  await input.press('Alt+ArrowDown')
+  await input.press('PageDown')
+  await input.press('Escape')
+  await expect(input).toHaveValue('2026-01-09')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'OK' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await goTo(page, 'Trial balance')
+  const from = page.getByLabel('From', { exact: true })
+  await from.fill('t')
+  await from.press('Tab')
+  await expect(from).toHaveValue('2026-01-09')
+  await from.fill('t+1d')
+  await from.press('Tab')
+  await expect(from).toHaveValue('2026-01-10')
+
+  await page.getByText(/^Work date:/).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Back to today' }).click()
+  await expect(page.getByText(/^Work date:/)).toHaveCount(0)
+})

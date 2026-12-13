@@ -1,8 +1,10 @@
 import { ActionIcon, Popover, TextInput, type TextInputProps } from '@mantine/core'
 import { DatePicker } from '@mantine/dates'
 import 'dayjs/locale/fr'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import {
+  addDays,
+  addMonths,
   isIsoDate,
   numericDate,
   numericDateTime,
@@ -10,6 +12,7 @@ import {
   parseDateTime,
   useDateFormat
 } from '../platform/dateFormat'
+import { MeContext } from '../platform/me'
 import { useLanguage } from '../platform/meta'
 import { todayInZone } from '../platform/timeZone'
 import { useText } from '../platform/useText'
@@ -23,6 +26,8 @@ type Props = Omit<TextInputProps, 'value' | 'onChange' | 'type'> & {
   /** As it is typed (what it reads so far), or a day picked. */
   onChange: (value: string) => void
   withTime?: boolean
+  /** What `t` means; by default the session's work date (NAV's), else today. */
+  today?: string
 }
 
 const WALL = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/
@@ -30,13 +35,15 @@ const WALL = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/
 /**
  * A date typed in the user's date format, as NAV reads a date field: `t`, `t+3d`,
  * `15`, `24/12`, `13/12/2026`; read as it is typed, and shown in the format once
- * the field is left. Alt+Down (or the button) opens a calendar to pick from; the focus
- * stays in the field. With a time: the date then `HH:mm`.
+ * the field is left; `t` is the work date. Alt+Down (or the button) opens a calendar,
+ * walked from the field: arrows a day or a week, Page Up / Down a month, Enter picks,
+ * Escape closes. With a time: the date then `HH:mm`.
  */
 export function DateField({
   value,
   onChange,
   withTime,
+  today: todayProp,
   onBlur,
   onKeyDown,
   disabled,
@@ -50,17 +57,21 @@ export function DateField({
   const shown = (v: string): string => (withTime ? numericDateTime(v) : numericDate(v))
   /** What is typed, while it is being typed; null: the value as stored. */
   const [typing, setTyping] = useState<string | null>(null)
-  const [calendar, setCalendar] = useState(false)
+  /** The calendar's highlighted day while it is open; null: closed. */
+  const [cursor, setCursor] = useState<string | null>(null)
+  const calendar = cursor !== null
+  const me = useContext(MeContext)
+  const today = (): string => todayProp ?? me?.workDate ?? todayInZone()
 
   /** What the text reads: the date, '' for none, else the text as typed. */
   const read = (typed: string): string => {
     const text = typed.trim()
     if (text === '') return ''
-    const today = todayInZone()
-    return (withTime ? parseDateTime(text, today) : parseDate(text, today)) ?? text
+    return (withTime ? parseDateTime(text, today()) : parseDate(text, today())) ?? text
   }
 
   const day = withTime ? (WALL.exec(value)?.[1] ?? null) : isIsoDate(value) ? value : null
+  const setCalendar = (open: boolean): void => setCursor(open ? (day ?? today()) : null)
   const pick = (picked: string | null): void => {
     setCalendar(false)
     setTyping(null)
@@ -72,7 +83,7 @@ export function DateField({
   return (
     <Popover
       opened={calendar}
-      onChange={setCalendar}
+      onChange={(open) => !open && setCalendar(false)}
       position="bottom-start"
       trapFocus={false}
       returnFocus={false}
@@ -98,11 +109,17 @@ export function DateField({
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' && e.altKey) {
               e.preventDefault()
-              setCalendar((o) => !o)
+              setCalendar(!calendar)
+              return
             }
-            if (e.key === 'Escape' && calendar) {
+            if (cursor !== null) {
+              const step = CALENDAR_KEYS[e.key]
+              if (e.key === 'Escape') setCalendar(false)
+              else if (e.key === 'Enter') pick(cursor)
+              else if (step) setCursor(step(cursor))
+              else return onKeyDown?.(e)
+              // The calendar's key: not the field's, the form's or the grid's.
               e.preventDefault()
-              setCalendar(false)
               return
             }
             onKeyDown?.(e)
@@ -117,7 +134,7 @@ export function DateField({
                 aria-label={t('calendar')}
                 // The focus stays in the field.
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setCalendar((o) => !o)}
+                onClick={() => setCalendar(!calendar)}
               >
                 <CalendarIcon />
               </ActionIcon>
@@ -129,13 +146,25 @@ export function DateField({
         <DatePicker
           size="xs"
           locale={language}
-          value={day}
-          defaultDate={day ?? todayInZone()}
+          // The highlighted day shows as chosen; Enter or a click takes it.
+          value={cursor}
+          date={cursor ?? undefined}
+          onDateChange={(month) => setCursor(String(month).slice(0, 10))}
           onChange={pick}
         />
       </Popover.Dropdown>
     </Popover>
   )
+}
+
+/** The calendar's keys, from the highlighted day. */
+const CALENDAR_KEYS: Record<string, (day: string) => string> = {
+  ArrowLeft: (d) => addDays(d, -1),
+  ArrowRight: (d) => addDays(d, 1),
+  ArrowUp: (d) => addDays(d, -7),
+  ArrowDown: (d) => addDays(d, 7),
+  PageUp: (d) => addMonths(d, -1),
+  PageDown: (d) => addMonths(d, 1)
 }
 
 function CalendarIcon(): React.JSX.Element {
