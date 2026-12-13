@@ -29,12 +29,19 @@
   padding: 12px;
 }
 
+/* A list: exactly the window's height, so the window never scrolls; its grid and its
+   filter pane scroll each in their own box, the header and the pane staying put. */
+.page[data-flush] {
+  height: calc(100dvh - var(--app-shell-header-offset, 0px));
+  min-height: 0;
+}
+
 .flushBody {
   flex: 1;
   display: flex;
   min-height: 0;
   /* A side pane sliding in from the edge (lists' filter pane) is cut there. */
-  overflow-x: clip;
+  overflow: clip;
 }
 
 /* Flat action bar buttons: text until hovered, then a plain border. */

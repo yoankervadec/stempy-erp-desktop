@@ -219,7 +219,17 @@ export interface DataGridProps<T> {
   onSelectionChange?: (count: number) => void
   /** At most this many rows in view, then the grid scrolls in its own box (in a modal). */
   maxRows?: number
+  /**
+   * Fills the height it is given and scrolls in its own box, its header in view (a
+   * list: the page around it stays still).
+   */
+  fill?: boolean
+  /** Scrolled near the end of the rows, in a filling grid: time for more of them. */
+  onNearEnd?: () => void
 }
+
+/** How close to the last row, in pixels, more rows are asked for. */
+const NEAR_END = 400
 
 interface Selection {
   /** The rows it was made on: another filter or sort drops it, more rows appended do not. */
@@ -266,7 +276,9 @@ export function DataGrid<T>({
   rowEmphasis,
   handle,
   onSelectionChange,
-  maxRows
+  maxRows,
+  fill,
+  onNearEnd
 }: DataGridProps<T>): React.JSX.Element {
   const onRowOpen = editing ? undefined : openRow
   const rows = table.getRowModel().rows
@@ -275,6 +287,23 @@ export function DataGrid<T>({
   const body = useRef<HTMLTableSectionElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const maxHeight = useRowsMaxHeight(tableRef, maxRows)
+  const viewport = useRef<HTMLDivElement>(null)
+  const nearEnd = useRef(onNearEnd)
+  useEffect(() => {
+    nearEnd.current = onNearEnd
+  })
+  const wantsMore = !!onNearEnd
+  // Near the end, on a scroll and after rows came in (they may not fill the box yet).
+  useEffect(() => {
+    const el = viewport.current
+    if (!el || !wantsMore) return
+    const check = (): void => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END) nearEnd.current?.()
+    }
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    return () => el.removeEventListener('scroll', check)
+  }, [wantsMore, rows.length])
   const [cursor, setCursor] = useState({ row: 0, col: 0 })
   const [dragging, setDragging] = useState<string | null>(null)
   const [drop, setDrop] = useState<{ id: string; side: DropSide } | null>(null)
@@ -479,19 +508,25 @@ export function DataGrid<T>({
   }
 
   return (
-    <Box pos="relative">
+    <Box pos="relative" className={fill ? classes.fill : undefined}>
       <LoadingOverlay visible={!!loading} />
       <Table.ScrollContainer
         minWidth={fixed ? table.getTotalSize() : columns.length * 120}
         maxHeight={maxHeight}
+        className={fill ? classes.fillScroll : undefined}
         // The sideways scrollbar shows whenever columns are cut, not only on hover.
-        scrollAreaProps={{ type: 'auto' }}
+        scrollAreaProps={{
+          type: 'auto',
+          viewportRef: viewport,
+          // Filling: the rows scroll here too, beside the header, not under it.
+          ...(fill ? { offsetScrollbars: true } : {})
+        }}
       >
         <Table
           ref={tableRef}
           stickyHeader
           // In its own scrolling box: the header sticks to the box's top, not the page's.
-          stickyHeaderOffset={maxHeight !== undefined ? 0 : undefined}
+          stickyHeaderOffset={maxHeight !== undefined || fill ? 0 : undefined}
           className={classes.grid}
           style={
             fixed

@@ -213,7 +213,7 @@ export function Page({
       : []
   if (bare) {
     return (
-      <div className={classes.page} ref={root}>
+      <div className={classes.page} data-flush={flush || undefined} ref={root}>
         {tools && (
           <Box className={classes.header}>
             <Group justify="flex-end" wrap="nowrap" gap="xs">
@@ -227,7 +227,7 @@ export function Page({
     )
   }
   return (
-    <div className={classes.page} ref={root}>
+    <div className={classes.page} data-flush={flush || undefined} ref={root}>
       <Box className={classes.header}>
         {parent && (
           <Text size="xs" c="dimmed" mb={2}>

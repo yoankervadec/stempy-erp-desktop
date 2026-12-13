@@ -2,6 +2,19 @@
   outline: none;
 }
 
+/* A filling grid (a list): the height left to it, its rows scrolling inside. */
+.fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fillScroll {
+  flex: 1;
+  min-height: 0;
+}
+
 .grid td {
   white-space: nowrap;
   max-width: 360px;
