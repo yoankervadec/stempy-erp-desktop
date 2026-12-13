@@ -11,7 +11,14 @@ import {
   type Command
 } from '../platform/commands'
 import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
-import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
+import {
+  BACK_HOTKEY,
+  FORWARD_HOTKEY,
+  historyStep,
+  isEditable,
+  isMac,
+  isNewWindowClick
+} from '../platform/hotkeys'
 import { useBusy } from '../platform/busy'
 import { isAnyModalOpen } from '../platform/modalStack'
 import { useHiddenNotices } from '../platform/notices'
@@ -202,11 +209,11 @@ function MenuBar({
     <Menu.Item
       key={p.id}
       data-active={isOpen(p.id) || undefined}
-      title={t('shiftClickNewWindow')}
+      title={t('modClickNewWindow', { key: isMac ? 'Cmd' : 'Ctrl' })}
       onClick={(e) => {
         onNavigate()
-        // Shift+click: in a window of its own, as a browser does.
-        if (e.shiftKey) openWindow(p.path, 'app')
+        // Cmd+click (Ctrl+click): in a window of its own, as a browser does.
+        if (isNewWindowClick(e)) openWindow(p.path, 'app')
         else p.go()
       }}
     >

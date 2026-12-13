@@ -387,9 +387,9 @@ const TEXTS = {
     fr: 'Ne plus garder au premier plan',
     en: 'Stop keeping on top'
   },
-  shiftClickNewWindow: {
-    fr: 'Maj+clic : dans une nouvelle fenêtre',
-    en: 'Shift+click: in a new window'
+  modClickNewWindow: {
+    fr: '{key}+clic : dans une nouvelle fenêtre',
+    en: '{key}+click: in a new window'
   },
   pasteNotFound: {
     fr: 'Introuvable, laissé vide : {values}',

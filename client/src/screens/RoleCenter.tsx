@@ -1,4 +1,5 @@
 import { Loader, Text, UnstyledButton } from '@mantine/core'
+import { isNewWindowClick } from '../platform/hotkeys'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { HomeResponse, Kpi } from '../api/types'
 import { formatValue } from '../platform/format'
@@ -33,7 +34,7 @@ function kpiText(k: Kpi, language: 'fr' | 'en'): string {
 
 /**
  * The Role Center (NAV's): per module, its KPIs and its cues, each a count of a
- * filtered list that a click opens (Shift+click: in a window of its own). The
+ * filtered list that a click opens (Cmd+click, Ctrl+click: in a window of its own). The
  * server counts; the user hides and orders (`home.cues`).
  */
 export function RoleCenter({ home }: { home: UseQueryResult<HomeResponse> }): React.JSX.Element {
@@ -68,7 +69,7 @@ export function RoleCenter({ home }: { home: UseQueryResult<HomeResponse> }): Re
                   key={k.key}
                   className={`${classes.cue} ${classes.kpi}`}
                   disabled={!target}
-                  onClick={(e) => target && drill.open(target, { newWindow: e.shiftKey })}
+                  onClick={(e) => target && drill.open(target, { newWindow: isNewWindowClick(e) })}
                 >
                   <Text className={classes.kpiValue}>{kpiText(k, language)}</Text>
                   <Text size="xs" c="dimmed" truncate>
@@ -85,7 +86,7 @@ export function RoleCenter({ home }: { home: UseQueryResult<HomeResponse> }): Re
                   data-cue={c.key}
                   className={classes.cue}
                   disabled={!target}
-                  onClick={(e) => target && drill.open(target, { newWindow: e.shiftKey })}
+                  onClick={(e) => target && drill.open(target, { newWindow: isNewWindowClick(e) })}
                 >
                   <Text className={classes.cueCount}>{cueCount(c, number.format)}</Text>
                   <Text size="xs" c="dimmed" truncate>

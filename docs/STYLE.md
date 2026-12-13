@@ -115,7 +115,7 @@ there, not with inline styles on a screen.
 - **Home (Role Center):** under the page header (Refresh, Customize home...), one block
   per module from `GET /home`: its KPIs (a report's figure, an accent bar on the left),
   then its cues (a count over its label), as square bordered tiles. A tile opens what
-  it counts (Shift+click: a window of its own). "Customize home" ticks cues and KPIs
+  it counts (Cmd+click, Ctrl+click off a Mac: a window of its own). "Customize home" ticks cues and KPIs
   on or off and moves cues within their module: the user preference `home.cues`, by
   the server's keys. Favourites and recent pages follow.
 - **FactBoxes** (`record/FactBoxPane.tsx`): a 300px column of bordered panels, an
