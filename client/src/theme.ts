@@ -101,9 +101,17 @@ export const theme = createTheme({
       defaultProps: { ...compact, transitionDuration: 0 }
     }),
     Badge: Badge.extend({ defaultProps: { size: 'sm', variant: 'outline', radius: 0 } }),
-    Select: Select.extend({ defaultProps: { ...compact, comboboxProps: still } }),
-    MultiSelect: MultiSelect.extend({ defaultProps: { ...compact, comboboxProps: still } }),
-    Autocomplete: Autocomplete.extend({ defaultProps: { ...compact, comboboxProps: still } }),
+    // A list opens on a click, typing or deleting, or Alt+Down, never on focus alone: a
+    // record that opens on a picker, Tab through one, or a grid's arrows leave it closed.
+    Select: Select.extend({
+      defaultProps: { ...compact, comboboxProps: still, openOnFocus: false }
+    }),
+    MultiSelect: MultiSelect.extend({
+      defaultProps: { ...compact, comboboxProps: still, openOnFocus: false }
+    }),
+    Autocomplete: Autocomplete.extend({
+      defaultProps: { ...compact, comboboxProps: still, openOnFocus: false }
+    }),
 
     // Overlays
     Modal: Modal.extend({ defaultProps: { ...still, overlayProps: { backgroundOpacity: 0.3 } } }),

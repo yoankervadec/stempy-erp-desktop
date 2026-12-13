@@ -50,7 +50,15 @@ async function openSystemSchedule(p: Page, name: string): Promise<void> {
   const filter = encodeURIComponent(JSON.stringify([{ field: 'name', op: 'equals', value: name }]))
   await openLink(p, `/r/schedule?filter=${filter}`, true)
   await expect(p.locator('h1').first()).toHaveText(/Scheduled jobs/)
-  await grid(p).locator('tbody tr').first().locator('td').first().locator('span').first().click()
+  // Its row, not the first one: the list before the filter stays until the new one is in.
+  await grid(p)
+    .locator('tbody tr', { hasText: name })
+    .first()
+    .locator('td')
+    .first()
+    .locator('span')
+    .first()
+    .click()
   await expect(field(p, 'name').locator('input')).toHaveValue(name)
 }
 
