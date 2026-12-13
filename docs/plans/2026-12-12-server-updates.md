@@ -20,7 +20,7 @@ with: "Do the next session of docs/plans/2026-12-12-server-updates.md". This fil
 | 1 | Breaking cleanup: no PIN approvals, no "My PIN"; docs | `fix/no-pin-approvals` | - | [x] 2026-12-12, see git log |
 | 2 | New screens and the POS role permissions tab | `feature/staff-and-devices` | 1 | [x] 2026-12-13, see git log |
 | 3 | Workstation pairing and `X-Device-Key` (ROADMAP item 3) | `feature/workstation-pairing` | 1 | [x] 2026-12-13, see git log |
-| 4 | Stay signed in, `GET /auth/session` (ROADMAP item 4a) | `feature/stay-signed-in` | 1 | [ ] |
+| 4 | Stay signed in, `GET /auth/session` (ROADMAP item 4a) | `feature/stay-signed-in` | 1 | [x] 2026-12-13, see git log |
 | 5 | POS sign-in plumbing and bare POS shell (ROADMAP item 4b) | `feature/pos-sign-in` | 3, 4 | [ ] |
 
 ## Notes for later sessions
@@ -73,6 +73,22 @@ Session 3 (2026-12-13):
   see it).
 - e2e pairs the computer running the tests in the dev app's own `machine.json` and leaves it unpaired. The
   workstation `E2E-WS` (session 2's spec) is no longer used.
+
+Session 4 (2026-12-13):
+- `session.json` (`src/main/sessionFile.ts`, pure; `keptSession.ts`, safeStorage and the file): `{ version: 1,
+  servers: { [url]: { account: "<ciphertext>" } } }`. Unknown keys in an entry are kept, so session 5 adds its POS
+  token beside `account` (e.g. `pos`) with a `withPosToken` like `withAccountToken`; dropping the account token
+  leaves the rest of the entry. Decide in session 5 whether a POS token outlives a dropped account token (it
+  should not: drop both on sign-out and on an account 401).
+- `restoreSession()` runs once at startup (`index.ts`); `session.get` awaits it, so the first window sees the
+  restored session. It uses `send(..., timeoutMs)` (new optional parameter) with 10 s. Offline: the token stays
+  kept. A restored session opens in `initialCompany`, as a sign-in.
+- `session.login(userNo, password, staySignedIn)`; unticked, a token kept from before is dropped.
+  `session.canStaySignedIn()` hides the box without safeStorage. `session.refreshCompanies()` (GET
+  /auth/session) runs when the company menu opens; the menu now shows for a single company too.
+- `serverConnect` drops the token kept for the server left behind.
+- Formatting only: `client/src/test/fixtures.ts` was reformatted, which ends the long-standing lint warning.
+- Full e2e: `autosave` and `focus` failed once and passed alone (the known intermittent ones).
 
 ---
 

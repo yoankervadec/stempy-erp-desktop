@@ -133,7 +133,8 @@ export function checkUpload(body: UploadBody): void {
 export async function send(
   request: ApiRequest,
   server: ServerHeaders,
-  raw?: UploadBody
+  raw?: UploadBody,
+  timeoutMs: number = REQUEST_TIMEOUT_MS
 ): Promise<ApiResponse> {
   checkRequest(request)
   if (raw) checkUpload(raw)
@@ -153,7 +154,7 @@ export async function send(
       body: raw ? Buffer.from(raw.bytes) : hasBody ? JSON.stringify(request.body) : undefined,
       // Followed, a redirect could lead to plain http or to another server.
       redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      signal: AbortSignal.timeout(timeoutMs)
     })
   } catch (e) {
     return unreachable(request, requestId, started, e, base)

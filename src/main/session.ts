@@ -39,7 +39,8 @@ import {
 import { log } from './log'
 import { installId } from './machine'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
-import { connect, serverInfo } from './server'
+import { connect, serverInfo, serverUrl } from './server'
+import { canKeepSession, dropAccountToken, keepAccountToken, keptAccountToken } from './keptSession'
 
 /**
  * The signed-in session. The token stays here, in memory: it is never sent to
@@ -176,9 +177,11 @@ export function workstationSummary(): string {
   return 'no'
 }
 
-/** Wire shape of POST /auth/login (API_GUIDE section 4); only what the session keeps. */
-interface LoginBody {
-  token: string
+/**
+ * Wire shape of POST /auth/login and GET /auth/session (API_GUIDE section 4): the
+ * same, without the token for the second; only what the session keeps.
+ */
+interface SessionBody {
   expiresAt: string
   /** timeZone is absent on an older server. */
   user: Omit<SessionInfo['user'], 'timeZone'> & { timeZone?: string | null }
@@ -186,9 +189,34 @@ interface LoginBody {
   defaultCompanyId: number | null
 }
 
+interface LoginBody extends SessionBody {
+  token: string
+}
+
+function isSessionBody(body: unknown): body is SessionBody {
+  const b = body as SessionBody | null
+  return !!b && !!b.user && Array.isArray(b.companies)
+}
+
 function isLoginBody(body: unknown): body is LoginBody {
-  const b = body as LoginBody | null
-  return !!b && typeof b.token === 'string' && !!b.user && Array.isArray(b.companies)
+  return isSessionBody(body) && typeof (body as LoginBody).token === 'string'
+}
+
+/** The session the renderer sees, from a login or session answer, in that company. */
+function infoFrom(body: SessionBody, companyId: number | null): SessionInfo {
+  return {
+    user: {
+      id: body.user.id,
+      userNo: body.user.userNo,
+      name: body.user.name,
+      language: body.user.language,
+      timeZone: body.user.timeZone ?? null
+    },
+    companies: body.companies,
+    defaultCompanyId: body.defaultCompanyId,
+    companyId,
+    expiresAt: body.expiresAt
+  }
 }
 
 /**
@@ -196,7 +224,7 @@ function isLoginBody(body: unknown): body is LoginBody {
  * (the SYSTEM company is for administration, chosen on purpose), else the only
  * one, else none yet.
  */
-function initialCompany(body: LoginBody): number | null {
+function initialCompany(body: SessionBody): number | null {
   if (body.defaultCompanyId != null) return body.defaultCompanyId
   const working = body.companies.filter((c) => !c.isSystem)
   if (working.length === 1) return working[0].id
@@ -212,6 +240,7 @@ function endSession(): void {
   if (!session) return
   log('warn', 'session', `${session.info.user.userNo}: the server ended the session (401)`)
   session = null
+  void dropAccountToken(serverUrl())
   workstation = null
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.sessionEnded)
@@ -263,7 +292,11 @@ async function authorizedFile(request: ApiRequest): Promise<FileAnswer> {
   return answer
 }
 
-async function login(userNo: string, password: string): Promise<SessionResult> {
+async function login(
+  userNo: string,
+  password: string,
+  staySignedIn: boolean
+): Promise<SessionResult> {
   // A stale token gives 401 even on /auth/login, so it is sent without one.
   const response = await send(
     { method: 'POST', path: '/auth/login', body: { userNo, password } },
@@ -274,22 +307,11 @@ async function login(userNo: string, password: string): Promise<SessionResult> {
     return { response, session: null }
   }
   const body = response.body
-  session = {
-    token: body.token,
-    info: {
-      user: {
-        id: body.user.id,
-        userNo: body.user.userNo,
-        name: body.user.name,
-        language: body.user.language,
-        timeZone: body.user.timeZone ?? null
-      },
-      companies: body.companies,
-      defaultCompanyId: body.defaultCompanyId,
-      companyId: initialCompany(body),
-      expiresAt: body.expiresAt
-    }
-  }
+  session = { token: body.token, info: infoFrom(body, initialCompany(body)) }
+  // Kept, or a token kept from before (another user, an earlier sign-in) forgotten.
+  const server = serverUrl()
+  if (server && staySignedIn) await keepAccountToken(server, body.token)
+  else await dropAccountToken(server)
   log(
     'info',
     'session',
@@ -306,8 +328,74 @@ async function logout(): Promise<void> {
   session = null
   workstation = null
   log('info', 'session', `${current.info.user.userNo}: signed out`)
+  await dropAccountToken(serverUrl())
   // Best effort: the session is gone on this side whatever the server says.
   await send({ method: 'POST', path: '/auth/logout' }, { token: current.token }).catch(() => {})
+}
+
+/** A restore at launch waits no longer for the server: the sign-in form is behind it. */
+const RESTORE_TIMEOUT_MS = 10_000
+
+let restoring: Promise<void> | null = null
+
+/**
+ * "Stay signed in": at launch, the token kept for this server, checked with GET
+ * /auth/session (the login answer without the token). A 401 means it ended:
+ * forgotten, the sign-in form shows. Without an answer (offline) it is kept for
+ * the next launch, and the form shows. Called once, before any window asks.
+ */
+export function restoreSession(): Promise<void> {
+  restoring ??= (async () => {
+    const server = serverUrl()
+    const token = keptAccountToken(server)
+    if (!token) return
+    const response = await send(
+      { method: 'GET', path: '/auth/session' },
+      { token },
+      undefined,
+      RESTORE_TIMEOUT_MS
+    )
+    if (response.status === 401) {
+      log('info', 'session', 'the kept session has ended')
+      await dropAccountToken(server)
+      return
+    }
+    if (response.status !== 200 || !isSessionBody(response.body)) {
+      log('warn', 'session', `the kept session was not restored (${response.status})`)
+      return
+    }
+    // Only if no one signed in meanwhile (the form shows while this waits).
+    if (session) return
+    const body = response.body
+    session = { token, info: infoFrom(body, initialCompany(body)) }
+    log(
+      'info',
+      'session',
+      `${body.user.userNo}: session restored, company ${session.info.companyId ?? 'not chosen'}`
+    )
+    void refreshWorkstation()
+    sessionChanged()
+  })().catch((e: unknown) => log('error', 'session', `restore failed: ${String(e)}`))
+  return restoring
+}
+
+/**
+ * The user's companies as they are now (GET /auth/session): one created since the
+ * sign-in shows without signing in again. The session is otherwise unchanged.
+ */
+async function refreshCompanies(): Promise<SessionInfo | null> {
+  const response = await authorized({ method: 'GET', path: '/auth/session' })
+  if (response.status !== 200 || !isSessionBody(response.body) || !session) {
+    return session?.info ?? null
+  }
+  const body = response.body
+  session.info = {
+    ...session.info,
+    companies: body.companies,
+    defaultCompanyId: body.defaultCompanyId,
+    expiresAt: body.expiresAt
+  }
+  return session.info
 }
 
 function setCompany(companyId: number): SessionInfo {
@@ -399,19 +487,29 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
 
   handle(IPC.serverGet, () => serverInfo())
   // A session belongs to its server: the server changes only while signed out.
-  handleChange(IPC.serverConnect, (input: unknown) => {
+  handleChange(IPC.serverConnect, async (input: unknown) => {
     if (typeof input !== 'string' || input.length > MAX_SERVER_INPUT) {
       throw new Error('input must be a short string')
     }
     if (session) throw new Error('Sign out before choosing another server')
-    return connect(input)
+    const before = serverUrl()
+    const result = await connect(input)
+    // A session kept for the server left behind is not used again.
+    if (result.server && result.server.url !== before) await dropAccountToken(before)
+    return result
   })
-  handle(IPC.sessionGet, () => session?.info ?? null)
-  handleChange(IPC.sessionLogin, (userNo: unknown, password: unknown) => {
+  // A window opened at launch waits for the kept session to be checked.
+  handle(IPC.sessionGet, async () => {
+    await restoreSession()
+    return session?.info ?? null
+  })
+  handle(IPC.sessionCanStaySignedIn, () => canKeepSession())
+  handle(IPC.sessionRefreshCompanies, () => refreshCompanies())
+  handleChange(IPC.sessionLogin, (userNo: unknown, password: unknown, staySignedIn: unknown) => {
     if (typeof userNo !== 'string' || typeof password !== 'string') {
       throw new Error('userNo and password must be strings')
     }
-    return login(userNo, password)
+    return login(userNo, password, staySignedIn === true)
   })
   handleChange(IPC.sessionLogout, () => logout())
   handleChange(IPC.sessionSetCompany, (companyId: unknown) => {

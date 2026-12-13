@@ -56,7 +56,13 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
         changed. The server's lifetime stands (8 h idle, 7 days at most): it mostly
         spares a sign-in after an update, a crash or a reopen during the day. At launch:
         the stored token, then `GET /auth/session` (the login answer without the token)
-        for the user and companies; a 401 shows the sign-in form. Session 4 of the plan.
+        for the user and companies; a 401 shows the sign-in form. Done 2026-12-13
+        (session 4 of the plan): `src/main/keptSession.ts` and `sessionFile.ts`; the box
+        is not shown where `safeStorage` is unavailable; offline at launch, the token
+        stays kept for the next launch and the form shows. Opening the company menu
+        reads the list again (`GET /auth/session`), so a company created since the
+        sign-in shows; the menu is now shown for a single company too. The company a
+        restored session opens in is the default (or the only one), as at sign-in.
       - **Employees sign in to the POS with their staff ID and PIN**, under the store
         account (a user signed in on a paired store workstation): this opens a POS
         session, not a user session (API_GUIDE 13i). "Switch cashier" ends it and asks
@@ -163,6 +169,10 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       `RATE_TARGET_REQUIRED`); a store account whose user has no access to the company
       (`NOT_AN_ACTIVE_MEMBER`); a workstation's `INVALID_PORT` and `cashDrawer` needing a
       receipt printer; a POS role with `allPermissions` (the tab says so, ticks locked).
+- [ ] Stay signed in (2026-12-13), beyond `e2e/staysignedin.spec.ts`: a company created
+      in Administration shows in the company menu once it is opened again; a launch with
+      the server stopped (the form shows, the next launch with the server up is signed
+      in); on Windows (DPAPI); a packaged build (macOS may ask for the keychain once).
 - [ ] Pairing (2026-12-13), beyond `e2e/pairing.spec.ts`: on Windows (DPAPI, the
       `win` platform on the row); pairing a second workstation from the same computer
       (the first one shows unpaired); a pair with a stale version (the conflict

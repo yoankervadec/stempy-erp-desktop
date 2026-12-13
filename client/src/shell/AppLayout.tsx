@@ -1,4 +1,4 @@
-import { AppShell, Button, Group, Menu, Text, UnstyledButton } from '@mantine/core'
+import { AppShell, Button, Group, Menu, UnstyledButton } from '@mantine/core'
 import { useClickOutside, useHotkeys } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { Outlet, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
@@ -43,7 +43,7 @@ import { useOpenThisComputer } from './thisComputer'
 function CompanyMenu(): React.JSX.Element | null {
   const t = useText()
   const info = useSessionInfo()
-  const { setCompany } = useSession()
+  const { setCompany, refreshCompanies } = useSession()
   const router = useRouter()
   const current = info.companies.find((c) => c.id === info.companyId)
   // The SYSTEM company is administration, not a working company: named so, and listed apart.
@@ -55,15 +55,11 @@ function CompanyMenu(): React.JSX.Element | null {
     // changes the user chose to keep): no switch.
     if (await leaveTo(router, '/')) await setCompany(id)
   }
-  if (info.companies.length < 2) {
-    return current ? (
-      <Text size="sm" className={classes.headerText}>
-        {name}
-      </Text>
-    ) : null
-  }
+  if (!current) return null
+  // A menu even for one company: opening it reads the list again, so a company
+  // created since the sign-in shows (GET /auth/session).
   return (
-    <Menu position="bottom-end">
+    <Menu position="bottom-end" onOpen={() => void refreshCompanies()}>
       <Menu.Target>
         <Button variant="subtle" className={classes.headerButton} title={t('company')}>
           {name}

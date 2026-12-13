@@ -23,8 +23,10 @@ export interface SessionApi {
   changeServer(): void
   /** Leaves the server choice for the one already chosen. */
   cancelChangeServer(): void
-  /** Resolves with the error to show, or null when signed in. */
-  login(userNo: string, password: string): Promise<ApiError | null>
+  /** Resolves with the error to show, or null when signed in. staySignedIn: kept across launches. */
+  login(userNo: string, password: string, staySignedIn?: boolean): Promise<ApiError | null>
+  /** Reads the user's companies again (one created since the sign-in); nothing else changes. */
+  refreshCompanies(): Promise<void>
   logout(): Promise<void>
   setCompany(companyId: number): Promise<void>
   /** Throws the ApiError when the server refuses. */
