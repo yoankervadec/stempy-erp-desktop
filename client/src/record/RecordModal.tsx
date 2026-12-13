@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
 import { useRecentPages } from '../platform/recent'
-import { useBusy } from '../platform/busy'
+import { beginBusy, useBusy } from '../platform/busy'
 import { returnFocusTo } from '../platform/focus'
 import { useIsTopModal } from '../platform/modalStack'
 import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
@@ -57,6 +57,9 @@ function RememberRecent({ path, label }: { path: string; label: string }): null 
  * A record in a modal: every record opens this way (record/RecordStack.tsx), over
  * a list or over another record. Documents get a large one, for their lines.
  */
+/** Steps to the previous or next record waiting their turn, at most. */
+const MAX_QUEUED = 3
+
 export function RecordModal({
   resource,
   id,
@@ -66,7 +69,8 @@ export function RecordModal({
   inset = 0,
   covered = false,
   dimmed = true,
-  onShown
+  onShown,
+  nav
 }: {
   resource: MetaResource
   id: Id | null
@@ -85,6 +89,8 @@ export function RecordModal({
   dimmed?: boolean
   /** Told once the record is read and the modal shows. */
   onShown?: () => void
+  /** Opened from a list: the previous (-1) or next (1) row's record, in this modal. */
+  nav?: { has: (dir: -1 | 1) => boolean; go: (dir: -1 | 1) => Promise<void> }
 }): React.JSX.Element {
   const t = useText()
   // The modal shows once the record is in (never a modal with a spinner); from then on
@@ -132,6 +138,53 @@ export function RecordModal({
     if (saved && !dirty.current) onClose()
     else setAsking(true)
   }
+  // Cmd+Up / Cmd+Down: what is left is saved first, as on closing; a refused save
+  // stays on this record, its errors shown. Steps run one after the other, each from
+  // where the last one landed: a key held down or pressed quickly counts each press
+  // (up to MAX_QUEUED waiting).
+  const navRef = useRef(nav)
+  useEffect(() => {
+    navRef.current = nav
+  })
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const queued = useRef(0)
+  const stepNow = async (dir: -1 | 1): Promise<void> => {
+    const done = beginBusy()
+    try {
+      // The save answers whether anything is left unsaved (the dirty flag follows a
+      // render later).
+      if (dirty.current && !((await saveRef.current?.()) ?? false)) return
+      await navRef.current?.go(dir)
+    } finally {
+      done()
+    }
+  }
+  const step = (dir: -1 | 1): void => {
+    if (!navRef.current || queued.current >= MAX_QUEUED) return
+    queued.current++
+    queue.current = queue.current
+      .then(() => stepNow(dir))
+      .catch(() => undefined)
+      .finally(() => queued.current--)
+  }
+  const stepCommands = nav
+    ? [
+        {
+          id: 'previousRecord',
+          label: t('previousRecord'),
+          hotkey: 'mod+arrowup',
+          disabled: !nav.has(-1),
+          run: () => step(-1)
+        },
+        {
+          id: 'nextRecord',
+          label: t('nextRecord'),
+          hotkey: 'mod+arrowdown',
+          disabled: !nav.has(1),
+          run: () => step(1)
+        }
+      ]
+    : []
 
   return (
     <SaveStatusContext.Provider value={reportSaveState}>
@@ -189,8 +242,9 @@ export function RecordModal({
                 // The record on its own page: a modal has no route of its own.
                 extra={
                   id == null
-                    ? []
+                    ? stepCommands
                     : [
+                        ...stepCommands,
                         {
                           id: 'copyLink',
                           label: t('copyLink'),

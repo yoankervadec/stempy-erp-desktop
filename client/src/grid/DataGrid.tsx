@@ -169,6 +169,8 @@ export interface GridHandle {
   selectAll(): void
   /** The ids of the selected rows (the table's row ids), in the order shown; [] when none. */
   selectedIds(): string[]
+  /** The cursor to this row (a table row id), in view; once it is loaded, if it is not yet. */
+  showRow(id: string): void
 }
 
 /** The cell the keyboard is on. */
@@ -375,7 +377,17 @@ export function DataGrid<T>({
   }
 
   const selectedIds = (): string[] => rows.filter((r) => selected.has(r.id)).map((r) => r.id)
-  useImperativeHandle(handle, () => ({ copyRows, copyCell, selectAll, selectedIds }))
+  /** A row asked for before it was drawn (just loaded): the cursor goes there once it is. */
+  const [pendingRow, setPendingRow] = useState<string | null>(null)
+  const showRow = (id: string): void => setPendingRow(id)
+  if (pendingRow !== null) {
+    const index = rows.findIndex((r) => r.id === pendingRow)
+    if (index >= 0) {
+      setPendingRow(null)
+      setCursor((c) => ({ row: index, col: c.col }))
+    }
+  }
+  useImperativeHandle(handle, () => ({ copyRows, copyCell, selectAll, selectedIds, showRow }))
 
   useEffect(() => {
     onActiveCellChange?.(

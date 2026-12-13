@@ -18,7 +18,7 @@ import { BulkActionDialog } from '../actions/BulkActionDialog'
 import { PrintDialog } from '../record/PrintDialog'
 import type { Condition, Id, MetaAction, MetaResource, Row } from '../api/types'
 import { listOpening, listQueryOptions, listSpec } from './listQuery'
-import { useRecordStack } from '../record/recordStackContext'
+import { useRecordStack, type ListNav } from '../record/recordStackContext'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
@@ -207,6 +207,41 @@ export function ListScreen({
   const more = (): void => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }
+
+  // Cmd+Up / Cmd+Down in a record opened over this list: its rows, as filtered and
+  // sorted now, the next ones loaded past the last. Read through a ref: the stack
+  // keeps the same object while the rows change.
+  const navState = useRef({ rows: listRows, hasNextPage, fetchNextPage })
+  useEffect(() => {
+    navState.current = { rows: listRows, hasNextPage, fetchNextPage }
+  })
+  useEffect(() => {
+    if (!stack) return
+    const indexOf = (rows: Row[], id: Id): number =>
+      rows.findIndex((r) => r[resource.idField] === id)
+    const nav: ListNav = {
+      has: (id, dir) => {
+        const { rows, hasNextPage } = navState.current
+        const i = indexOf(rows, id)
+        if (i < 0) return false
+        return dir < 0 ? i > 0 : i < rows.length - 1 || hasNextPage
+      },
+      step: async (id, dir) => {
+        let { rows } = navState.current
+        const i = indexOf(rows, id)
+        if (i < 0) return null
+        if (dir > 0 && i === rows.length - 1 && navState.current.hasNextPage) {
+          const answer = await navState.current.fetchNextPage()
+          rows = answer.data ? answer.data.pages.flatMap((p) => p.data) : rows
+        }
+        const next = rows[i + dir]
+        return next ? (next[resource.idField] as Id) : null
+      },
+      show: (id) => grid.current?.showRow(String(id))
+    }
+    stack.setListNav(resource.key, nav)
+    return () => stack.setListNav(resource.key, null)
+  }, [stack, resource.key, resource.idField])
   const titleField = resource.fields.find((f) => f.name === resource.title)
   const editor = useListEditor(resource, listRows, {
     conflict: t('conflictTitle'),

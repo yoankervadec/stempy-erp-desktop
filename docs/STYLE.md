@@ -156,6 +156,13 @@ there, not with inline styles on a screen.
 - **Infinite scroll:** a list asks for 100 rows at a time and asks for the next 100
   as its box is scrolled near its end (`list/listQuery.ts`, `DataGrid`'s `onNearEnd`). A small loader shows under the
   rows meanwhile. A selection holds as rows are added.
+- **Stepping through a list's records:** in a record opened over its list, Cmd+Up /
+  Cmd+Down (Ctrl elsewhere) show the previous or next row's record in the same modal,
+  in the list's order, filters and search, loading the next rows past the last. The
+  change left in the record is saved first; a refused save stays on it. The list's
+  cursor follows, so closing the modal leaves it on the last record shown. A record
+  opened from another record does not step. In a text area the keys keep moving to
+  its first or last line. Also in the command bar ("Previous record", "Next record").
 - **List footer**, at the window's bottom under the grid's box: "Rows 1 to 300 of 1 214", the
   rows loaded, then the total from `QUERY {path}/count` with the list's filters and
   search ("10 000+" past what the server counts), then the selection. Without the
@@ -214,17 +221,18 @@ Mantine's notation, and it is shown in the command bar and on hover.
 - Keys are matched on physical keys. `mod` is Cmd on a Mac and Ctrl elsewhere, and Alt is
   shown as Option on a Mac.
 
-| Key                             | Command                                          | Where        |
-| ------------------------------- | ------------------------------------------------ | ------------ |
-| `Alt+Q`, `Ctrl+K` / `Cmd+K`     | command bar                                      | everywhere   |
-| `Ctrl+N` / `Cmd+N`              | new                                              | list         |
-| `F5`                            | refresh                                          | list, record |
-| `Shift+F3`                      | show or hide the filter pane                     | list         |
-| `Alt+F3`                        | filter on the value of the cell the cursor is on | list         |
-| `Ctrl+S` / `Cmd+S`              | save                                             | record       |
-| `Ctrl+Delete` / `Cmd+Backspace` | delete (asks first)                              | record       |
-| `Ctrl+E`                        | edit list (step 6)                               | list         |
-| `Esc`                           | close the command bar, a dialog or a modal       | everywhere   |
+| Key                                            | Command                                          | Where        |
+| ---------------------------------------------- | ------------------------------------------------ | ------------ |
+| `Alt+Q`, `Ctrl+K` / `Cmd+K`                    | command bar                                      | everywhere   |
+| `Ctrl+N` / `Cmd+N`                             | new                                              | list         |
+| `F5`                                           | refresh                                          | list, record |
+| `Shift+F3`                                     | show or hide the filter pane                     | list         |
+| `Alt+F3`                                       | filter on the value of the cell the cursor is on | list         |
+| `Ctrl+S` / `Cmd+S`                             | save                                             | record       |
+| `Ctrl+Delete` / `Cmd+Backspace`                | delete (asks first)                              | record       |
+| `Ctrl+Up` / `Cmd+Up`, `Ctrl+Down` / `Cmd+Down` | previous / next record of the list               | record       |
+| `Ctrl+E`                                       | edit list (step 6)                               | list         |
+| `Esc`                                          | close the command bar, a dialog or a modal       | everywhere   |
 
 On a Mac, `Cmd+Backspace` is ignored while you type in a field, where it deletes text.
 
