@@ -39,6 +39,7 @@ there, not with inline styles on a screen.
   (360px, from the field's left edge), whatever the field's or cell's. Each option shows
   the row's title and its subtitle, dimmed ("CA000002  Blanche Kervadec"). Once picked,
   the input shows the title only ("CA000002"), as a read-only reference does.
+  The current choice is tinted in the list as a selected grid row is (`forest-2`).
 - **Loading:** a record or a page shows only once its data is in. Until then the page
   before stays on screen, with the OS busy cursor (`platform/busy.ts`) and no progress
   bar. Pages use their route's loader (`router.tsx`); a record modal waits in the

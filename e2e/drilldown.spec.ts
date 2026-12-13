@@ -140,6 +140,12 @@ test('a draft invoice, with no number yet, opens from its id', async () => {
     )?.width
   ).toBe(360)
   await expect(options.getByRole('option').first()).toContainText(/\S+\s+\S+/)
+  // The current choice is tinted as a selected row is.
+  const chosen = options.locator('[data-checked]')
+  await expect(chosen).toHaveCount(1)
+  await expect(chosen).toContainText((await customer.inputValue()).trim())
+  await options.hover({ position: { x: 1, y: 1 } })
+  await expect(chosen).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await customer.press('Escape')
   await expect(options).toBeHidden()
   // The draft's first field has the focus, and a combobox keeps Esc: close it by its button.
