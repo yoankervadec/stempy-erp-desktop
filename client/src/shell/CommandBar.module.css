@@ -86,3 +86,28 @@
   margin-left: 8px;
   opacity: 0.7;
 }
+
+/* The palette drops in as it opens (100ms, a short slide and a slight grow, with its
+   backdrop fading in); closing is instant. See docs/STYLE.md "Little motion". */
+@media (prefers-reduced-motion: no-preference) {
+  .paletteContent {
+    animation: palette-in 100ms ease-out;
+  }
+
+  .paletteOverlay {
+    animation: palette-overlay-in 100ms ease-out;
+  }
+}
+
+@keyframes palette-in {
+  from {
+    transform: translateY(-8px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+@keyframes palette-overlay-in {
+  from {
+    opacity: 0;
+  }
+}

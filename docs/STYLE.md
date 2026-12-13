@@ -33,6 +33,8 @@ there, not with inline styles on a screen.
     only when the user shows or hides them, never as a page or a record opens.
   - A record's section folds up and down with a fade (150ms,
     `record/RecordSection.module.css`) when the user toggles its heading.
+  - The command bar drops in as it opens (100ms, a short slide down and a slight
+    grow, its backdrop fading in; `shell/CommandBar.module.css`). Closing is instant.
   - Other overlays (dialogs, menus, popovers, comboboxes, tooltips) open and close at
     once (`duration: 0`). Other collapses ("Show more") snap. Loaders animate.
 - **Reference pickers** (`fields/ReferencePicker.tsx`): the dropdown has a fixed width
