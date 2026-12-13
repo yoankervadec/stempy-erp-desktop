@@ -13,6 +13,7 @@ import { useText } from '../platform/useText'
 import { ConfirmDialog } from '../shell/ConfirmDialog'
 import { ErrorBoundary } from '../shell/ErrorBoundary'
 import { CommandLayer } from '../shell/CommandBar'
+import { useWindowTitle } from '../platform/windowTitle'
 import { ActionBar } from '../shell/Page'
 import { recordModalSize } from './modalSize'
 import classes from './RecordModal.module.css'
@@ -42,6 +43,12 @@ function RecordScroll(props: ScrollAreaAutosizeProps): React.JSX.Element {
 const STEP = 8
 const SIDE = 12
 const MAX_DEPTH = 3
+
+/** Names the window after the record while it shows (platform/windowTitle.ts). */
+function WindowTitle({ title }: { title: string }): null {
+  useWindowTitle(title, 'modal')
+  return null
+}
 
 /** Tells once the record is in (the modal shows from then on). */
 function ReportShown({ shown, onShown }: { shown: boolean; onShown: () => void }): null {
@@ -215,6 +222,7 @@ export function RecordModal({
         renderFrame={({ title, badge, actions, body, notices, loading }) => (
           <>
             {!shown && <ReportShown shown={!loading} onShown={markShown} />}
+            {(shown || !loading) && <WindowTitle title={title} />}
             <Modal
               opened={shown || !loading}
               overlayProps={{ backgroundOpacity: dimmed ? 0.3 : 0 }}

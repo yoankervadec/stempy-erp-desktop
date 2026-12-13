@@ -113,11 +113,6 @@ export function ListScreen({
   const language = useLanguage()
   const stack = useRecordStack()
 
-  // A table window is named after its list (its native title bar shows it).
-  useEffect(() => {
-    if (isTableWindow) document.title = resource.label
-  }, [resource.label])
-
   const [onTop, setOnTop] = useTableWindowPin()
   const [action, setAction] = useState<MetaAction | null>(null)
   const listActions = resource.actions.filter((a) => a.scope === 'resource')

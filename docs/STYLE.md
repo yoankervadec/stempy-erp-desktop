@@ -74,6 +74,9 @@ there, not with inline styles on a screen.
     under them (`theme.css`, `--app-header-height`), and they stay usable. A page
     chosen there closes the records open over the page; company, language and
     sign-out settle unsaved changes first, as always.
+- **Window title** (the Window menu, the app switcher, a table window's frame): what is
+  in front, then the app's name: the front record ("Product PR0002 - Stempy ERP"), else
+  the page (`platform/windowTitle.ts`).
 - **Menu bar:** a 30px bar under the app header, built from `/meta.menu`.
   - Each module is a dropdown listing its resources, then a rule, then its reports. It
     opens on hover (or a click, or the keyboard).
