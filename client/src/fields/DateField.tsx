@@ -95,7 +95,9 @@ export function DateField({
           {...rest}
           disabled={disabled}
           readOnly={readOnly}
-          value={typing ?? shown(value)}
+          // What is typed while it still reads as the value; set from outside (Escape
+          // put back the value at entry), the value.
+          value={typing !== null && read(typing) === value ? typing : shown(value)}
           // Escape closes the calendar only, not the modal under it.
           data-mantine-stop-propagation={calendar ? 'true' : undefined}
           onChange={(e) => {

@@ -10,7 +10,8 @@ import {
 } from '@mantine/core'
 import type { FilterNode, MetaField, MetaParam, Row } from '../api/types'
 import { formatValue } from '../platform/format'
-import { useContext } from 'react'
+import { useContext, useEffect, useRef } from 'react'
+import { clearFieldRevert, sameValue, setFieldRevert } from '../platform/fieldRevert'
 import { MetaContext, useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { useRecordStack } from '../record/recordStackContext'
@@ -139,9 +140,65 @@ export interface FieldInputProps {
 /**
  * The editor of one value, chosen by its type. Read-only values are shown
  * formatted, as in lists. Required marks and limits come from /meta; the
- * server checks them again on save.
+ * server checks them again on save. Escape in it, once changed, puts back the value
+ * it had when the user entered it (platform/fieldRevert.ts).
  */
-export function FieldInput({
+export function FieldInput(props: FieldInputProps): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const latest = useRef(props)
+  useEffect(() => {
+    latest.current = props
+  })
+  /**
+   * The value before the user's first key or click in the field since it got the focus
+   * (a record may focus a field while it still loads: its value then is not the one).
+   */
+  const atEntry = useRef<{ value: unknown } | null>(null)
+  useEffect(() => {
+    const el = box.current
+    return () => {
+      if (el) clearFieldRevert(el)
+    }
+  }, [])
+  const within = (target: EventTarget | null): boolean =>
+    target instanceof Node && !!box.current?.contains(target)
+  const entering = (): void => {
+    if (!atEntry.current && !latest.current.readOnly)
+      atEntry.current = { value: latest.current.value }
+  }
+  return (
+    // No box of its own: the layout sees the input alone. Its dropdown's events come
+    // through too (React's tree), though it is drawn elsewhere.
+    <div
+      ref={box}
+      style={{ display: 'contents' }}
+      onKeyDownCapture={(e) => e.key !== 'Escape' && entering()}
+      onMouseDownCapture={entering}
+      onPasteCapture={entering}
+      onInputCapture={entering}
+      onFocus={(e) => {
+        if (within(e.relatedTarget) || !box.current) return
+        atEntry.current = null
+        setFieldRevert(box.current, () => {
+          const was = atEntry.current
+          const { value, onChange, readOnly } = latest.current
+          if (!was || readOnly || sameValue(value, was.value)) return false
+          onChange(was.value)
+          return true
+        })
+      }}
+      onBlur={(e) => {
+        if (within(e.relatedTarget) || !box.current) return
+        atEntry.current = null
+        clearFieldRevert(box.current)
+      }}
+    >
+      <FieldEditor {...props} />
+    </div>
+  )
+}
+
+function FieldEditor({
   field,
   value,
   onChange,

@@ -159,6 +159,13 @@ const SHORTCUTS: Section<KeyRow>[] = [
       },
       {
         keys: ['escape'],
+        label: T(
+          "Dans un champ modifié : remettre la valeur qu'il avait en y entrant",
+          'In a changed field: put back the value it had when you entered it'
+        )
+      },
+      {
+        keys: ['escape'],
         label: T('Fermer (enregistre ce qui reste)', 'Close (saves what is left)')
       },
       { keys: [DELETE_HOTKEY], label: T('Supprimer la fiche', 'Delete the record') }
