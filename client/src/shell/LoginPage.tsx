@@ -1,6 +1,7 @@
 import {
   Anchor,
   Button,
+  Checkbox,
   Group,
   Paper,
   PasswordInput,
@@ -9,7 +10,7 @@ import {
   TextInput,
   Title
 } from '@mantine/core'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ApiError } from '../api/client'
 import { serverLabel, useSession } from '../platform/session'
 import { useText } from '../platform/useText'
@@ -22,6 +23,19 @@ export function LoginPage(): React.JSX.Element {
   const server = state.status === 'signedOut' ? state.server : null
   const [userNo, setUserNo] = useState('')
   const [password, setPassword] = useState('')
+  // Off by default; not offered where the token could not be kept encrypted.
+  const [staySignedIn, setStaySignedIn] = useState(false)
+  const [canStay, setCanStay] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void window.stempy.session
+      .canStaySignedIn()
+      .catch(() => false)
+      .then((can) => alive && setCanStay(can))
+    return () => {
+      alive = false
+    }
+  }, [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
 
@@ -30,7 +44,7 @@ export function LoginPage(): React.JSX.Element {
     setBusy(true)
     setError(null)
     try {
-      const failure = await login(userNo.trim(), password)
+      const failure = await login(userNo.trim(), password, canStay && staySignedIn)
       if (failure) {
         setError(failure)
         setPassword('')
@@ -63,6 +77,13 @@ export function LoginPage(): React.JSX.Element {
               autoComplete="current-password"
               required
             />
+            {canStay && (
+              <Checkbox
+                label={t('staySignedIn')}
+                checked={staySignedIn}
+                onChange={(e) => setStaySignedIn(e.currentTarget.checked)}
+              />
+            )}
             <Button type="submit" loading={busy} disabled={!userNo.trim() || !password}>
               {t('signIn')}
             </Button>

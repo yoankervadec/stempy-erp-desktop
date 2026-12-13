@@ -35,6 +35,7 @@ the client's own logic, where a mistake would be silent:
 | `src/main/fileName.test.ts` | an export's file name from Content-Disposition: UTF-8 first, never a folder |
 | `src/main/log.test.ts` | the log file: line format, rotation to two files, failed requests kept |
 | `src/main/machineFile.test.ts` | `machine.json`: a version 1 file read as version 2 without loss, a newer version's keys kept, device keys found only for their server and company, unreadable ones dropped |
+| `src/main/sessionFile.test.ts` | `session.json`: a token kept per server, dropped alone (a later POS token stays), unreadable ones left out |
 | `src/main/http.test.ts` | `X-Device-Key`: sent only with its company, never set by the renderer |
 
 Shared fixtures (fields, a document resource, rows, the OS locale) are in
@@ -129,6 +130,10 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   catalogue only; an employee's PIN set through the generic action dialog (masked, a
   refusal on the input, empty when opened again) and cleared after the server's
   question. It clears the PIN at the end.
+- `e2e/staysignedin.spec.ts` writes nothing on the server and relaunches the app:
+  "Stay signed in" ticked keeps only ciphertext in `session.json` and a relaunch is
+  signed in; signing out forgets it; unticked nothing is kept; a kept token the server
+  never issued is dropped (401) and the form shows. It leaves no session kept.
 - `e2e/pairing.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding
   `devices.workstation.*`. It pairs the computer running the tests to the workstation
   `E2E-PAIR` (set up and reused): the row shows this host, `machine.json` holds only

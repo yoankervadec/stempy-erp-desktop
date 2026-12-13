@@ -61,8 +61,8 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
     }
   }, [])
 
-  const login = useCallback(async (userNo: string, password: string) => {
-    const { response, session } = await window.stempy.session.login(userNo, password)
+  const login = useCallback(async (userNo: string, password: string, staySignedIn = false) => {
+    const { response, session } = await window.stempy.session.login(userNo, password, staySignedIn)
     if (!session) return new ApiError(response)
     clearCaches()
     setState({ status: 'signedIn', info: session })
@@ -93,6 +93,17 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
   const cancelChangeServer = useCallback(() => {
     setState((s) =>
       s.status === 'noServer' && s.previous ? { status: 'signedOut', server: s.previous } : s
+    )
+  }, [])
+
+  // Only the list: what is on screen stays (same user, same company).
+  const refreshCompanies = useCallback(async () => {
+    const info = await window.stempy.session.refreshCompanies().catch(() => null)
+    if (!info) return
+    setState((s) =>
+      s.status === 'signedIn' && JSON.stringify(s.info.companies) !== JSON.stringify(info.companies)
+        ? { status: 'signedIn', info }
+        : s
     )
   }, [])
 
@@ -129,6 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
       cancelChangeServer,
       login,
       logout,
+      refreshCompanies,
       setCompany,
       setLanguage,
       setTimeZone
@@ -140,6 +152,7 @@ export function SessionProvider({ children }: { children: ReactNode }): React.JS
       cancelChangeServer,
       login,
       logout,
+      refreshCompanies,
       setCompany,
       setLanguage,
       setTimeZone

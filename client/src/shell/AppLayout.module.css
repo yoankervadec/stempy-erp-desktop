@@ -89,11 +89,6 @@
   padding-right: 8px;
 }
 
-.headerText {
-  color: inherit;
-  padding: 0 8px;
-}
-
 /* The menu bar under the application bar: one flat button per module. */
 .menuBar {
   display: flex;

@@ -85,6 +85,7 @@ const TEXTS = {
     en: 'A server answered at this address, but it is not a Stempy server.'
   },
   signIn: { fr: 'Se connecter', en: 'Sign in' },
+  staySignedIn: { fr: 'Rester connecté', en: 'Stay signed in' },
   signOut: { fr: 'Se déconnecter', en: 'Sign out' },
   userNo: { fr: "Code d'utilisateur", en: 'User number' },
   password: { fr: 'Mot de passe', en: 'Password' },

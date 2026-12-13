@@ -271,7 +271,15 @@ export interface StempyBridge {
   session: {
     /** The current session, or null when signed out. Survives a renderer reload. */
     get(): Promise<SessionInfo | null>
-    login(userNo: string, password: string): Promise<SessionResult>
+    /**
+     * Signs in. staySignedIn: the token is kept (encrypted) for the next launches on
+     * this server; otherwise one kept from before is forgotten.
+     */
+    login(userNo: string, password: string, staySignedIn?: boolean): Promise<SessionResult>
+    /** Whether this computer can keep a session (it has a secure keychain). */
+    canStaySignedIn(): Promise<boolean>
+    /** The user's companies read again (GET /auth/session); the session otherwise unchanged. */
+    refreshCompanies(): Promise<SessionInfo | null>
     logout(): Promise<void>
     /** Choose the company every later request acts in. */
     setCompany(companyId: number): Promise<SessionInfo>
@@ -366,6 +374,8 @@ export const IPC = {
   serverConnect: 'stempy:server:connect',
   sessionGet: 'stempy:session:get',
   sessionLogin: 'stempy:session:login',
+  sessionCanStaySignedIn: 'stempy:session:canStaySignedIn',
+  sessionRefreshCompanies: 'stempy:session:refreshCompanies',
   sessionLogout: 'stempy:session:logout',
   sessionSetCompany: 'stempy:session:setCompany',
   sessionSetLanguage: 'stempy:session:setLanguage',

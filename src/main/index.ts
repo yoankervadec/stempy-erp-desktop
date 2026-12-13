@@ -22,7 +22,8 @@ import {
   fromOurRenderer,
   isSignedIn,
   onSessionChange,
-  registerSessionIpc
+  registerSessionIpc,
+  restoreSession
 } from './session'
 import {
   checkForUpdatesWithDialog,
@@ -251,6 +252,8 @@ function ready(): void {
 
   if (!DEV_URL) serveRenderer()
   registerSessionIpc(isTrustedUrl)
+  // "Stay signed in": checked while the first window loads; it asks for the session after.
+  void restoreSession()
   registerWindowIpc()
   registerDiagnosticsIpc(isTrustedUrl)
   registerUpdateIpc(isTrustedUrl)

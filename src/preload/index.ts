@@ -12,7 +12,10 @@ const bridge: StempyBridge = {
   },
   session: {
     get: () => ipcRenderer.invoke(IPC.sessionGet),
-    login: (userNo, password) => ipcRenderer.invoke(IPC.sessionLogin, userNo, password),
+    login: (userNo, password, staySignedIn) =>
+      ipcRenderer.invoke(IPC.sessionLogin, userNo, password, staySignedIn === true),
+    canStaySignedIn: () => ipcRenderer.invoke(IPC.sessionCanStaySignedIn),
+    refreshCompanies: () => ipcRenderer.invoke(IPC.sessionRefreshCompanies),
     logout: () => ipcRenderer.invoke(IPC.sessionLogout),
     setCompany: (companyId) => ipcRenderer.invoke(IPC.sessionSetCompany, companyId),
     setLanguage: (language) => ipcRenderer.invoke(IPC.sessionSetLanguage, language),
