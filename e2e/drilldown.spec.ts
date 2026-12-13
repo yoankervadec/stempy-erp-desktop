@@ -113,6 +113,24 @@ test("an invoice's lines select and copy as a list's rows do", async () => {
   await expect(modals(page)).toHaveCount(0)
 })
 
+test('a draft invoice, with no number yet, opens from its id', async () => {
+  const filter = encodeURIComponent(
+    JSON.stringify([{ field: 'status', op: 'equals', value: 'DRAFT' }])
+  )
+  await openLink(page, `/r/salesInvoice?filter=${filter}`)
+  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await expect(rows(page).first().or(page.getByText('No rows'))).toBeVisible()
+  test.skip((await rows(page).count()) === 0, 'No draft invoice in the dev data')
+  const link = rows(page).first().locator('td').first().locator('span[data-fallback]')
+  await expect(link).toHaveText(/^#\d+$/)
+  await link.click()
+  await expect(modals(page)).toHaveCount(1)
+  await expect(modals(page).first()).toContainText('Sales invoice')
+  // The draft's first field has the focus, and a combobox keeps Esc: close it by its button.
+  await modals(page).first().locator('.mantine-Modal-close').click()
+  await expect(modals(page)).toHaveCount(0)
+})
+
 test('a figure opens the list it counts', async () => {
   await openLink(page, '/reports/salesStatistics?from=2026-01-01&to=2026-12-31')
   await expect(page.locator('h1').first()).toHaveText(/Sales statistics/)

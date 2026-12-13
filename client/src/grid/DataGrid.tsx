@@ -191,6 +191,11 @@ export interface DataGridProps<T> {
   onRowOpen?: (row: TableRow<T>) => void
   /** With onRowOpen: whether this row opens (a report's heading may not); default all. */
   canOpenRow?: (row: TableRow<T>) => boolean
+  /**
+   * With onRowOpen: the link's text when the first column is empty (a draft invoice has
+   * no number yet), drawn dimmed so the row still opens. None: an empty cell, no link.
+   */
+  openFallback?: (row: TableRow<T>) => string | undefined
   /** Told when the cell the keyboard is on changes. */
   onActiveCellChange?: (cell: ActiveCell<T> | null) => void
   /**
@@ -253,6 +258,7 @@ export function DataGrid<T>({
   sortHint,
   onRowOpen: openRow,
   canOpenRow,
+  openFallback,
   onActiveCellChange,
   editing,
   rowState,
@@ -542,7 +548,11 @@ export function DataGrid<T>({
               >
                 {r.getVisibleCells().map((cell, ci) => {
                   const opens = !!onRowOpen && ci === 0 && (canOpenRow?.(r) ?? true)
-                  const content = flexRender(cell.column.columnDef.cell, cell.getContext())
+                  const value = cell.getValue()
+                  const fallback =
+                    opens && (value == null || value === '') ? openFallback?.(r) : undefined
+                  const content =
+                    fallback ?? flexRender(cell.column.columnDef.cell, cell.getContext())
                   return (
                     <Table.Td
                       key={cell.id}
@@ -559,6 +569,7 @@ export function DataGrid<T>({
                         // cell selects it, like any other cell.
                         <span
                           className={classes.opens}
+                          data-fallback={fallback !== undefined || undefined}
                           onClick={(e) => {
                             // A click with a modifier selects; only a plain one opens.
                             if (!e.shiftKey && !e.ctrlKey && !e.metaKey) onRowOpen(r)

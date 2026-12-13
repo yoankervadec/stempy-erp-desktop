@@ -221,6 +221,8 @@ The grid (`grid/DataGrid.tsx`) is one focusable element with a cell cursor:
 - `Enter` opens the row.
 - A click moves the cursor. A click on the first column's text (drawn as a link) opens
   the row; a double click selects the cell's text.
+- A row whose first column is empty (a draft invoice has no number until it is posted)
+  shows its id there instead, dimmed ("#42"), so it still opens.
 - `Ctrl+C` / `Cmd+C` copies the selected rows, else the cursor's row, with a header
   row (an HTML table and tab-separated text). Text highlighted in the grid is copied
   as text instead. "Copy cell" is in the command bar.
