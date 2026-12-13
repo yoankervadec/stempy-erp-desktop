@@ -124,7 +124,8 @@ function titleBarOptions(): Electron.BrowserWindowConstructorOptions {
 /**
  * A window of the app. The main one opens as it was left. Another app window is
  * the whole app on a page; a table window is one list alone, in a plain native
- * frame titled with the list's name. All share the session (it lives here).
+ * frame titled with the list's name, kept above the other windows (a list to look
+ * at while working elsewhere). All share the session (it lives here).
  */
 function createWindow(kind: WindowKind = 'main', path?: string): void {
   const size =
@@ -138,6 +139,7 @@ function createWindow(kind: WindowKind = 'main', path?: string): void {
     ...(kind === 'table' ? {} : titleBarOptions()),
     minWidth: kind === 'table' ? 480 : 900,
     minHeight: kind === 'table' ? 320 : 600,
+    alwaysOnTop: kind === 'table',
     show: false,
     autoHideMenuBar: true,
     title: 'Stempy ERP',
