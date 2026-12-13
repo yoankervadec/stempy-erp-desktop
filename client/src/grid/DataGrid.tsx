@@ -171,6 +171,21 @@ export interface GridHandle {
   selectedIds(): string[]
   /** The cursor to this row (a table row id), in view; once it is loaded, if it is not yet. */
   showRow(id: string): void
+  /** Where the cursor and the scroll are: to come back to (restore). */
+  position(): GridPosition
+  /**
+   * Back to a position: the cursor on its row once the rows are in (the first row if it
+   * is gone), and the rows scrolled as they were.
+   */
+  restore(at: GridPosition): void
+}
+
+/** Where the user was in a grid. */
+export interface GridPosition {
+  /** The cursor's row (a table row id); null: no rows then. */
+  rowId: string | null
+  col: number
+  scrollTop: number
 }
 
 /** The cell the keyboard is on. */
@@ -387,7 +402,30 @@ export function DataGrid<T>({
       setCursor((c) => ({ row: index, col: c.col }))
     }
   }
-  useImperativeHandle(handle, () => ({ copyRows, copyCell, selectAll, selectedIds, showRow }))
+  const [pendingRestore, setPendingRestore] = useState<GridPosition | null>(null)
+  /** The scroll to put back once the restored cursor is drawn (after its scrollIntoView). */
+  const [scrollBack, setScrollBack] = useState<{ top: number } | null>(null)
+  if (pendingRestore !== null && rows.length > 0) {
+    const index =
+      pendingRestore.rowId === null ? -1 : rows.findIndex((r) => r.id === pendingRestore.rowId)
+    setPendingRestore(null)
+    setCursor({ row: Math.max(0, index), col: pendingRestore.col })
+    setScrollBack({ top: pendingRestore.scrollTop })
+  }
+  const position = (): GridPosition => ({
+    rowId: rows[row]?.id ?? null,
+    col,
+    scrollTop: viewport.current?.scrollTop ?? 0
+  })
+  useImperativeHandle(handle, () => ({
+    copyRows,
+    copyCell,
+    selectAll,
+    selectedIds,
+    showRow,
+    position,
+    restore: setPendingRestore
+  }))
 
   useEffect(() => {
     onActiveCellChange?.(
@@ -400,6 +438,10 @@ export function DataGrid<T>({
       ?.querySelector(`[data-row="${row}"] [data-col="${col}"]`)
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [row, col])
+  // After the cursor's own scrolling into view: the rows as they were scrolled.
+  useEffect(() => {
+    if (scrollBack && viewport.current) viewport.current.scrollTop = scrollBack.top
+  }, [scrollBack])
 
   const move = (r: number, c: number): void =>
     setCursor({

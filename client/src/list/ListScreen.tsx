@@ -12,7 +12,9 @@ import {
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from '@tanstack/react-router'
+import { keepListPosition, listPositionOf } from './listPositions'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { BulkActionDialog } from '../actions/BulkActionDialog'
 import { PrintDialog } from '../record/PrintDialog'
@@ -143,8 +145,21 @@ export function ListScreen({
     isListViews
   )
   const savedViews = useMemo(() => readViews(resource, storedViews), [resource, storedViews])
-  // What it opens on: as its route's loader asked for it (list/listQuery.ts).
-  const [opening] = useState(() => listOpening(resource, savedViews, linkFilter, language))
+  // Back (or Forward) to this history entry: the list as it was left (list/listPositions.ts).
+  // Its history entry: the one it opened on, or one that replaced it on this page. As
+  // it is left it is drawn once more with the next page's location: not its entry.
+  const location = useLocation()
+  const [listPath] = useState(location.pathname)
+  const entryNow = location.state.__TSR_key ?? location.state.key
+  const [entry, setEntry] = useState(entryNow)
+  if (location.pathname === listPath && entryNow !== entry) setEntry(entryNow)
+  const positionKey = entry ? `${entry}:${resource.key}` : null
+  const [returning] = useState(() => (positionKey ? listPositionOf(positionKey) : undefined))
+  // What it opens on: as its route's loader asked for it (list/listQuery.ts), else as
+  // it was left.
+  const [opening] = useState(
+    () => returning ?? listOpening(resource, savedViews, linkFilter, language)
+  )
   const [activeViewId, setActiveViewId] = useState<string | null>(opening.activeViewId)
   const activeView = savedViews.views.find((v) => v.id === activeViewId)
   const [filters, setFilters] = useState<AppliedFilter[]>(opening.filters)
@@ -158,6 +173,37 @@ export function ListScreen({
   const [selectedCount, setSelectedCount] = useState(0)
   const [searchInput, setSearchInput] = useState(opening.search)
   const [search] = useDebouncedValue(searchInput.trim(), 300)
+
+  // Left: kept for this history entry. Read before the grid goes (a layout effect's
+  // cleanup runs before its children's).
+  const leaving = useRef({
+    positionKey,
+    activeViewId,
+    filters,
+    search: searchInput,
+    handle: null as GridHandle | null
+  })
+  useEffect(() => {
+    // The grid's handle of this render (a new one each time).
+    leaving.current = {
+      positionKey,
+      activeViewId,
+      filters,
+      search: searchInput,
+      handle: grid.current
+    }
+  })
+  useLayoutEffect(
+    () => () => {
+      const { positionKey: key, handle, ...opening } = leaving.current
+      const at = handle?.position()
+      if (key && at) keepListPosition(key, { ...opening, grid: at })
+    },
+    []
+  )
+  useEffect(() => {
+    if (returning) grid.current?.restore(returning.grid)
+  }, [returning])
 
   // The filters as conditions: an expression that cannot be read (a saved view
   // the resource has changed under) stops the list with its message.
