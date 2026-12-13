@@ -12,7 +12,7 @@ import {
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { getRolePermissions, listPermissions } from '../api/access'
+import { getRolePermissions, listPermissions, listPosPermissions } from '../api/access'
 import { ApiError } from '../api/client'
 import { updateRecord } from '../api/records'
 import type { Id, PermissionView } from '../api/types'
@@ -23,6 +23,24 @@ import { useText } from '../platform/useText'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import type { RecordPanelProps } from './registry'
 
+/** Where a role's tickable permissions come from: its own catalogue, cached apart. */
+interface PermissionCatalogue {
+  queryKey: string
+  load: () => Promise<PermissionView[]>
+}
+
+/** A user role's: every back-office permission (GET /access/permissions). */
+const accessCatalogue: PermissionCatalogue = {
+  queryKey: 'access-permissions',
+  load: listPermissions
+}
+
+/** A POS role's: the pos.* permissions only (GET /staff/pos-permissions). */
+const posCatalogue: PermissionCatalogue = {
+  queryKey: 'pos-permissions',
+  load: listPosPermissions
+}
+
 /**
  * The permissions a role gives: every declared permission, ticked when the
  * role has it, listed under its resource (the catalogue's `group`), a
@@ -30,15 +48,16 @@ import type { RecordPanelProps } from './registry'
  * version its read gave), so it never mixes with the role's form. Whether the
  * user may give a permission is the server's call (403 CANNOT_GRANT names the
  * missing ones): a refused set stays ticked, with the error, until changed or
- * discarded.
+ * discarded. A user role and a POS role work alike; only their catalogue differs.
  */
 export function RolePermissionsPanel({
   resource,
   tab,
   record,
   dirty,
-  onChanged
-}: RecordPanelProps): React.JSX.Element {
+  onChanged,
+  catalogue = accessCatalogue
+}: RecordPanelProps & { catalogue?: PermissionCatalogue }): React.JSX.Element {
   const t = useText()
   const id = record[resource.idField] as Id
   const role = useQuery({
@@ -47,8 +66,8 @@ export function RolePermissionsPanel({
     staleTime: 0
   })
   const declared = useQuery({
-    queryKey: ['access-permissions'],
-    queryFn: listPermissions,
+    queryKey: [catalogue.queryKey],
+    queryFn: catalogue.load,
     staleTime: 5 * 60_000
   })
 
@@ -268,6 +287,11 @@ export function RolePermissionsPanel({
       </Table>
     </Stack>
   )
+}
+
+/** A POS role's permissions tab: the same panel over the POS catalogue. */
+export function PosRolePermissionsPanel(props: RecordPanelProps): React.JSX.Element {
+  return <RolePermissionsPanel {...props} catalogue={posCatalogue} />
 }
 
 /**

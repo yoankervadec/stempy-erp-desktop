@@ -18,7 +18,7 @@ with: "Do the next session of docs/plans/2026-12-12-server-updates.md". This fil
 | # | Session | Branch | Depends on | Done |
 |---|---|---|---|---|
 | 1 | Breaking cleanup: no PIN approvals, no "My PIN"; docs | `fix/no-pin-approvals` | - | [x] 2026-12-12, see git log |
-| 2 | New screens and the POS role permissions tab | `feature/staff-and-devices` | 1 | [ ] |
+| 2 | New screens and the POS role permissions tab | `feature/staff-and-devices` | 1 | [x] 2026-12-13, see git log |
 | 3 | Workstation pairing and `X-Device-Key` (ROADMAP item 3) | `feature/workstation-pairing` | 1 | [ ] |
 | 4 | Stay signed in, `GET /auth/session` (ROADMAP item 4a) | `feature/stay-signed-in` | 1 | [ ] |
 | 5 | POS sign-in plumbing and bare POS shell (ROADMAP item 4b) | `feature/pos-sign-in` | 3, 4 | [ ] |
@@ -38,6 +38,20 @@ Session 1 (2026-12-12):
   the dev server still lists it in `GET /staff/pos-permissions`.
 - `e2e/autosave.spec.ts` and the scheduler "Run now" test timed out once in the full run (an `afterAll` close, a
   click) and passed alone: flaky, not caused by this change.
+
+Session 2 (2026-12-13):
+- `ResourceOverride.actions` exists, typed `Record<string, null>`: `null` hides an action (RecordView filters it).
+  Session 3 widens the type to a handler and sets `workstation.actions.pair` to it. `e2e/staff.spec.ts`'s last
+  test asserts `pair` is hidden: replace it with the pairing spec.
+- `RolePermissions` has `roleId?` and `posRoleId?` (the POS answer names its id `posRoleId`).
+- The server already declares `pos.sale.make`; the POS catalogue is not empty.
+- Dev data made for the hand check and kept (allowed): POS role `CASHIER` (`pos.sale.make`), workstation `POS-01`
+  at store `MTL`, commission plan `STD`, user `STORE_MTL` (a member of LCS with no roles, random password: reset
+  it with `POST /access/users/{id}/password` when session 5 signs in as it) and its store account at `MTL`.
+  Employee `S01` has no POS role or PIN; e2e uses its own `E2E_POS` / `E2E01` / `E2E-WS`.
+- `FieldInput`: a `secret` param's `PasswordInput` now sets `aria-invalid` (Mantine set only `data-invalid`).
+- Server ask written: "Store account title" (`/meta` titles it by `id`).
+- `e2e/focus.spec.ts` (two tests) failed once in the full run and passed alone: another intermittent one.
 
 ---
 

@@ -120,6 +120,13 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   a reason picked from the field's lookup, a 15 % invoice discount refused on its field
   (`422 OVER_LIMIT`), no dialog, nothing saved. It deletes the draft and disables the
   user.
+- `e2e/staff.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every
+  permission, a store in the company (the dev seed makes one) and at least one POS
+  permission declared by the server. It sets up, and reuses on later runs, the POS role
+  `E2E_POS`, the employee `E2E01` and the workstation `E2E-WS`. A POS role's permissions
+  tab lists the POS catalogue only; an employee's PIN set through the generic action
+  dialog (masked, a refusal on the input, empty when opened again) and cleared after the
+  server's question; a workstation offers no `pair` yet. It clears the PIN at the end.
 - `e2e/scanning.spec.ts` writes (`STEMPY_E2E_WRITE=1`): a throwaway barcode on the
   first enabled product and a draft invoice, both deleted afterwards. Typed as a
   scanner does (the code and Enter at once) into new lines: a barcode and a product
