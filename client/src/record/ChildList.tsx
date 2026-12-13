@@ -13,6 +13,13 @@ import { useText } from '../platform/useText'
 import { ErrorAlert } from '../shell/ErrorAlert'
 
 const LIMIT = 100
+/**
+ * The rows before the first answer: one array, not a new `[]` per render. A new one
+ * makes TanStack Table recompute its rows and queue a page-index reset in a microtask,
+ * whose setState renders again with another new `[]`: a loop that never yields, so the
+ * answer that would end it never comes in, and the window freezes.
+ */
+const NO_ROWS: Row[] = []
 
 /**
  * A collection whose rows are another resource: QUERY that resource where the
@@ -62,7 +69,7 @@ export function ChildList({
   // TanStack Table returns a mutable instance the React Compiler can't memoize.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
-    data: list.data?.data ?? [],
+    data: list.data?.data ?? NO_ROWS,
     columns,
     getRowId: (row, index) => String(row[child?.idField ?? 'id'] ?? index),
     getCoreRowModel: getCoreRowModel()
