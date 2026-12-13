@@ -168,3 +168,18 @@ test('a figure opens the list it counts', async () => {
   await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
   await expect(rows(page).first()).toBeVisible()
 })
+
+test('a link to the page under the records, filtered another way, closes them', async () => {
+  // A customer's "posted invoices" FactBox link, opened from an invoice over the
+  // invoices list: the same page, another query string.
+  await openLink(page, '/r/salesInvoice')
+  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await rows(page).first().locator('td').first().locator('span').first().click()
+  await expect(modals(page)).toHaveCount(1)
+  const filter = encodeURIComponent(
+    JSON.stringify([{ field: 'status', op: 'equals', value: 'POSTED' }])
+  )
+  await openLink(page, `/r/salesInvoice?filter=${filter}`)
+  await expect(modals(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/filter=/)
+})

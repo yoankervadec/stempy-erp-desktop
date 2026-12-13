@@ -1,7 +1,7 @@
 import { Modal } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { useLocation } from '@tanstack/react-router'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useRouter } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getRecord, recordQueryKey } from '../api/records'
 import type { Id } from '../api/types'
 import { useMeta } from '../platform/meta'
@@ -42,6 +42,17 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
     setShownOn(pathname)
     if (entries.length > 0) setEntries([])
   }
+  // Any page opened, even the one under the records with another query string (a
+  // FactBox's list filtered on the customer) or the very same: they close too. Not a
+  // replace: that rewrites the address of the page as it is.
+  const router = useRouter()
+  useEffect(
+    () =>
+      router.history.subscribe(({ action }) => {
+        if (action.type !== 'REPLACE') setEntries((e) => (e.length > 0 ? [] : e))
+      }),
+    [router]
+  )
   const api = useMemo<RecordStackApi>(
     () => ({
       open: (resourceKey, id, options) => {
