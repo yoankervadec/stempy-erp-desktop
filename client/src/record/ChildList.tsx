@@ -7,6 +7,7 @@ import { queryList } from '../api/query'
 import type { Id, LayoutCollection, Row } from '../api/types'
 import { DataGrid } from '../grid/DataGrid'
 import { openFallbackOf } from '../grid/openFallback'
+import { useRecordStack } from './recordStackContext'
 import { alignOf, formatValue } from '../platform/format'
 import { useLanguage, useResource } from '../platform/meta'
 import { useText } from '../platform/useText'
@@ -38,6 +39,7 @@ export function ChildList({
   const t = useText()
   const language = useLanguage()
   const navigate = useNavigate()
+  const stack = useRecordStack()
   const source = c.source!
   const child = useResource(source.resource)
 
@@ -88,11 +90,15 @@ export function ChildList({
         emptyText={t('noRows')}
         maxRows={8}
         openFallback={(r) => openFallbackOf(r.original[child.idField])}
+        // Over this record, as any record opens from another: the stack stays (a
+        // category's product over the category, over the product it came from).
         onRowOpen={(r) =>
-          navigate({
-            to: '/r/$resourceKey/$recordId',
-            params: { resourceKey: child.key, recordId: r.id }
-          })
+          stack
+            ? stack.open(child.key, Number(r.id))
+            : void navigate({
+                to: '/r/$resourceKey/$recordId',
+                params: { resourceKey: child.key, recordId: r.id }
+              })
         }
       />
       {list.data?.page.hasMore && (
