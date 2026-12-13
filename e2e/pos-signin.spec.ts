@@ -15,7 +15,8 @@ import { clipboardText, e2eUser, MOD, needsServer, ROOT, serverUrl } from './app
  * POS sign-in and the bare POS shell (API_GUIDE 13i, ROADMAP item 4): on a
  * paired store workstation, signed in as a store account, an employee's staff ID and PIN open a POS session; the
  * band shows the cashier; "Switch cashier" asks again; a wrong PIN shows the
- * server's message; with "Stay signed in" a relaunch keeps the cashier; a POS
+ * server's message; with "Stay signed in" a relaunch keeps the cashier and opens
+ * on the POS; a POS
  * session the server ends (the employee disabled) brings the prompt back while the
  * account stays signed in.
  *
@@ -243,11 +244,12 @@ test('staff ID and PIN open a POS session: the band shows the cashier', async ()
   expect(text).not.toContain(PIN)
 })
 
-test('with "Stay signed in", a relaunch keeps the cashier', async () => {
+test('with "Stay signed in", a relaunch keeps the cashier and opens on the POS', async () => {
   await stop()
   await start()
   expect(await signedInAs()).toBe(STORE_USER)
-  await openPos()
+  // Straight to the POS, not the home page.
+  await expect(page.getByRole('heading', { name: 'Point of sale' })).toBeVisible()
   await expect(band()).toContainText(`${EMPLOYEE_NAME} (${EMPLOYEE})`)
 })
 

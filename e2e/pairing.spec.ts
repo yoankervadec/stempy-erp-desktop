@@ -103,16 +103,18 @@ test('"This computer" opens the paired workstation, and diagnostics name it', as
   expect(text).not.toContain((await storedKeys())[String(companyId)])
 })
 
-test('unpaired, "This computer" finds nothing and the key is dropped', async () => {
+test('unpaired here, the key is dropped at once and "This computer" finds nothing', async () => {
   await openLink(app!, page, `/r/workstation/${workstationId}`)
   await card(page).getByRole('button', { name: 'Unpair' }).click()
   await dialog(page).getByRole('button', { name: 'Unpair' }).click()
   await expect(card(page).locator('[data-field="pairedHost"] input')).toHaveValue('')
   await page.keyboard.press('Escape')
 
-  // The key is still kept until the server says it no longer knows it.
-  expect((await storedKeys())[String(companyId)]).toBeDefined()
+  // A write on a workstation reads this computer's again: the server no longer
+  // knows the key (404 DEVICE_NOT_PAIRED), so it is dropped without waiting for a
+  // sign-in, and the POS entry and "This computer" follow.
+  await expect.poll(async () => (await storedKeys())[String(companyId)]).toBeUndefined()
+  expect(await page.evaluate(() => window.stempy.workstation.current())).toBeNull()
   await openThisComputer()
   await expect(page.getByText('not paired to a workstation', { exact: false })).toBeVisible()
-  await expect.poll(async () => (await storedKeys())[String(companyId)]).toBeUndefined()
 })

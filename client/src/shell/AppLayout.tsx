@@ -17,7 +17,7 @@ import { useHiddenNotices } from '../platform/notices'
 import { useDisplay } from '../platform/display'
 import { copyDiagnostics, useDiagnosticsContext } from '../platform/diagnostics'
 import { DisplayDialog } from './DisplayDialog'
-import { isTableWindow, openWindow } from '../platform/windowKind'
+import { isTableWindow, openWindow, windowKind } from '../platform/windowKind'
 import { leaveTo, parseLink, useOpenLink } from '../platform/links'
 import { CustomizeMenuContext, usePersonalMenu, type MenuPage } from '../platform/menu'
 import { isBoolean, usePreference } from '../platform/preferences'
@@ -472,6 +472,16 @@ function MainShell(): React.JSX.Element {
   const openThisComputer = useOpenThisComputer()
   // The POS opens on a workstation standing in a store; the server checks the rest.
   const openPos = usePosOffered() ? () => void navigate({ to: '/pos' }) : null
+  // A till restarted with its cashier kept opens on the POS, not the home page.
+  useEffect(() => {
+    if (windowKind !== 'main') return
+    void window.stempy.pos
+      .openAtLaunch()
+      .then((open) => {
+        if (open) void navigate({ to: '/pos' })
+      })
+      .catch(() => undefined)
+  }, [navigate])
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
     {
