@@ -342,6 +342,7 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
         padding={0}
         size={560}
         yOffset={48}
+        classNames={{ content: classes.paletteContent, overlay: classes.paletteOverlay }}
         // A command may open its own dialog: focus must not jump back to the trigger.
         returnFocus={false}
         closeOnEscape={false}
