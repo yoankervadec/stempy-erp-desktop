@@ -345,28 +345,3 @@ export function placeErrors(
   }
   return { byPath, unplaced }
 }
-
-/**
- * The exact sum of decimal strings, for a collection's footer: no float
- * arithmetic, so "0.10" + "0.20" is "0.30". Values that aren't decimals are skipped.
- */
-export function sumDecimals(values: unknown[]): string | null {
-  const parsed: { int: bigint; scale: number }[] = []
-  for (const v of values) {
-    if (v === null || v === undefined || v === '') continue
-    const s = String(v).trim().replace(',', '.')
-    const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s)
-    if (!m) continue
-    const frac = m[3] ?? ''
-    parsed.push({ int: BigInt(`${m[1]}${m[2]}${frac}`), scale: frac.length })
-  }
-  if (parsed.length === 0) return null
-  const scale = Math.max(...parsed.map((p) => p.scale))
-  let total = 0n
-  for (const p of parsed) total += p.int * 10n ** BigInt(scale - p.scale)
-  const negative = total < 0n
-  const digits = (negative ? -total : total).toString().padStart(scale + 1, '0')
-  const whole = digits.slice(0, digits.length - scale)
-  const frac = digits.slice(digits.length - scale)
-  return `${negative ? '-' : ''}${whole}${scale > 0 ? `.${frac}` : ''}`
-}

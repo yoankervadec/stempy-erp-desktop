@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { grid, launch, MOD, needsServer } from './app'
+import { clipboardText, grid, launch, MOD, needsServer } from './app'
 
 /**
  * Links (CLIENT_UPDATES 2026-12-05): a trial balance row opens its account
@@ -88,6 +88,27 @@ test("a journal entry's source no. opens its document", async () => {
   await expect(modals(page)).toHaveCount(2)
   await expect(modals(page).last()).toContainText('Sales invoice')
   await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(modals(page)).toHaveCount(0)
+})
+
+test("an invoice's lines select and copy as a list's rows do", async () => {
+  await openLink(page, '/r/salesInvoice/1')
+  await expect(modals(page)).toHaveCount(1)
+  const line = modals(page).locator('table[data-collection] tbody tr').first()
+  await line
+    .locator('td')
+    .first()
+    .click({ modifiers: [MOD] })
+  await expect(line).toHaveAttribute('data-selected', 'true')
+  await app.evaluate(({ clipboard }) => clipboard.writeText(''))
+  await page.keyboard.press(`${MOD}+c`)
+  // A header row and the selected line, tab-separated.
+  await expect.poll(async () => (await clipboardText(app)).trim().split('\n').length).toBe(2)
+  // Esc drops the selection; the record stays open.
+  await page.keyboard.press('Escape')
+  await expect(line).not.toHaveAttribute('data-selected', 'true')
+  await expect(modals(page)).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(modals(page)).toHaveCount(0)
 })

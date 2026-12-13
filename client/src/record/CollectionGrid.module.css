@@ -44,9 +44,19 @@
   margin-inline: auto;
 }
 
-/* Totals stay in view under the lines when they scroll in their own box. */
-.lines tfoot td {
-  position: sticky;
-  bottom: 0;
-  background-color: var(--mantine-color-body);
+/* The line the user is on and the selected lines: a list's tints (grid/DataGrid.module.css). */
+.lines:focus {
+  outline: none;
+}
+
+.lines tr[data-active] td {
+  background-color: var(--mantine-primary-color-light);
+}
+
+.lines tr[data-selected] td {
+  background-color: var(--mantine-color-forest-2);
+}
+
+[data-mantine-color-scheme='dark'] .lines tr[data-selected] td {
+  background-color: var(--mantine-color-forest-8);
 }
