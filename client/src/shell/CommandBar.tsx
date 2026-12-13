@@ -19,6 +19,7 @@ import { formatHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
 import classes from './CommandBar.module.css'
 import type { ActionGroups } from './Page'
+import { orderSections, type Section } from './commandBarOrder'
 
 /** Offers a page's (or a modal's) action bar in the command bar. Renders nothing. */
 export function CommandLayer({
@@ -52,11 +53,6 @@ export function CommandLayer({
   ]
   useCommandLayer(commands, level)
   return null
-}
-
-interface Section {
-  title: string
-  commands: Command[]
 }
 
 /** Lower case, accents dropped: "Écriture" matches "ecri". */
@@ -145,7 +141,7 @@ function Palette({
   // A pasted link is the only result: nothing else would match its text anyway.
   const shown = link
     ? [{ title: t('commandsLink'), commands: [link] }]
-    : sections
+    : orderSections(sections, terms.length > 0)
         .map((s) => ({
           ...s,
           commands: rank(
@@ -209,7 +205,7 @@ function Palette({
           </Text>
         )}
         {shown.map((s) => (
-          <Fragment key={s.title}>
+          <Fragment key={s.id}>
             <div className={classes.section}>{s.title}</div>
             {s.commands.map((c) => {
               const i = index++
@@ -282,10 +278,10 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
         run: () => router.history.push(r.path)
       }))
     setSections([
-      { title: t('recent'), commands: recentCommands },
-      { title: t('commandsThisPage'), commands: store?.current() ?? [] },
-      { title: t('commandsGoTo'), commands: pages },
-      { title: t('commandsApp'), commands: appCommands }
+      { id: 'recent', title: t('recent'), commands: recentCommands },
+      { id: 'thisPage', title: t('commandsThisPage'), commands: store?.current() ?? [] },
+      { id: 'goTo', title: t('commandsGoTo'), commands: pages },
+      { id: 'app', title: t('commandsApp'), commands: appCommands }
     ])
   }
 
