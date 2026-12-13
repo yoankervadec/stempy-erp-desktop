@@ -115,3 +115,33 @@ export function posInfoFrom(body: Record<string, unknown>): PosSessionInfo {
     companyId: body.companyId as number
   }
 }
+
+/** Past the idle timeout, so the check finds the session ended, not kept alive by itself. */
+const IDLE_CHECK_MARGIN_SECONDS = 30
+
+/**
+ * When to ask the server whether the POS session is still open, after its last
+ * use: just past its idle timeout (the server ends it then; nothing else tells
+ * the till). Null: the timeout is not known, no check.
+ */
+export function idleCheckDelayMs(info: PosSessionInfo): number | null {
+  const seconds = info.idleTimeoutSeconds
+  if (!Number.isFinite(seconds) || seconds <= 0) return null
+  return (seconds + IDLE_CHECK_MARGIN_SECONDS) * 1000
+}
+
+/**
+ * Whether a request that succeeded may have changed this computer's workstation
+ * (its store, enabled, paired): a write under /devices/workstations (a save, an
+ * action such as unpair, a bulk action). Pairing is not one: it reads the row it
+ * answers, with the key it is given.
+ */
+export function changesWorkstations(method: string, path: string, status: number): boolean {
+  return (
+    method !== 'GET' &&
+    status >= 200 &&
+    status < 300 &&
+    /^\/devices\/workstations(\/|$|\?)/.test(path) &&
+    !/\/pair$/.test(path)
+  )
+}

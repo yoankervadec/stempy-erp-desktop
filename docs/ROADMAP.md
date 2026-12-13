@@ -82,6 +82,16 @@ server.
         message for each refusal), the cashier band and "Switch cashier". Copy
         Diagnostics says "POS: EMPLOYEE at STORE, workstation CODE" or "no". The sale
         screens, the kiosk window and the touch theme come later (Later: POS).
+        Till polish (2026-12-13): a launch that restored a POS session opens on the POS;
+        the main process asks `GET /pos/session` just past the idle timeout (and when the
+        computer wakes), so an idle cashier's band goes back to the prompt by itself; the
+        entry also needs the workstation enabled, and a save or action on a workstation
+        here reads this computer's again (`workstation.onChanged`), so it follows at once
+        (changed from another computer: at the next sign-in or company switch); a
+        refused sign-in logs its status and code, not the staff ID as typed. Open:
+        the store account's own session ends overnight (Server asks, "Store account
+        session on a till"), and the entry shows to any user on a store workstation
+        (Server asks, "Who is a store account").
       - CLAUDE.md, Security, already allows the keychain for "stay signed in".
 - [ ] **5. Field gallery.** A dev-only screen (not in production builds) drawing every
       field type, format and state from fixtures: read-only, error, server-filled hint,
@@ -132,8 +142,8 @@ server.
       the SYSTEM company only (plain routes, not `/meta` resources): the setup profiles to
       offer (`GET /system/setup-profiles`, `base` always applied), `POST /system/companies`,
       `POST /system/companies/{id}/apply-profiles` (show what it skipped), then
-      `assign-role` for its first administrator. The session's company list comes from the
-      login, so a new company shows after signing in again unless the server adds a route.
+      `assign-role` for its first administrator. A new company then shows in the company
+      menu without signing in again: opening it reads the list from `GET /auth/session`.
 - [ ] **Access across companies** in the members screen: `POST /access/users/{id}/assign-role`
       (one role in several companies) and `copy-access` (API_GUIDE 12, "Across companies").
 - [ ] **Row selection in the document lines grid** (copy some lines, not all).
@@ -188,10 +198,14 @@ server.
 - [ ] POS sign-in (2026-12-13), beyond `e2e/pos-signin.spec.ts`: each refusal's
       message (`LOGIN_RATE_LIMITED` after five wrong PINs, `NOT_A_STORE_ACCOUNT` as a
       user with no store account, `STORE_MISMATCH` on a workstation of another store,
-      `DEVICE_NOT_PAIRED` after unpairing from another computer); 30 minutes idle then a
-      POS call (back to the prompt); a launch with a kept POS session the server ended
-      (the prompt, not the band); the store account's own session ending (sign-in form);
-      on Windows and in a packaged build. Dev data for it (kept): POS role `CASHIER`,
+      `DEVICE_NOT_PAIRED` after unpairing from another computer); 30 minutes idle on the
+      band (the prompt comes back by itself about 30 s later, and on waking a computer
+      that slept past it); a launch with a kept POS session the server ended (the
+      prompt, not the band); a launch that restores one opens on the POS, a reload
+      (time zone change) does not move there again; "Point of sale" leaves the menu
+      when this computer's workstation is disabled or its store cleared from this app;
+      the store account's own session ending (sign-in form); the log of a refused
+      sign-in has no staff ID; on Windows and in a packaged build. Dev data for it (kept): POS role `CASHIER`,
       workstation `POS-01` at store `MTL`, user `STORE_MTL` and its store account
       (reset its password with `POST /access/users/{id}/password`).
 - [ ] Pairing (2026-12-13), beyond `e2e/pairing.spec.ts`: on Windows (DPAPI, the
@@ -269,5 +283,7 @@ notes it in its `docs/CLIENT_UPDATES.md`).
 | Scan quantity | A scan into a product picker gives a `quantity` (`GET /masterdata/products/lookup`: units per scan, 12 for a case barcode, 1 for a product number), but nothing says where it goes, so the client drops it and the line is refused with `quantity: REQUIRED` until one is typed. The client must not guess a column name. Two things in `/meta`, both ignored by older clients. **1. On the target resource**, how to look a code up, so `codeLookup.ts` (the client's hard-coded route) can go: on `product`, `"codeLookup": { "path": "/masterdata/products/lookup", "param": "code", "idField": "productId", "quantityField": "quantity" }` (what to call and which keys of the answer are the record's id and the units per scan); only for callers who can read the resource, absent on resources without one. **2. On each reference field or collection column whose picker takes a scan with a quantity**, the field of the same row that receives it: `"scanQuantity": "quantity"` on `salesInvoiceLine.productId`, and on every other line that has a product and a quantity (inventory journal lines, credit notes; not price change lines, which have none). Absent: the scan's quantity is not used. **Rule to state in the docs, which the client applies as written:** the client puts the scan's quantity in that field only when the field is empty; a quantity already there (typed, or from an earlier scan) is left as is. The value is the decimal string from the answer, sent as it is; the server checks it on save as any typed quantity. Note it in `CLIENT_UPDATES.md` with the field list. |
 | Tax rate scale | `/meta` gives `taxRate.rate` `scale: 2`, but the `ca-tax` profile's `QST_9_975` is 9.975 %: the field declares no scale, so `MetaRoutes` sends `DEFAULT_SCALE` (2). The client shows it as 9.975 % anyway (a value's significant decimals are never cut, `platform/format.ts`), but a scale of 2 says that two decimals is what the field holds, and an input or a column sized by it is wrong for Quebec. **Ask:** declare `.scale(3)` on `TaxRate.RATE` (`modules/tax/TaxRate.java`), so `/meta` gives `scale: 3` and a rate shows as `9.975 %`, `5.000 %`. The rule narrows with it (ARCHITECTURE 35.6): 4 or more decimals become `422 TOO_MANY_DECIMALS`; no shipped rate has more than 3 (check `company-setup/ca-tax/tax-rates.json`). `recoverablePercent` stays at 2. Note it in `CLIENT_UPDATES.md`; the client needs no change. Worth a look at the same time: any other `percent` field holding rates with more than 2 decimals and no declared scale. |
 | Store account title | A store account's record is titled by its id ("Store account 1"): `/meta` gives `storeAccount` `title: "id"`, no `subtitle`. **Ask:** `title: "userId"`, `subtitle: "siteId"`; the client already shows a reference title by its `_refs` title (`STORE_MTL`), no client change. |
+| Store account session on a till | A till signs in as its store account, whose session ends after 8 h idle or 7 days at most (`auth.session.idleTimeout`, `maxLifetime`). Overnight it ends; "Stay signed in" keeps a token that is dead by morning, so the till opens on the sign-in form and asks for the store account's password, which cashiers should not hold. Using the POS token keeps the account session alive only while someone works. **Ask:** a store account's session opened from a paired workstation of its store (a valid `X-Device-Key` at `POST /auth/login`) lasts as long as the pairing: no idle end and a long lifetime (e.g. 90 days), and ends at once when the workstation is unpaired, paired again or disabled, the store account is disabled or the user loses access to the company. The POS session keeps its own 30 min idle timeout. Give the session's real limits in the login and `GET /auth/session` answers (`expiresAt`, `idleTimeoutSeconds` null for none), so the client can say when the store password will next be needed. Alternative, if a longer session is unwanted: `POST /auth/device-login` with the device key alone, opening the session of the store account of the workstation's store (needs one store account per store, or one named on the workstation). Note it in `CLIENT_UPDATES.md`. The client needs no change for the first form: "Stay signed in" already keeps and restores the token. |
+| Who is a store account | The client offers "Point of sale" on any user signed in on a workstation standing in a store; a manager signed in there with their own account gets `403 NOT_A_STORE_ACCOUNT` at the PIN. **Ask:** in the login and `GET /auth/session` answers, per company in `companies[]`, `storeAccount: { siteId }` when the user is an enabled store account there (absent otherwise). The client then shows the entry only to a store account on a workstation of that store, and opens a store account's sign-in on the POS. A hint only: `POST /pos/sign-in` still checks it. Note it in `CLIENT_UPDATES.md`. |
 | Attachments / notes | The planned `ATTACHMENTS` / `NOTES` tabs, with upload through `files/`. |
 | POS | Stores, workstations and POS sign-in exist (2026-12-12). Still to come: registers (on a `workstation`); register sessions (open, drop, count, close, X / Z); tenders; a POS sale endpoint taking an `Idempotency-Key`; manager override (a one-action elevation by a supervisor's PIN, audited). Needs inventory and payments first. |

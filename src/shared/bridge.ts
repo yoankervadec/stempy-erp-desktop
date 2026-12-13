@@ -382,6 +382,11 @@ export interface StempyBridge {
      * read at sign-in or on a company switch; null when not paired (or not known).
      */
     current(): Promise<CurrentWorkstation | null>
+    /**
+     * Called when what current() answers changed (paired, unpaired, its store or
+     * enabled changed by a save here). Returns an unsubscribe.
+     */
+    onChanged(listener: () => void): () => void
   }
   /**
    * The POS session (API_GUIDE 13i): an employee signed in with staff ID and PIN,
@@ -397,6 +402,11 @@ export interface StempyBridge {
     signOut(): Promise<void>
     /** Called when the server ends the POS session (a 401 on a POS request). Returns an unsubscribe. */
     onEnded(listener: () => void): () => void
+    /**
+     * Whether the window should open on the POS: true once per launch, when the
+     * launch restored a POS session (a till restart keeps its cashier).
+     */
+    openAtLaunch(): Promise<boolean>
   }
   /**
    * The signed-in user's preferences kept on this machine, while the server does
@@ -445,10 +455,12 @@ export const IPC = {
   apiUpload: 'stempy:api:upload',
   workstationPair: 'stempy:workstation:pair',
   workstationCurrent: 'stempy:workstation:current',
+  workstationChanged: 'stempy:workstation:changed',
   posGet: 'stempy:pos:get',
   posSignIn: 'stempy:pos:signIn',
   posSignOut: 'stempy:pos:signOut',
   posEnded: 'stempy:pos:ended',
+  posOpenAtLaunch: 'stempy:pos:openAtLaunch',
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
   prefsClear: 'stempy:prefs:clear',

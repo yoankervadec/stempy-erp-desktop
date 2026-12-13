@@ -4,6 +4,7 @@ import {
   clipboard,
   ClipboardItem,
   ipcMain,
+  powerMonitor,
   type IpcMainInvokeEvent
 } from 'electron'
 import {
@@ -54,8 +55,10 @@ import {
   keptPosToken
 } from './keptSession'
 import {
+  changesWorkstations,
   credentialsFor,
   endedBy,
+  idleCheckDelayMs,
   isPosBody,
   keptPosIsGone,
   posInfoFrom,
@@ -87,6 +90,48 @@ interface PosState {
 }
 
 let pos: PosState | null = null
+
+/** The idle check of the POS session (see armPosIdle). */
+let posIdle: ReturnType<typeof setTimeout> | null = null
+
+/** A POS session restored at launch: the main window opens on the POS, once. */
+let openPosAtLaunch = false
+
+/** Sets the POS session; its idle check starts again from now. */
+function setPos(next: PosState | null): void {
+  pos = next
+  armPosIdle()
+}
+
+/**
+ * After the POS session's last use: ask the server again just past its idle
+ * timeout. The server ends an idle session and tells no one; without this the
+ * band would show a cashier who is gone until the next POS call.
+ */
+function armPosIdle(): void {
+  if (posIdle) clearTimeout(posIdle)
+  posIdle = null
+  if (!pos) return
+  const delay = idleCheckDelayMs(pos.info)
+  if (delay === null) return
+  const armed = pos
+  posIdle = setTimeout(() => void checkPos(armed), delay)
+}
+
+/**
+ * Whether the POS session is still open (GET /pos/session with its token); a 401
+ * ends it here too (back to the prompt). Its own answer does not arm the check
+ * again, so the check never keeps the session alive.
+ */
+async function checkPos(armed: PosState): Promise<void> {
+  if (pos !== armed) return
+  const { companyId } = armed.info
+  const response = await send(
+    { method: 'GET', path: '/pos/session' },
+    { token: armed.token, companyId, deviceKey: deviceKeyFor(companyId) }
+  ).catch(() => null)
+  if (response?.status === 401 && pos === armed) endPos()
+}
 
 /** The server's paths for this computer's workstation (API_GUIDE 13h). */
 const CURRENT_WORKSTATION = '/devices/workstations/current'
@@ -139,6 +184,8 @@ function settle(status: number, route: Route): void {
   const ended = endedBy({ status } as ApiResponse, route.via)
   if (ended === 'account' && session === route.current) endSession()
   if (ended === 'pos' && pos === route.posAt) endPos()
+  // Used: the POS session's idle time starts again.
+  if (route.via === 'pos' && ended === null && pos === route.posAt) armPosIdle()
 }
 
 function isRow(body: unknown): body is Record<string, unknown> & { id: number; code: string } {
@@ -157,6 +204,7 @@ function errorCodeOf(body: unknown): unknown {
  */
 async function noteCurrent(companyId: number | null, response: ApiResponse): Promise<void> {
   if (companyId === null) return
+  const before = JSON.stringify(workstation)
   if (response.status === 200 && isRow(response.body)) {
     const b = response.body
     workstation = {
@@ -171,6 +219,12 @@ async function noteCurrent(companyId: number | null, response: ApiResponse): Pro
   } else if (response.status === 404 && errorCodeOf(response.body) === 'DEVICE_NOT_PAIRED') {
     workstation = { companyId, row: null }
     await dropDeviceKey(companyId)
+  }
+  // The renderer reads it again: the "Point of sale" entry follows.
+  if (JSON.stringify(workstation) !== before) {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send(IPC.workstationChanged)
+    }
   }
 }
 
@@ -306,7 +360,7 @@ function endSession(): void {
   log('warn', 'session', `${session.info.user.userNo}: the server ended the session (401)`)
   session = null
   // The POS session ran under it (the server ends it too); the kept tokens go together.
-  pos = null
+  setPos(null)
   void dropAccountToken(serverUrl())
   workstation = null
   for (const window of BrowserWindow.getAllWindows()) {
@@ -323,7 +377,7 @@ function endSession(): void {
 function endPos(): void {
   if (!pos) return
   log('warn', 'pos', `${pos.info.employee.employeeNo}: the server ended the POS session (401)`)
-  pos = null
+  setPos(null)
   void dropPosToken(serverUrl())
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.posEnded)
@@ -358,6 +412,15 @@ async function authorized(request: ApiRequest): Promise<ApiResponse> {
     session === route.current
   ) {
     await noteCurrent(route.headers.companyId ?? null, response)
+  }
+  // A save or an action on a workstation may be on this computer's (its store, enabled,
+  // unpaired): read it again.
+  if (
+    route.via === 'account' &&
+    session === route.current &&
+    changesWorkstations(request.method, request.path, response.status)
+  ) {
+    readWorkstation()
   }
   return response
 }
@@ -409,21 +472,24 @@ async function posSignIn(employeeNo: string, pin: string): Promise<PosSignInResu
   }
   const body = response.body as Record<string, unknown> | null
   if (response.status !== 200 || typeof body?.token !== 'string' || !isPosBody(body)) {
-    log('warn', 'pos', `${employeeNo}: POS sign-in refused (${response.status})`)
+    // Not the staff ID as typed: a PIN typed in its box would land in the log.
+    const code = typeof body?.code === 'string' ? ` ${body.code}` : ''
+    log('warn', 'pos', `POS sign-in refused (${response.status}${code})`)
     return { response, pos: null }
   }
   if (session !== current) return { response: NOT_SIGNED_IN, pos: null }
   // A sign-in replaces the POS session before it (the server's too).
-  pos = { token: body.token, info: posInfoFrom(body) }
+  const opened = { token: body.token, info: posInfoFrom(body) }
+  setPos(opened)
   const server = serverUrl()
-  if (server) await keepPosToken(server, body.token, pos.info.companyId)
+  if (server) await keepPosToken(server, body.token, opened.info.companyId)
   log(
     'info',
     'pos',
-    `${pos.info.employee.employeeNo}: signed in to the POS on ${pos.info.workstation.code}`
+    `${opened.info.employee.employeeNo}: signed in to the POS on ${opened.info.workstation.code}`
   )
   // The token stays in this process.
-  return { response: { ...response, body: null }, pos: pos.info }
+  return { response: { ...response, body: null }, pos: opened.info }
 }
 
 /**
@@ -433,7 +499,7 @@ async function posSignIn(employeeNo: string, pin: string): Promise<PosSignInResu
 async function posSignOut(): Promise<void> {
   if (!pos) return
   const ending = pos
-  pos = null
+  setPos(null)
   log('info', 'pos', `${ending.info.employee.employeeNo}: signed out of the POS`)
   await dropPosToken(serverUrl())
   const companyId = ending.info.companyId
@@ -472,7 +538,7 @@ async function login(
   }
   const body = response.body
   session = { token: body.token, info: infoFrom(body, initialCompany(body)) }
-  pos = null
+  setPos(null)
   // Kept, or a token kept from before (another user, an earlier sign-in) forgotten.
   const server = serverUrl()
   if (server && staySignedIn) await keepAccountToken(server, body.token)
@@ -492,7 +558,7 @@ async function logout(): Promise<void> {
   const current = session
   session = null
   // /auth/logout with the account's token ends its POS session too.
-  pos = null
+  setPos(null)
   workstation = null
   log('info', 'session', `${current.info.user.userNo}: signed out`)
   await dropAccountToken(serverUrl())
@@ -577,9 +643,14 @@ async function restorePos(server: string | null): Promise<void> {
     log('warn', 'pos', `the kept POS session was not restored (${response.status})`)
     return
   }
-  pos = { token: kept.token, info: posInfoFrom(response.body as Record<string, unknown>) }
-  current.info = { ...current.info, companyId: pos.info.companyId }
-  log('info', 'pos', `${pos.info.employee.employeeNo}: POS session restored`)
+  const restored = {
+    token: kept.token,
+    info: posInfoFrom(response.body as Record<string, unknown>)
+  }
+  setPos(restored)
+  openPosAtLaunch = true
+  current.info = { ...current.info, companyId: restored.info.companyId }
+  log('info', 'pos', `${restored.info.employee.employeeNo}: POS session restored`)
 }
 
 /**
@@ -761,6 +832,17 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     return posSignIn(employeeNo, pin as string)
   })
   handle(IPC.posSignOut, () => posSignOut())
+  // Once: the first window to ask after a launch that restored a POS session.
+  handle(IPC.posOpenAtLaunch, async () => {
+    await restoreSession()
+    const open = openPosAtLaunch && posInfo() !== null
+    openPosAtLaunch = false
+    return open
+  })
+  // A computer that slept past the idle timeout: the timer has not run yet.
+  powerMonitor.on('resume', () => {
+    if (pos) void checkPos(pos)
+  })
   // The file goes next to the window that asked (its Save dialog), so the event is kept.
   ipcMain.handle(
     IPC.apiDownload,

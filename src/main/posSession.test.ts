@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ApiResponse } from '../shared/bridge'
 import { headersFor } from './http'
 import {
+  changesWorkstations,
   credentialsFor,
   endedBy,
+  idleCheckDelayMs,
   isPosBody,
   keptPosIsGone,
   posInfoFrom,
@@ -133,5 +135,31 @@ describe('the POS session the renderer sees', () => {
     expect(isPosBody(null)).toBe(false)
     expect(isPosBody({ ...SIGN_IN, employee: null })).toBe(false)
     expect(isPosBody({ ...SIGN_IN, store: { id: 3 } })).toBe(false)
+  })
+})
+
+describe('the idle check', () => {
+  it('comes just past the idle timeout', () => {
+    expect(idleCheckDelayMs(posInfoFrom(SIGN_IN))).toBe((1800 + 30) * 1000)
+  })
+
+  it('is not made when the timeout is not known', () => {
+    expect(idleCheckDelayMs({ ...posInfoFrom(SIGN_IN), idleTimeoutSeconds: 0 })).toBeNull()
+  })
+})
+
+describe("a write that may change this computer's workstation", () => {
+  it('is a successful save or action under /devices/workstations', () => {
+    expect(changesWorkstations('PATCH', '/devices/workstations/7', 200)).toBe(true)
+    expect(changesWorkstations('POST', '/devices/workstations/7/unpair', 200)).toBe(true)
+    expect(changesWorkstations('POST', '/devices/workstations', 201)).toBe(true)
+  })
+
+  it('is not a read, a refusal, pairing or another resource', () => {
+    expect(changesWorkstations('GET', '/devices/workstations/current', 200)).toBe(false)
+    expect(changesWorkstations('PATCH', '/devices/workstations/7', 409)).toBe(false)
+    expect(changesWorkstations('POST', '/devices/workstations/7/pair', 200)).toBe(false)
+    expect(changesWorkstations('PATCH', '/devices/store-accounts/2', 200)).toBe(false)
+    expect(changesWorkstations('PATCH', '/devices/workstationsX/2', 200)).toBe(false)
   })
 })
