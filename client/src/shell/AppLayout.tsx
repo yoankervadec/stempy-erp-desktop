@@ -375,14 +375,18 @@ export function AppLayout(): React.JSX.Element {
  * user menu opens a record too ("This computer"). Its modals are portaled.
  */
 function MainLayout(): React.JSX.Element {
+  // Around the record modals too: a record's commands (F5, Cmd+P) cover the page's.
+  const [commands] = useState(() => new CommandStore())
   return (
-    <RecordStackProvider>
-      <MainShell />
-    </RecordStackProvider>
+    <CommandContext.Provider value={commands}>
+      <RecordStackProvider>
+        <MainShell commands={commands} />
+      </RecordStackProvider>
+    </CommandContext.Provider>
   )
 }
 
-function MainShell(): React.JSX.Element {
+function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element {
   const t = useText()
   const navigate = useNavigate()
   const router = useRouter()
@@ -393,7 +397,6 @@ function MainShell(): React.JSX.Element {
   const header = useClickOutside(() => setShown(false))
   useHotkeys([['Escape', () => setShown(false)]], [], true)
   const barVisible = pinned || shown
-  const [commands] = useState(() => new CommandStore())
   const [customizing, setCustomizing] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [displaying, setDisplaying] = useState(false)
@@ -549,7 +552,7 @@ function MainShell(): React.JSX.Element {
   ]
 
   return (
-    <CommandContext.Provider value={commands}>
+    <>
       <CustomizeMenuContext.Provider value={customize}>
         <HelpSheets />
         <AppShell
@@ -626,6 +629,6 @@ function MainShell(): React.JSX.Element {
         {settingWorkDate && <WorkDateDialog onClose={() => setSettingWorkDate(false)} />}
         {settingTimeZone && <TimeZoneDialog onClose={() => setSettingTimeZone(false)} />}
       </CustomizeMenuContext.Provider>
-    </CommandContext.Provider>
+    </>
   )
 }
