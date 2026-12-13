@@ -226,6 +226,12 @@ The grid (`grid/DataGrid.tsx`) is one focusable element with a cell cursor:
   as text instead. "Copy cell" is in the command bar.
 - In a record (lines, child lists) a grid shows at most 8 rows, then scrolls in its own
   box under its header.
+- A document's lines (`record/CollectionGrid.tsx`) are inputs, but select and copy as
+  rows do: Shift+click or Shift+Up / Down selects a range, Ctrl / Cmd+click adds or drops a
+  line, Ctrl / Cmd+A on the table selects them all, Esc drops the selection (the record
+  stays open). Ctrl / Cmd+C copies the selected lines, else the current one; text
+  highlighted in a cell is copied as text. A double click selects the cell's text. No
+  totals row: the document's totals are its own fields.
 
 ## Edit list
 

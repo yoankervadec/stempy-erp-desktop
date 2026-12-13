@@ -497,6 +497,8 @@ export function DataGrid<T>({
           tabIndex={0}
           // What a page focuses when it opens: the arrows work at once.
           data-page-focus
+          // In a modal: Esc drops the selection, not the modal (Mantine reads this first).
+          data-mantine-stop-propagation={selected.size > 0 || undefined}
           onKeyDown={onKeyDown}
           aria-rowcount={rows.length}
         >

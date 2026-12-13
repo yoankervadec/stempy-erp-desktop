@@ -62,6 +62,9 @@ test('a collapsed section shows its promoted fields in its heading', async () =>
   await openPostedInvoice(page)
   const posting = modal(page).locator('[data-section="posting"]')
   const heading = posting.getByRole('button', { name: /^Posting/ })
+  await expect(heading).toHaveAttribute('aria-expanded', /true|false/)
+  // A remembered state (someone collapsed it in the app): start expanded.
+  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'true')
   await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'false')
