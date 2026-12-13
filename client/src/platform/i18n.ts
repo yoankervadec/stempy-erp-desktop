@@ -173,6 +173,8 @@ const TEXTS = {
   // Lists
   search: { fr: 'Rechercher', en: 'Search' },
   refresh: { fr: 'Actualiser', en: 'Refresh' },
+  previousRecord: { fr: 'Enregistrement précédent', en: 'Previous record' },
+  nextRecord: { fr: 'Enregistrement suivant', en: 'Next record' },
   openInExcel: { fr: 'Ouvrir dans Excel', en: 'Open in Excel' },
   export: { fr: 'Exporter', en: 'Export' },
   'export.xlsx': { fr: 'Excel (.xlsx)...', en: 'Excel (.xlsx)...' },

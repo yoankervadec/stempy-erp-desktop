@@ -111,7 +111,9 @@ export function RecordView(props: RecordViewProps): React.JSX.Element {
     queryFn: () => (id == null ? getNewRecord(resource) : getRecord(resource, id)),
     // A blank record is asked for each time: its defaults may depend on the day.
     gcTime: id == null ? 0 : undefined,
-    staleTime: 0
+    // Read again on each opening, unless just read for it (a step to the next record,
+    // a link's route): not twice in a row.
+    staleTime: id == null ? 0 : 1_000
   })
   if (record.isError) {
     return props.renderFrame({

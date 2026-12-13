@@ -1,6 +1,12 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { isEditable, isHotkey } from './hotkeys'
 
+/** A text area (or editable text): its arrows move through its lines. */
+function isMultiline(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  return !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable)
+}
+
 /** One thing the command bar can run: a page action, a page to open, an app command. */
 export interface Command {
   id: string
@@ -89,6 +95,8 @@ export function useCommandHotkeys(enabled = true): void {
           x.hotkey &&
           // Cmd+Backspace deletes text in a field: never a record from there.
           !(x.hotkey.includes('backspace') && isEditable(e.target)) &&
+          // Cmd+Up / Down move to a text area's first or last line: kept there.
+          !(x.hotkey.includes('arrow') && isMultiline(e.target)) &&
           isHotkey(e, x.hotkey)
       )
       if (!c) return

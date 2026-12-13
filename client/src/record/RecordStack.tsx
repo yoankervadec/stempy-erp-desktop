@@ -1,13 +1,15 @@
 import { Modal } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { getRecord, recordQueryKey } from '../api/records'
 import type { Id } from '../api/types'
 import { useMeta } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { CrashPanel, ErrorBoundary } from '../shell/ErrorBoundary'
 import { recordModalSize } from './modalSize'
 import { RecordModal } from './RecordModal'
-import { RecordStackContext, type RecordStackApi } from './recordStackContext'
+import { RecordStackContext, type ListNav, type RecordStackApi } from './recordStackContext'
 
 interface Entry {
   key: number
@@ -28,6 +30,11 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
   const meta = useMeta()
   const t = useText()
   const [entries, setEntries] = useState<Entry[]>([])
+  const queryClient = useQueryClient()
+  /** Where each entry's last step landed, before it shows: the next step starts there. */
+  const stepped = useRef(new Map<number, Id>())
+  // The page's list, when it offers its rows' order (ListScreen).
+  const [listNav, setListNavState] = useState<{ resourceKey: string; nav: ListNav } | null>(null)
   // Another page: the records opened over the last one close (each saved as it was left).
   const { pathname } = useLocation()
   const [shownOn, setShownOn] = useState(pathname)
@@ -59,7 +66,11 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
         )
         return key
       },
-      remove: (key) => setEntries((e) => e.filter((x) => x.key !== key))
+      remove: (key) => setEntries((e) => e.filter((x) => x.key !== key)),
+      setListNav: (resourceKey, nav) =>
+        setListNavState((current) =>
+          nav ? { resourceKey, nav } : current?.resourceKey === resourceKey ? null : current
+        )
     }),
     []
   )
@@ -80,6 +91,27 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
           api.remove(entry.key)
           entry.onClose?.()
         }
+        // Opened over the page's list (not from another record): it steps through its rows.
+        const lister = index === 0 && listNav?.resourceKey === resource.key ? listNav.nav : null
+        const id = entry.id
+        const nav =
+          lister && id !== null
+            ? {
+                has: (dir: -1 | 1) => lister.has(id, dir),
+                go: async (dir: -1 | 1): Promise<void> => {
+                  const next = await lister.step(stepped.current.get(entry.key) ?? id, dir)
+                  if (next === null) return
+                  stepped.current.set(entry.key, next)
+                  // Read before it shows: the modal changes record without a loader.
+                  await queryClient.prefetchQuery({
+                    queryKey: recordQueryKey(resource, next),
+                    queryFn: () => getRecord(resource, next)
+                  })
+                  setEntries((e) => e.map((x) => (x.key === entry.key ? { ...x, id: next } : x)))
+                  lister.show(next)
+                }
+              }
+            : undefined
         return (
           // The modal's own frame failed (its body has a boundary of its own): an
           // error modal in its place, which closes as the record would.
@@ -104,9 +136,11 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
               onOpen={(id) => {
                 // A new record's first save: whoever opened it may want it (a lookup).
                 if (entry.id === null) entry.onCreated?.(id)
+                stepped.current.delete(entry.key)
                 setEntries((e) => e.map((x) => (x.key === entry.key ? { ...x, id } : x)))
               }}
               onClose={close}
+              nav={nav}
               opener={entry.opener}
               inset={large ? largeUnder : 0}
               // A large record shown over it: only this one's frame shows, around that one.

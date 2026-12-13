@@ -19,6 +19,24 @@ export interface RecordStackApi {
   ): number
   /** Closes an entry, without its onClose (the caller is going away itself). */
   remove(key: number): void
+  /**
+   * The page's list offers its rows' order (null: it goes away): a record of that
+   * resource opened over it, first in the stack, steps to the previous or next row.
+   */
+  setListNav(resourceKey: string, nav: ListNav | null): void
+}
+
+/**
+ * A list's rows as shown (its filters, search and sort), for stepping from one record
+ * to the next without closing it (Cmd+Up / Cmd+Down).
+ */
+export interface ListNav {
+  /** Whether a row comes before (-1) or after (1) this record's, among those loaded or still to load. */
+  has(id: Id, dir: -1 | 1): boolean
+  /** The id of that row, loading the next rows past the last; null when there is none. */
+  step(id: Id, dir: -1 | 1): Promise<Id | null>
+  /** The list's cursor goes to this record's row. */
+  show(id: Id): void
 }
 
 export const RecordStackContext = createContext<RecordStackApi | null>(null)
