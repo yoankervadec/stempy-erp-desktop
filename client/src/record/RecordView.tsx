@@ -184,6 +184,7 @@ function RecordEditor({
   const [deleting, setDeleting] = useState(false)
   const [action, setAction] = useState<{ action: MetaAction; confirm: string | null } | null>(null)
   const [printing, setPrinting] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [tab, setTab] = useState<string | null>('details')
 
   const headerFields = sectionFields(resource)
@@ -256,6 +257,31 @@ function RecordEditor({
     }
     void queryClient.invalidateQueries({ queryKey: ['history', resource.key] })
     void queryClient.invalidateQueries({ queryKey: ['ref-options', resource.key] })
+  }
+
+  /**
+   * F5: the record as the server has it now, with what is drawn from it: its lists of
+   * another resource, its FactBoxes, its history, the counts behind its Navigate menu.
+   * Lines come with the record itself.
+   */
+  async function refresh(): Promise<void> {
+    if (id == null) return
+    for (const c of resource.layout.collections) {
+      if (c.source) {
+        void queryClient.invalidateQueries({ queryKey: ['list', c.source.resource, 'child'] })
+      }
+    }
+    void queryClient.invalidateQueries({ queryKey: ['factbox'] })
+    void queryClient.invalidateQueries({ queryKey: ['count'] })
+    void queryClient.invalidateQueries({ queryKey: ['history', resource.key] })
+    setRefreshing(true)
+    try {
+      rebase(await getRecord(resource, id))
+    } catch (e) {
+      failed(e)
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   /** A failed write: field errors onto their inputs, a conflict offered, the rest in the alert. */
@@ -609,7 +635,21 @@ function RecordEditor({
           }
         ]
       : [],
-    navigateAction ? [navigateAction] : []
+    navigateAction ? [navigateAction] : [],
+    // Changes not saved yet would be lost: save (leave the field) first.
+    !creating && id != null
+      ? [
+          {
+            key: 'refresh',
+            label: t('refresh'),
+            hotkey: 'f5',
+            loading: refreshing,
+            disabled: dirty,
+            title: dirty ? t('saveFirst') : undefined,
+            onClick: () => void refresh()
+          }
+        ]
+      : []
   ]
 
   const summary = resource.layout.summary

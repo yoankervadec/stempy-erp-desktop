@@ -37,7 +37,7 @@ there, not with inline styles on a screen.
     once (`duration: 0`). Other collapses ("Show more") snap. Loaders animate.
 - **Reference pickers** (`fields/ReferencePicker.tsx`): the dropdown has a fixed width
   (360px, from the field's left edge), whatever the field's or cell's. Each option shows
-  the row's title and its subtitle, dimmed ("CA000002  Blanche Kervadec"). Once picked,
+  the row's title and its subtitle, dimmed ("CA000002 Blanche Kervadec"). Once picked,
   the input shows the title only ("CA000002"), as a read-only reference does.
   The current choice is tinted in the list as a selected grid row is (`forest-2`).
   The list opens on a click, on typing or deleting, or on Alt+Down, never when the field
@@ -96,7 +96,9 @@ there, not with inline styles on a screen.
 - **Action bar:** groups of `PageAction`, separated by a vertical rule. The groups are,
   in order:
   - lists: New, then the resource's actions, then Refresh
-  - records: Save and Cancel, then Delete, then the record's actions
+  - records: Save and Cancel, then Delete, then the record's actions, then Refresh. A
+    record's Refresh (F5) reads it again with what is drawn from it: its lists of another
+    resource, its FactBoxes, its history. It waits for changes not saved yet.
 
   Domain actions always come from `/meta`; the client never invents one. A modal record
   shows the same bar at the top of the modal.
@@ -209,17 +211,17 @@ Mantine's notation, and it is shown in the command bar and on hover.
 - Keys are matched on physical keys. `mod` is Cmd on a Mac and Ctrl elsewhere, and Alt is
   shown as Option on a Mac.
 
-| Key                             | Command                                          | Where      |
-| ------------------------------- | ------------------------------------------------ | ---------- |
-| `Alt+Q`, `Ctrl+K` / `Cmd+K`     | command bar                                      | everywhere |
-| `Ctrl+N` / `Cmd+N`              | new                                              | list       |
-| `F5`                            | refresh                                          | list       |
-| `Shift+F3`                      | show or hide the filter pane                     | list       |
-| `Alt+F3`                        | filter on the value of the cell the cursor is on | list       |
-| `Ctrl+S` / `Cmd+S`              | save                                             | record     |
-| `Ctrl+Delete` / `Cmd+Backspace` | delete (asks first)                              | record     |
-| `Ctrl+E`                        | edit list (step 6)                               | list       |
-| `Esc`                           | close the command bar, a dialog or a modal       | everywhere |
+| Key                             | Command                                          | Where        |
+| ------------------------------- | ------------------------------------------------ | ------------ |
+| `Alt+Q`, `Ctrl+K` / `Cmd+K`     | command bar                                      | everywhere   |
+| `Ctrl+N` / `Cmd+N`              | new                                              | list         |
+| `F5`                            | refresh                                          | list, record |
+| `Shift+F3`                      | show or hide the filter pane                     | list         |
+| `Alt+F3`                        | filter on the value of the cell the cursor is on | list         |
+| `Ctrl+S` / `Cmd+S`              | save                                             | record       |
+| `Ctrl+Delete` / `Cmd+Backspace` | delete (asks first)                              | record       |
+| `Ctrl+E`                        | edit list (step 6)                               | list         |
+| `Esc`                           | close the command bar, a dialog or a modal       | everywhere   |
 
 On a Mac, `Cmd+Backspace` is ignored while you type in a field, where it deletes text.
 

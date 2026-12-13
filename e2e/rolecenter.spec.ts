@@ -1,11 +1,14 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { grid, launch, MOD, needsServer } from './app'
 
 /**
  * The Role Center (GET /home) and FactBoxes (layout.factboxes), CLIENT_UPDATES
  * 2026-12-05. Read-only: a cue opens the list it counts, a cue unticked and
  * ticked again (the user's preference ends as it was), a customer shows its
- * sales figures and latest invoices beside it. Needs the dev data: open GL
+ * sales figures and latest invoices beside it, and F5 asks for them again with
+ * the record. Needs the dev data: open GL
  * periods and a customer with posted invoices.
  */
 needsServer()
@@ -89,4 +92,50 @@ test('a customer shows its sales and latest invoices beside it', async () => {
   await expect(customer.locator('aside table tr').first()).toBeVisible()
   await customer.getByRole('button', { name: 'See all' }).click()
   await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+})
+
+/** The requests the main process logged (main.log), after the first `skip` lines. */
+async function loggedRequests(skip: number): Promise<{ lines: string[]; count: number }> {
+  const dir = await app.evaluate(({ app }) => app.getPath('logs'))
+  const all = readFileSync(join(dir, 'main.log'), 'utf8').split('\n')
+  return { lines: all.slice(skip).filter((l) => l.includes('[http]')), count: all.length }
+}
+
+test('F5 on a record reads it again with its FactBoxes', async () => {
+  // What an earlier test left open.
+  const open = page.locator('section.mantine-Modal-content')
+  for (let i = 0; i < 4 && (await open.count()) > 0; i++) await page.keyboard.press('Escape')
+  await expect(open).toHaveCount(0)
+  const filter = encodeURIComponent(
+    JSON.stringify([{ field: 'status', op: 'equals', value: 'POSTED' }])
+  )
+  await openLink(page, `/r/salesInvoice?filter=${filter}`)
+  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await rows(page).first().locator('td').first().locator('span').first().click()
+  const invoice = page.locator('section.mantine-Modal-content').last()
+  await invoice.locator('[data-field="customerId"]').getByRole('button').first().click()
+  const customer = page.locator('section.mantine-Modal-content').last()
+  await expect(customer.locator('aside table tr').first()).toBeVisible()
+  // Its own loads done, so what follows F5 is F5's.
+  await page.waitForTimeout(500)
+  const before = (await loggedRequests(0)).count - 1
+
+  await page.keyboard.press('F5')
+  await expect
+    .poll(async () => {
+      const { lines } = await loggedRequests(before)
+      return {
+        record: lines.some((l) => /GET \/masterdata\/customers\/\d+ 200/.test(l)),
+        sales: lines.some((l) => /GET \/sales\/reports\/customer-statistics 200/.test(l)),
+        latest: lines.some((l) => /QUERY \/sales\/invoices 200/.test(l))
+      }
+    })
+    .toEqual({ record: true, sales: true, latest: true })
+  // F5 is the front record's: neither the invoice behind it nor the list is read again.
+  const { lines } = await loggedRequests(before)
+  expect(lines.some((l) => /GET \/sales\/invoices\/\d+ /.test(l))).toBe(false)
+  expect(lines.some((l) => /QUERY \/sales\/invoices\/count /.test(l))).toBe(false)
+  await expect(customer.locator('aside table tr').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
 })
