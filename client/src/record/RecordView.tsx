@@ -854,11 +854,13 @@ function RecordEditor({
       const line = /^(\w+)\[(\d+)\]\.(\w+)$/.exec(path)
       const c = line ? inline.find((x) => x.name === line[1]) : undefined
       const col = line ? (c?.columns.findIndex((x) => x.name === line[3]) ?? -1) : -1
+      // In this record's form: another record of the same kind may be open under it.
+      const root = formRef.current ?? document
       const cell = line
-        ? document.querySelector(
+        ? root.querySelector(
             `table[data-collection="${line[1]}"] td[data-line="${line[2]}"][data-col="${Math.max(0, col)}"]`
           )
-        : document.querySelector(`[data-field="${path.split('.')[0]}"]`)
+        : root.querySelector(`[data-field="${path.split('.')[0]}"]`)
       const input = cell?.querySelector<HTMLElement>('input:not([type=hidden]), textarea, button')
       cell?.scrollIntoView({ block: 'nearest' })
       input?.focus()
