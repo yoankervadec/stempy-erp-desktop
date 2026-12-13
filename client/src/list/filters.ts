@@ -1,5 +1,6 @@
 import type { FilterNode, MetaField, MetaResource, OperatorName } from '../api/types'
-import { instantToWallInput, wallInputToInstant } from '../platform/timeZone'
+import { parseDate, parseDateTime } from '../platform/dateFormat'
+import { instantToWallInput, todayInZone, wallInputToInstant } from '../platform/timeZone'
 import type { TextKey } from '../platform/i18n'
 import { compileExpression, type FilterContext, type Plan } from './filterExpression'
 
@@ -219,10 +220,12 @@ export function parseScalar(field: MetaField, raw: string): unknown {
       return /^-?\d+(\.\d+)?$/.test(d) ? d : undefined
     }
     case 'date':
-      return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined
+      // As a date field reads it: the user's date format, `t`, `15`.
+      return parseDate(s, todayInZone()) ?? undefined
     case 'timestamp': {
-      // From <input type="datetime-local">: wall time in the user's zone, sent as a UTC instant.
-      return wallInputToInstant(s) ?? undefined
+      // Wall time in the user's zone (`<date> HH:mm`), sent as a UTC instant.
+      const wall = parseDateTime(s, todayInZone())
+      return (wall && wallInputToInstant(wall)) ?? undefined
     }
     default:
       return s

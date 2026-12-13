@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react'
+import { isDateFormat, type DateFormat } from './dateFormat'
 import { usePreference } from './preferences'
 
 /** Zoom levels, as the app's whole page scales (text, controls and grids together). */
@@ -11,17 +12,24 @@ const isZoom = (v: unknown): v is number =>
   typeof v === 'number' && (ZOOM_STEPS as readonly number[]).includes(v)
 const isDensity = (v: unknown): v is Density => DENSITIES.includes(v as Density)
 
-/** The user's display settings, kept with their preferences. */
+/** The user's display settings (zoom, density, date format), kept with their preferences. */
 export function useDisplay(): {
   zoom: number
   density: Density
+  dateFormat: DateFormat
   setZoom: (zoom: number) => void
   setDensity: (density: Density) => void
+  setDateFormat: (format: DateFormat) => void
   /** One step up (1) or down (-1); 0 back to 100 %. */
   stepZoom: (step: -1 | 0 | 1) => void
 } {
   const [zoom, setZoom] = usePreference('display.zoom', 1, isZoom)
   const [density, setDensity] = usePreference<Density>('display.density', 'compact', isDensity)
+  const [dateFormat, setDateFormat] = usePreference<DateFormat>(
+    'display.dateFormat',
+    'language',
+    isDateFormat
+  )
   const stepZoom = useCallback(
     (step: -1 | 0 | 1) =>
       setZoom((z) => {
@@ -31,7 +39,7 @@ export function useDisplay(): {
       }),
     [setZoom]
   )
-  return { zoom, density, setZoom, setDensity, stepZoom }
+  return { zoom, density, dateFormat, setZoom, setDensity, setDateFormat, stepZoom }
 }
 
 /**

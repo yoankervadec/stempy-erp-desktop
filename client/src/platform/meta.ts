@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Language, Meta, MetaReport, MetaResource, MetaScreen } from '../api/types'
+import { DateFormatContext } from './dateFormat'
 import { systemLanguage } from './i18n'
 
 /**
@@ -9,6 +10,8 @@ import { systemLanguage } from './i18n'
 export const MetaContext = createContext<Meta | null>(null)
 
 export function useMeta(): Meta {
+  // What formats values draws again when the user's date format changes.
+  useContext(DateFormatContext)
   const meta = useContext(MetaContext)
   if (!meta) throw new Error('useMeta outside a loaded MetaContext')
   return meta
@@ -16,6 +19,7 @@ export function useMeta(): Meta {
 
 /** The language of the client's own texts: the server's once /meta is in, else the OS's. */
 export function useLanguage(): Language {
+  useContext(DateFormatContext)
   return useContext(MetaContext)?.language ?? systemLanguage()
 }
 

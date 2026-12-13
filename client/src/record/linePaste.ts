@@ -1,5 +1,7 @@
 import { queryList } from '../api/query'
 import type { MetaField, MetaResource } from '../api/types'
+import { parseDate, parseDateTime } from '../platform/dateFormat'
+import { todayInZone } from '../platform/timeZone'
 import { toInput } from './values'
 
 /**
@@ -119,6 +121,11 @@ export function pastedValue(col: MetaField, text: string): unknown {
       const v = fold(s)
       return col.values?.find((e) => fold(e.value) === v || fold(e.label) === v)?.value ?? s
     }
+    case 'date':
+      // In the user's date format (or YYYY-MM-DD), as a date field reads it.
+      return parseDate(s, todayInZone()) ?? s
+    case 'timestamp':
+      return parseDateTime(s, todayInZone()) ?? s
     default:
       return s
   }

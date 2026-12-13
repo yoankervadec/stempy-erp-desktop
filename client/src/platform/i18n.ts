@@ -291,6 +291,13 @@ const TEXTS = {
   density: { fr: 'Densité', en: 'Density' },
   densityCompact: { fr: 'Compacte', en: 'Compact' },
   densityComfortable: { fr: 'Aérée', en: 'Comfortable' },
+  dateFormat: { fr: 'Format des dates', en: 'Date format' },
+  dateFormatLanguage: { fr: 'Selon la langue', en: 'As the language writes it' },
+  dateFormatHint: {
+    fr: 'Aussi à la saisie : t (aujourd’hui), t+3j, 15, et Alt+Bas pour le calendrier.',
+    en: 'Also when typing: t (today), t+3d, 15, and Alt+Down for the calendar.'
+  },
+  calendar: { fr: 'Calendrier', en: 'Calendar' },
   dontShowAgain: { fr: 'Ne plus afficher', en: "Don't show again" },
   dismiss: { fr: 'Masquer', en: 'Dismiss' },
   showHiddenNotices: {
