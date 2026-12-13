@@ -80,6 +80,8 @@ test('the calendar is walked from the field, and t is the work date', async () =
   // Alt+Down from that day, a day on and a week back, Enter: 2026-01-09.
   await input.press('Alt+ArrowDown')
   await expect(page.locator('.mantine-DatePicker-day').first()).toBeVisible()
+  // A Canadian week: Sunday first.
+  await expect(page.locator('.mantine-DatePicker-weekday').first()).toHaveText('Su')
   await input.press('ArrowRight')
   await input.press('ArrowUp')
   await input.press('Enter')

@@ -218,3 +218,17 @@ export function numericDateTime(wall: string): string {
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(wall)
   return m ? `${numericDate(m[1])} ${m[2]}` : wall
 }
+
+/**
+ * The day a week starts on in the language's region, 0 Sunday to 6 Saturday, as a
+ * calendar lays it out (Canada: Sunday, in French and English). Monday when this
+ * Chromium cannot say.
+ */
+export function firstDayOfWeek(language: Language): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+  const l = new Intl.Locale(locale(language)) as Intl.Locale & {
+    getWeekInfo?: () => { firstDay: number }
+    weekInfo?: { firstDay: number }
+  }
+  const first = (l.getWeekInfo?.() ?? l.weekInfo)?.firstDay ?? 1
+  return (first % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6
+}

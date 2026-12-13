@@ -5,6 +5,7 @@ import { useContext, useState } from 'react'
 import {
   addDays,
   addMonths,
+  firstDayOfWeek,
   isIsoDate,
   numericDate,
   numericDateTime,
@@ -146,6 +147,7 @@ export function DateField({
         <DatePicker
           size="xs"
           locale={language}
+          firstDayOfWeek={firstDayOfWeek(language)}
           // The highlighted day shows as chosen; Enter or a click takes it.
           value={cursor}
           date={cursor ?? undefined}
