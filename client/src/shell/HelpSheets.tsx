@@ -262,8 +262,8 @@ const FILTERS: Section<SyntaxRow>[] = [
       {
         syntax: T('sc  mc  ac', 'cw  cm  cy'),
         label: T(
-          'cette semaine (lun. à dim.), ce mois, cette année (aussi cw, cm, cy en anglais)',
-          'this week (Mon to Sun), month, year (also sc, mc, ac in French)'
+          'cette semaine (dim. à sam.), ce mois, cette année (aussi cw, cm, cy en anglais)',
+          'this week (Sun to Sat), month, year (also sc, mc, ac in French)'
         )
       },
       {

@@ -224,7 +224,9 @@ export function numericDateTime(wall: string): string {
  * calendar lays it out (Canada: Sunday, in French and English). Monday when this
  * Chromium cannot say.
  */
-export function firstDayOfWeek(language: Language): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+export function firstDayOfWeek(
+  language: Language = current.language
+): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   const l = new Intl.Locale(locale(language)) as Intl.Locale & {
     getWeekInfo?: () => { firstDay: number }
     weekInfo?: { firstDay: number }

@@ -138,8 +138,8 @@ describe('dateBounds', () => {
     expect(dateBounds('t+3m', '2026-11-30')).toEqual(['2027-02-28', '2027-02-28'])
   })
 
-  it('reads this week (Monday to Sunday), month and year', () => {
-    expect(dateBounds('cw', today)).toEqual(['2026-11-30', '2026-12-06'])
+  it("reads this week (the region's: Sunday to Saturday in Canada), month and year", () => {
+    expect(dateBounds('cw', today)).toEqual(['2026-11-29', '2026-12-05'])
     expect(dateBounds('cm', today)).toEqual(['2026-12-01', '2026-12-31'])
     expect(dateBounds('mc', '2028-02-10')).toEqual(['2028-02-01', '2028-02-29'])
     expect(dateBounds('cy', today)).toEqual(['2026-01-01', '2026-12-31'])
