@@ -217,9 +217,6 @@ const TEXTS = {
     en: 'You have no access to company {code}.'
   },
   selectAllRows: { fr: 'Sélectionner toutes les lignes', en: 'Select all rows' },
-  rowsPerPage: { fr: 'Par page', en: 'Per page' },
-  previousPage: { fr: 'Précédente', en: 'Previous' },
-  nextPage: { fr: 'Suivante', en: 'Next' },
   sortHint: {
     fr: 'Cliquer pour trier, Maj+clic pour ajouter un tri',
     en: 'Click to sort, Shift+click to add a sort'

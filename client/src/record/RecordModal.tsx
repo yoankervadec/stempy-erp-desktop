@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
 import { useRecentPages } from '../platform/recent'
+import { useBusy } from '../platform/busy'
 import { returnFocusTo } from '../platform/focus'
 import { useIsTopModal } from '../platform/modalStack'
 import { combineSaveStates, SaveStatusContext, type SaveState } from '../platform/saveStatus'
@@ -32,6 +33,17 @@ function RecordScroll(props: ScrollAreaAutosizeProps): React.JSX.Element {
   )
 }
 
+/** Each record in the stack sits this much further in than the one under it. */
+const INSET = 16
+
+/** Tells once the record is in (the modal shows from then on). */
+function ReportShown({ shown, onShown }: { shown: boolean; onShown: () => void }): null {
+  useEffect(() => {
+    if (shown) onShown()
+  }, [shown, onShown])
+  return null
+}
+
 /** Adds a record to the recent pages while its modal is open. */
 function RememberRecent({ path, label }: { path: string; label: string }): null {
   const { remember } = useRecentPages()
@@ -50,7 +62,10 @@ export function RecordModal({
   id,
   onOpen,
   onClose,
-  opener = null
+  opener = null,
+  depth = 0,
+  covered = false,
+  onShown
 }: {
   resource: MetaResource
   id: Id | null
@@ -58,12 +73,26 @@ export function RecordModal({
   onClose: () => void
   /** What had the focus when the record was opened. */
   opener?: Element | null
+  /** How many records are open under this one: it sits inset by as many steps. */
+  depth?: number
+  /** Another record is open over this one: only its frame shows, around that one. */
+  covered?: boolean
+  /** Told once the record is read and the modal shows. */
+  onShown?: () => void
 }): React.JSX.Element {
   const t = useText()
+  // The modal shows once the record is in (never a modal with a spinner); from then on
+  // it stays, even while another record of it loads (after a create, a reversal).
+  const [shown, setShown] = useState(false)
+  const markShown = useCallback(() => {
+    setShown(true)
+    onShown?.()
+  }, [onShown])
+  useBusy(!shown)
   // Closed (unmounted): the focus goes back to what opened it (the grid, a field below).
   useEffect(() => () => returnFocusTo(opener), [opener])
   const copyLink = useCopyLink()
-  const top = useIsTopModal()
+  const top = useIsTopModal(shown)
   // The record and its tabs each report how their changes stand: one dot for all.
   const [states, setStates] = useState<Record<string, SaveState>>({})
   const reportSaveState = useCallback((key: string, state: SaveState | null) => {
@@ -107,63 +136,75 @@ export function RecordModal({
         onClose={onClose}
         onDirtyChange={onDirtyChange}
         saveRef={saveRef}
-        renderFrame={({ title, badge, actions, body, notices }) => (
-          <Modal
-            opened
-            onClose={() => void requestClose()}
-            title={
-              <div>
-                <Group gap="xs" wrap="nowrap">
-                  <Text fw={600} size="lg">
-                    {title}
-                  </Text>
-                  <SaveDot state={saveState} />
-                  {badge}
-                </Group>
-                {notices}
-              </div>
-            }
-            // Small: a lookup table. Large: the window less a margin (docs/STYLE.md).
-            size={large ? '100%' : 640}
-            xOffset={large ? 24 : undefined}
-            // Large: 60px of margin in all, set out in RecordModal.module.css.
-            yOffset={large ? 30 : undefined}
-            classNames={large ? { inner: classes.largeInner, content: classes.large } : undefined}
-            scrollAreaComponent={RecordScroll}
-            // Only the front modal: one Escape closes one modal.
-            closeOnEscape={top && !asking}
-          >
-            {/* Recent pages: a stored record, once its title is in (not while it loads). */}
-            {id != null && title !== resource.labelOne && (
-              <RememberRecent path={`/r/${resource.key}/${id}`} label={title} />
-            )}
-            <CommandLayer
-              actions={actions}
-              level="modal"
-              // The record on its own page: a modal has no route of its own.
-              extra={
-                id == null
-                  ? []
-                  : [
-                      {
-                        id: 'copyLink',
-                        label: t('copyLink'),
-                        run: () => copyLink(`/r/${resource.key}/${id}`, title)
-                      }
-                    ]
+        renderFrame={({ title, badge, actions, body, notices, loading }) => (
+          <>
+            {!shown && <ReportShown shown={!loading} onShown={markShown} />}
+            <Modal
+              opened={shown || !loading}
+              // One dimming under the bottom record: the ones over it stand on its frame.
+              withOverlay={depth === 0}
+              style={{ '--record-inset': `${depth * INSET}px` } as React.CSSProperties}
+              className={covered ? classes.covered : undefined}
+              onClose={() => void requestClose()}
+              title={
+                <div>
+                  <Group gap="xs" wrap="nowrap">
+                    <Text fw={600} size="lg">
+                      {title}
+                    </Text>
+                    <SaveDot state={saveState} />
+                    {badge}
+                  </Group>
+                  {notices}
+                </div>
               }
-            />
-            {/* The same action bar as a record page, at the top. */}
-            {actions.some((g) => g.length > 0) && (
-              <Group mb="md" pb={6} className={classes.bar}>
-                <ActionBar groups={actions} />
-              </Group>
-            )}
-            {/* A failing form leaves the modal's frame: its title, Escape, the close button. */}
-            <ErrorBoundary scope={`record:${resource.key}`} kind="record" resetKey={id}>
-              {body}
-            </ErrorBoundary>
-          </Modal>
+              // Small: a lookup table. Large: the window less a margin (docs/STYLE.md).
+              // Stacked: each one further in (INSET per record under it).
+              size={large ? '100%' : 640 - 2 * depth * INSET}
+              xOffset={large ? 24 + depth * INSET : undefined}
+              // Large: 60px of margin in all, set out in RecordModal.module.css.
+              yOffset={large ? 30 : `calc(5dvh + ${depth * INSET}px)`}
+              classNames={
+                large
+                  ? { inner: classes.largeInner, content: `${classes.large} ${classes.enter}` }
+                  : { content: classes.enter }
+              }
+              scrollAreaComponent={RecordScroll}
+              // Only the front modal: one Escape closes one modal.
+              closeOnEscape={top && !asking}
+            >
+              {/* Recent pages: a stored record, once its title is in (not while it loads). */}
+              {id != null && title !== resource.labelOne && (
+                <RememberRecent path={`/r/${resource.key}/${id}`} label={title} />
+              )}
+              <CommandLayer
+                actions={actions}
+                level="modal"
+                // The record on its own page: a modal has no route of its own.
+                extra={
+                  id == null
+                    ? []
+                    : [
+                        {
+                          id: 'copyLink',
+                          label: t('copyLink'),
+                          run: () => copyLink(`/r/${resource.key}/${id}`, title)
+                        }
+                      ]
+                }
+              />
+              {/* The same action bar as a record page, at the top. */}
+              {actions.some((g) => g.length > 0) && (
+                <Group mb="md" pb={6} className={classes.bar}>
+                  <ActionBar groups={actions} />
+                </Group>
+              )}
+              {/* A failing form leaves the modal's frame: its title, Escape, the close button. */}
+              <ErrorBoundary scope={`record:${resource.key}`} kind="record" resetKey={id}>
+                {body}
+              </ErrorBoundary>
+            </Modal>
+          </>
         )}
       />
       <ConfirmDialog

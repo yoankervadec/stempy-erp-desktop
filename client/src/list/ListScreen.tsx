@@ -4,21 +4,20 @@ import {
   Badge,
   Button,
   Group,
-  Select,
+  Loader,
   Stack,
   Text,
   TextInput
 } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionDialog, type ActionResult } from '../actions/ActionDialog'
 import { BulkActionDialog } from '../actions/BulkActionDialog'
 import { PrintDialog } from '../record/PrintDialog'
-import { sortOrDefault } from '../api/query'
-import type { Condition, Id, MetaAction, MetaResource, QuerySpec, Row } from '../api/types'
-import { fromLinkFilter } from './linkFilter'
+import type { Condition, Id, MetaAction, MetaResource, Row } from '../api/types'
+import { listOpening, listQueryOptions, listSpec } from './listQuery'
 import { useRecordStack } from '../record/recordStackContext'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { copyCellOf } from '../grid/clipboard'
@@ -37,7 +36,7 @@ import { Page, type ActionGroups } from '../shell/Page'
 import { ColumnsPanel } from './ColumnsPanel'
 import { FilterPane } from './FilterPane'
 import { FilterError, localToday, type Plan } from './filterExpression'
-import { countFiltered, queryFiltered, resolveWhere } from './filterLookup'
+import { countFiltered, resolveWhere } from './filterLookup'
 import type { ViewsControl } from './ViewsSection'
 import {
   EMPTY_VIEWS,
@@ -58,9 +57,7 @@ import {
   MAX_WIDTH,
   MIN_WIDTH,
   moveColumn,
-  PAGE_SIZES,
   resolveOrder,
-  resolvePageSize,
   resolveSorting,
   resolveVisibility,
   resolveWidths,
@@ -94,8 +91,9 @@ const MAX_SORT_KEYS = 3
 
 /**
  * The generic list of one resource: columns from /meta, and every sort,
- * filter, search and page done by the server with QUERY. Paging follows
- * page.hasMore; the total beside it comes from QUERY {path}/count.
+ * filter, search and page done by the server with QUERY. Rows come in chunks as
+ * the list is scrolled to its end (page.hasMore); the total beside them comes
+ * from QUERY {path}/count.
  */
 export function ListScreen({
   resource,
@@ -138,7 +136,6 @@ export function ListScreen({
   )
   const widths = useMemo(() => resolveWidths(resource, layout.widths), [resource, layout.widths])
   const sorting = useMemo(() => resolveSorting(resource, layout.sort), [resource, layout.sort])
-  const limit = resolvePageSize(layout.pageSize)
   // Saved views (filters, search, sort), per company; the list opens on the last one used.
   const { companyId } = useSessionInfo()
   const [storedViews, setStoredViews] = usePreference(
@@ -147,34 +144,19 @@ export function ListScreen({
     isListViews
   )
   const savedViews = useMemo(() => readViews(resource, storedViews), [resource, storedViews])
-  const [activeViewId, setActiveViewId] = useState<string | null>(() =>
-    linkFilter ? null : (savedViews.last ?? null)
-  )
+  // What it opens on: as its route's loader asked for it (list/listQuery.ts).
+  const [opening] = useState(() => listOpening(resource, savedViews, linkFilter, language))
+  const [activeViewId, setActiveViewId] = useState<string | null>(opening.activeViewId)
   const activeView = savedViews.views.find((v) => v.id === activeViewId)
-  const [filters, setFilters] = useState<AppliedFilter[]>(() =>
-    linkFilter ? fromLinkFilter(resource, linkFilter, language) : toApplied(activeView)
-  )
+  const [filters, setFilters] = useState<AppliedFilter[]>(opening.filters)
   // Shared by every list.
   const [paneOpen, setPaneOpen] = usePreference('list.filterPaneOpen', true, isBoolean)
   const canFilter = filterableFields(resource).length > 0
   const [activeCell, setActiveCell] = useState<ActiveCell<Row> | null>(null)
   const grid = useRef<GridHandle>(null)
   const [selectedCount, setSelectedCount] = useState(0)
-  const [searchInput, setSearchInput] = useState(() => activeView?.search ?? '')
+  const [searchInput, setSearchInput] = useState(opening.search)
   const [search] = useDebouncedValue(searchInput.trim(), 300)
-  const [offset, setOffset] = useState(0)
-
-  // Any change to what is asked starts again at the first page.
-  const [lastAsked, setLastAsked] = useState({ sorting, filters, search, limit })
-  if (
-    lastAsked.sorting !== sorting ||
-    lastAsked.filters !== filters ||
-    lastAsked.search !== search ||
-    lastAsked.limit !== limit
-  ) {
-    setLastAsked({ sorting, filters, search, limit })
-    setOffset(0)
-  }
 
   // The filters as conditions: an expression that cannot be read (a saved view
   // the resource has changed under) stops the list with its message.
@@ -188,25 +170,18 @@ export function ListScreen({
     }
   }, [resource, filters, today, meta.resources, t])
 
-  const spec: Omit<QuerySpec, 'where'> = {
-    sort: sortOrDefault(
-      resource,
-      sorting.map((s) => ({ field: s.id, dir: s.desc ? 'desc' : 'asc' }))
-    ),
-    page: { limit, offset },
-    ...(resource.searchable && search ? { search: search.slice(0, 100) } : {})
-  }
+  const spec = listSpec(resource, sorting, search)
 
-  const list = useQuery({
-    queryKey: ['list', resource.key, spec, planned.plan ?? null],
-    queryFn: () =>
-      queryFiltered(resource, meta.resources, spec, planned.plan, (e) => t(e.key, e.params)),
+  // Another sort, filter or search starts again at the first chunk (another key).
+  const list = useInfiniteQuery({
+    ...listQueryOptions(resource, meta.resources, spec, planned.plan, (e) => t(e.key, e.params)),
     enabled: !planned.error,
     placeholderData: keepPreviousData
   })
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list
 
-  // The total of the filtered list, beside the page's rows. Under the list's key, so
-  // what refreshes the list (a record saved) counts again; paging does not.
+  // The total of the filtered list, beside its rows. Under the list's key, so what
+  // refreshes the list (a record saved) counts again; scrolling does not.
   const total = useQuery({
     queryKey: ['list', resource.key, 'count', planned.plan ?? null, spec.search ?? null],
     queryFn: () =>
@@ -220,7 +195,24 @@ export function ListScreen({
     void total.refetch()
   }
 
-  const listRows = list.data?.data ?? NO_ROWS
+  const listRows = useMemo(
+    () => (list.data ? list.data.pages.flatMap((p) => p.data) : NO_ROWS),
+    [list.data]
+  )
+  // Scrolled near the end of the rows: the next chunk.
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = end.current
+    if (!el || !hasNextPage) return
+    const observer = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((x) => x.isIntersecting) && !isFetchingNextPage) void fetchNextPage()
+      },
+      { rootMargin: '400px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, listRows])
   const titleField = resource.fields.find((f) => f.name === resource.title)
   const editor = useListEditor(resource, listRows, {
     conflict: t('conflictTitle'),
@@ -366,9 +358,7 @@ export function ListScreen({
     }
   }
 
-  const rows = list.data?.data ?? []
-  const page = list.data?.page
-  const hasMore = page?.hasMore ?? false
+  const rows = listRows
 
   // Alt+F3, as in NAV: filter the list on the value of the cell the cursor is on. It
   // replaces a filter already on that field.
@@ -673,7 +663,8 @@ export function ListScreen({
         <ListEditorContext.Provider value={editor}>
           <DataGrid
             table={table}
-            loading={list.isFetching}
+            // A new sort, filter or search; the next chunk shows its own loader below.
+            loading={list.isFetching && !isFetchingNextPage}
             emptyText={t('noRows')}
             sortHint={t('sortHint')}
             onRowOpen={(row) => open(row.original[resource.idField] as Id)}
@@ -696,49 +687,22 @@ export function ListScreen({
           />
         </ListEditorContext.Provider>
 
-        <Group justify="space-between">
-          <Text size="sm" c="dimmed">
-            {rows.length > 0 &&
-              (total.data
-                ? t('rowsRangeOf', {
-                    from: offset + 1,
-                    to: offset + rows.length,
-                    total: formatCount(total.data, language)
-                  })
-                : t('rowsRange', { from: offset + 1, to: offset + rows.length }))}
-            {selectedCount > 0 && ` - ${t('rowsSelected', { count: selectedCount })}`}
-          </Text>
-          <Group gap="xs">
-            <Text size="sm" c="dimmed">
-              {t('rowsPerPage')}
-            </Text>
-            <Select
-              size="xs"
-              w={80}
-              data={PAGE_SIZES.map(String)}
-              value={String(limit)}
-              allowDeselect={false}
-              onChange={(v) => v && patchLayout({ pageSize: Number(v) })}
-              aria-label={t('rowsPerPage')}
-            />
-            <Button
-              variant="default"
-              size="xs"
-              disabled={offset === 0 || list.isFetching}
-              onClick={() => setOffset(Math.max(0, offset - limit))}
-            >
-              {t('previousPage')}
-            </Button>
-            <Button
-              variant="default"
-              size="xs"
-              disabled={!hasMore || list.isFetching}
-              onClick={() => setOffset(offset + limit)}
-            >
-              {t('nextPage')}
-            </Button>
-          </Group>
-        </Group>
+        {/* The next chunk is asked once this comes near the window's bottom. */}
+        <div ref={end} />
+        {isFetchingNextPage && <Loader size="xs" mx="auto" />}
+
+        {/* The count, kept in view at the window's bottom while the rows scroll. */}
+        <Text size="sm" c="dimmed" className={classes.footer}>
+          {rows.length > 0 &&
+            (total.data
+              ? t('rowsRangeOf', {
+                  from: 1,
+                  to: rows.length,
+                  total: formatCount(total.data, language)
+                })
+              : t('rowsRange', { from: 1, to: rows.length }))}
+          {selectedCount > 0 && ` - ${t('rowsSelected', { count: selectedCount })}`}
+        </Text>
 
         {bulkRun && bulkRun.action.bulk && (
           <BulkActionDialog

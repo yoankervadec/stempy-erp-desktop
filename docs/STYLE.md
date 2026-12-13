@@ -123,10 +123,13 @@ there, not with inline styles on a screen.
   - The "Filters (n)" tool in the page header toggles the pane. Its state is shared by
     all lists and kept as a user preference (`list.filterPaneOpen`).
   - Filters stay applied while the pane is closed.
-- **List footer:** "Rows 1 to 50 of 214", the total from `QUERY {path}/count` with the
-  list's filters and search ("10 000+" past what the server counts), then the selection,
-  then the page size and Previous / Next. Without the total (still counting, or it
-  failed): "Rows 1 to 50".
+- **Infinite scroll:** a list asks for 100 rows at a time and asks for the next 100
+  as it is scrolled near its end (`list/listQuery.ts`). A small loader shows under the
+  rows meanwhile. A selection holds as rows are added.
+- **List footer**, kept in view at the window's bottom: "Rows 1 to 300 of 1 214", the
+  rows loaded, then the total from `QUERY {path}/count` with the list's filters and
+  search ("10 000+" past what the server counts), then the selection. Without the
+  total (still counting, or it failed): "Rows 1 to 300".
 - **Saved views** (Business Central) sit at the top of the filter pane: "All", then the
   list's views. A view holds filters (with their display text), search and sort.
   - The active view is marked, and named in a badge beside the page title.
@@ -143,7 +146,7 @@ there, not with inline styles on a screen.
   - Drag a header to move the column; a bar marks where it lands.
   - The Columns tool lists every column in order: show or hide, move left or right
     (the keyboard's way), and "Reset columns" (also in the command bar).
-  - Order, shown columns, widths, sort and rows per page are kept per list as the user
+  - Order, shown columns, widths and sort are kept per list as the user
     preference `list.<resourceKey>`, read against `/meta`: a field the server drops is
     ignored, a new one shows in its default place.
   - Record child lists keep automatic widths.

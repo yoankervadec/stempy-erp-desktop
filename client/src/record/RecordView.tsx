@@ -96,6 +96,8 @@ export interface RecordViewProps {
     body: ReactNode
     /** The notifications bar: kept in view (the modal's header), not in the scrolling body. */
     notices?: ReactNode
+    /** The record is still being read: a modal waits to show until it is in. */
+    loading?: boolean
   }) => React.JSX.Element
 }
 
@@ -122,6 +124,7 @@ export function RecordView(props: RecordViewProps): React.JSX.Element {
     return props.renderFrame({
       title: resource.labelOne,
       actions: [],
+      loading: true,
       body: (
         <Center py="xl">
           <Loader />

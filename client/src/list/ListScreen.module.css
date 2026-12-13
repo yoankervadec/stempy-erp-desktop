@@ -4,3 +4,16 @@
   min-width: 0;
   padding: 12px;
 }
+
+/* "Rows 1 to 300 of 1 214": kept in view at the bottom while the list scrolls. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-inline: -12px;
+  margin-bottom: -12px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  min-height: 1lh;
+}
