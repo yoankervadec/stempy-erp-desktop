@@ -94,8 +94,11 @@
 
 /* The palette, as VS Code's: opened in place of the trigger, its input where the
    trigger was (top-aligned, wider, centred on it), the results hanging below over the
-   page and any record or dialog (the header is above them, AppLayout). No grey layer. */
+   page and any record or dialog (the header is above them, AppLayout). No grey layer.
+   no-drag: inside the title bar it would inherit the window's drag region, which takes
+   the real mouse (hover, wheel, clicks) before the page sees it. */
 .palette {
+  -webkit-app-region: no-drag;
   position: absolute;
   top: -1px;
   left: 50%;
