@@ -228,7 +228,7 @@ export function RecordModal({
               // A small one opens over the others as it is, leaving them in view.
               size={large ? '100%' : 640}
               xOffset={large ? 24 + inset * INSET : undefined}
-              // Large: 60px of margin in all, set out in RecordModal.module.css.
+              // Large: its margins are set out in RecordModal.module.css.
               yOffset={large ? 30 : undefined}
               classNames={
                 large

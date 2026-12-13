@@ -1,5 +1,5 @@
-import { Kbd, Modal, Text, UnstyledButton } from '@mantine/core'
-import { useHotkeys } from '@mantine/hooks'
+import { Kbd, Text, UnstyledButton } from '@mantine/core'
+import { useClickOutside, useHotkeys } from '@mantine/hooks'
 import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import {
   CommandContext,
@@ -14,7 +14,8 @@ import { useRecentPages } from '../platform/recent'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { useMeta } from '../platform/meta'
 import { isFocusLost } from '../platform/focus'
-import { isAnyModalOpen } from '../platform/modalStack'
+import { openModalCount } from '../platform/modalStack'
+import { commandBarShard } from '../platform/scrollShards'
 import { formatHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
 import classes from './CommandBar.module.css'
@@ -264,9 +265,12 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
 
   /** What had the focus when the bar opened: it gets it back after a command. */
   const opener = useRef<HTMLElement | null>(null)
+  /** The modals open then: a command that opened a dialog leaves the focus to it. */
+  const modalsAtOpen = useRef(0)
   const open = (): void => {
     if (sections) return
     opener.current = document.activeElement as HTMLElement | null
+    modalsAtOpen.current = openModalCount()
     // The pages opened last come first: the way back to what one was doing.
     const here = `${pathname}${searchStr}`
     const recentCommands: Command[] = recent
@@ -300,7 +304,8 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
     wasOpen.current = false
     const timer = setTimeout(() => {
       const el = opener.current
-      if (el?.isConnected && isFocusLost() && !isAnyModalOpen()) el.focus({ preventScroll: true })
+      if (el?.isConnected && isFocusLost() && openModalCount() <= modalsAtOpen.current)
+        el.focus({ preventScroll: true })
     }, 0)
     return () => clearTimeout(timer)
   }, [sections])
@@ -318,6 +323,10 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
     []
   )
 
+  const close = (): void => setSections(null)
+  // A click anywhere else (the page, a record, the rest of the header) closes it.
+  const anchor = useClickOutside(() => sections && close())
+
   // Inside inputs too: the bar is reachable from anywhere.
   useHotkeys(
     [
@@ -328,36 +337,32 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
   )
 
   return (
-    <>
-      <UnstyledButton className={classes.trigger} onClick={open}>
+    <div className={classes.anchor} ref={anchor}>
+      <UnstyledButton
+        className={classes.trigger}
+        onClick={open}
+        // Covered by the palette while it is open.
+        tabIndex={sections ? -1 : undefined}
+      >
         <span>{t('commandBarPlaceholder')}</span>
         <Kbd size="xs" className={classes.triggerKey}>
           {formatHotkey('alt+q')}
         </Kbd>
       </UnstyledButton>
-      <Modal
-        opened={sections !== null}
-        onClose={() => setSections(null)}
-        withCloseButton={false}
-        padding={0}
-        size={560}
-        yOffset={48}
-        classNames={{ content: classes.paletteContent, overlay: classes.paletteOverlay }}
-        // A command may open its own dialog: focus must not jump back to the trigger.
-        returnFocus={false}
-        closeOnEscape={false}
-        // Above any record modal or dialog the command is about.
-        zIndex={400}
-        aria-label={t('commandBarPlaceholder')}
-      >
-        {sections && (
-          <Palette
-            sections={sections}
-            linkCommand={linkCommand}
-            onClose={() => setSections(null)}
-          />
-        )}
-      </Modal>
-    </>
+      {/* Opens in place, as VS Code's: over the trigger, hanging from the header (above
+          any record or dialog open under it), no grey layer. */}
+      {sections && (
+        <div
+          className={classes.palette}
+          role="dialog"
+          aria-label={t('commandBarPlaceholder')}
+          ref={(el) => {
+            commandBarShard.current = el
+          }}
+        >
+          <Palette sections={sections} linkCommand={linkCommand} onClose={close} />
+        </div>
+      )}
+    </div>
   )
 }

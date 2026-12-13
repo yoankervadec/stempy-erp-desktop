@@ -28,6 +28,11 @@ export function isAnyModalOpen(): boolean {
   return stack.length > 0
 }
 
+/** How many modals are open now: one more after a command opened a dialog. */
+export function openModalCount(): number {
+  return stack.length
+}
+
 /** Registers a modal while `open`; answers whether it is the front one. */
 export function useIsTopModal(open = true): boolean {
   const [id] = useState(() => ++nextId)

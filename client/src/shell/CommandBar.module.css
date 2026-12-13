@@ -1,3 +1,8 @@
+/* The trigger's place in the header: the palette opens over it. */
+.anchor {
+  position: relative;
+}
+
 /* The trigger in the application bar: a dark field on the accent band. */
 .trigger {
   display: flex;
@@ -27,13 +32,13 @@
 .input {
   display: block;
   width: 100%;
-  padding: 8px 10px;
+  height: 26px;
+  padding: 0 8px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--mantine-font-size-sm);
   color: var(--mantine-color-text);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  border: 1px solid var(--mantine-primary-color-filled);
   outline: none;
 }
 
@@ -87,27 +92,38 @@
   opacity: 0.7;
 }
 
-/* The palette drops in as it opens (100ms, a short slide and a slight grow, with its
-   backdrop fading in); closing is instant. See docs/STYLE.md "Little motion". */
-@media (prefers-reduced-motion: no-preference) {
-  .paletteContent {
-    animation: palette-in 100ms ease-out;
-  }
+/* The palette, as VS Code's: opened in place of the trigger, its input where the
+   trigger was (top-aligned, wider, centred on it), the results hanging below over the
+   page and any record or dialog (the header is above them, AppLayout). No grey layer. */
+.palette {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  translate: -50% 0;
+  width: 600px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  color: var(--mantine-color-text);
+  background-color: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  box-shadow: var(--mantine-shadow-md);
+}
 
-  .paletteOverlay {
-    animation: palette-overlay-in 100ms ease-out;
+.palette .list {
+  margin-top: 4px;
+}
+
+/* It drops in as it opens (100ms, a few pixels and a fade); closing is instant.
+   See docs/STYLE.md "Little motion". */
+@media (prefers-reduced-motion: no-preference) {
+  .palette {
+    animation: palette-in 100ms ease-out;
   }
 }
 
 @keyframes palette-in {
   from {
-    transform: translateY(-8px) scale(0.98);
-    opacity: 0;
-  }
-}
-
-@keyframes palette-overlay-in {
-  from {
+    transform: translateY(-4px);
     opacity: 0;
   }
 }
