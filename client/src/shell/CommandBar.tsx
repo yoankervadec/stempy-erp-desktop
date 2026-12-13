@@ -21,6 +21,8 @@ import { useText } from '../platform/useText'
 import classes from './CommandBar.module.css'
 import type { ActionGroups } from './Page'
 import { orderSections, type Section } from './commandBarOrder'
+import { isPicks, pickFor, rank, remember, termsOf, type Picked } from './commandBarMatch'
+import { usePreference } from '../platform/preferences'
 
 /** Offers a page's (or a modal's) action bar in the command bar. Renders nothing. */
 export function CommandLayer({
@@ -56,30 +58,7 @@ export function CommandLayer({
   return null
 }
 
-/** Lower case, accents dropped: "Écriture" matches "ecri". */
-function fold(s: string): string {
-  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
-function matches(c: Command, terms: string[]): boolean {
-  const text = fold(`${c.label} ${c.hint ?? ''}`)
-  return terms.every((t) => text.includes(t))
-}
-
-/**
- * Pages whose label starts with all that was typed come first ("account ledger"
- * before "Accounts", whose module hint holds "ledger"), then those whose label
- * starts with its first word.
- */
-function rank(commands: Command[], terms: string[]): Command[] {
-  if (terms.length === 0) return commands
-  const whole = terms.join(' ')
-  const score = (c: Command): number => {
-    const label = fold(c.label)
-    return label.startsWith(whole) ? 0 : label.startsWith(terms[0]) ? 1 : 2
-  }
-  return [...commands].sort((a, b) => score(a) - score(b))
-}
+const NO_PICKS: Picked[] = []
 
 /**
  * Every page /meta.menu offers, the module as its hint; favourites first.
@@ -106,11 +85,16 @@ function usePageCommands(): Command[] {
 function Palette({
   sections,
   linkCommand,
+  picks,
+  onPick,
   onClose
 }: {
   sections: Section[]
   /** What was typed or pasted, when it is a deep link: the command that opens it. */
   linkCommand: (query: string) => Command | null
+  /** What was run before for what was typed: it comes first. */
+  picks: Picked[]
+  onPick: (query: string, id: string) => void
   onClose: () => void
 }): React.JSX.Element {
   const t = useText()
@@ -120,37 +104,34 @@ function Palette({
   const input = useRef<HTMLInputElement>(null)
 
   // A menu that just closed hands the focus back to its button a moment later,
-  // after this opened: keys landing outside the input still belong to the bar.
+  // after this opened: keys landing outside the input still belong to the bar. The
+  // input takes the focus back; the bar's own keys act at once.
+  const keys = useRef<(e: KeyboardEvent) => boolean>(() => false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.target === input.current) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        onClose()
-        return
-      }
       // Focused before the key's default action: a typed letter lands in the input.
       input.current?.focus()
+      if (keys.current(e)) e.stopPropagation()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
+  }, [])
 
-  const terms = fold(query).split(/\s+/).filter(Boolean)
+  const terms = termsOf(query)
   const link = linkCommand(query)
+  const picked = pickFor(picks, query)
+  const ranked = orderSections(sections, terms.length > 0)
+    .map((s) => ({ ...s, commands: rank(s.commands, terms, picked) }))
+    .filter((s) => s.commands.length > 0)
+  // The command picked before for this text: its section first, it at the top.
+  const pickedAt = ranked.findIndex((s) => s.commands[0]?.id === picked)
   // A pasted link is the only result: nothing else would match its text anyway.
   const shown = link
-    ? [{ title: t('commandsLink'), commands: [link] }]
-    : orderSections(sections, terms.length > 0)
-        .map((s) => ({
-          ...s,
-          commands: rank(
-            s.commands.filter((c) => matches(c, terms)),
-            terms
-          )
-        }))
-        .filter((s) => s.commands.length > 0)
+    ? [{ id: 'link', title: t('commandsLink'), commands: [link] }]
+    : pickedAt > 0
+      ? [ranked[pickedAt], ...ranked.filter((_, i) => i !== pickedAt)]
+      : ranked
   const flat = shown.flatMap((s) => s.commands)
   const current = Math.min(active, Math.max(0, flat.length - 1))
 
@@ -160,25 +141,24 @@ function Palette({
 
   const run = (c: Command | undefined): void => {
     if (!c || c.disabled) return
+    if (c !== link) onPick(query, c.id)
     onClose()
     c.run()
   }
 
-  const onKeyDown = (e: React.KeyboardEvent): void => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setActive((current + 1) % Math.max(1, flat.length))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActive((current - 1 + flat.length) % Math.max(1, flat.length))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      run(flat[current])
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      onClose()
-    }
+  /** The bar's own keys: moving, running, closing. Whether the key was one of them. */
+  const onKeyDown = (e: Pick<KeyboardEvent, 'key' | 'preventDefault'>): boolean => {
+    if (e.key === 'ArrowDown') setActive((current + 1) % Math.max(1, flat.length))
+    else if (e.key === 'ArrowUp') setActive((current - 1 + flat.length) % Math.max(1, flat.length))
+    else if (e.key === 'Enter') run(flat[current])
+    else if (e.key === 'Escape') onClose()
+    else return false
+    e.preventDefault()
+    return true
   }
+  useEffect(() => {
+    keys.current = onKeyDown
+  })
 
   let index = 0
   return (
@@ -241,7 +221,14 @@ function Palette({
  * Ctrl+K, then type. It lists the front-most page's commands, every page, and
  * the application's own commands.
  */
-export function CommandBar({ appCommands }: { appCommands: Command[] }): React.JSX.Element {
+export function CommandBar({
+  appCommands,
+  onOpenChange
+}: {
+  appCommands: Command[]
+  /** Told as the bar opens and closes. */
+  onOpenChange?: (open: boolean) => void
+}): React.JSX.Element {
   const t = useText()
   const store = useContext(CommandContext)
   const pages = usePageCommands()
@@ -262,6 +249,8 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
       : null
   }
   const [sections, setSections] = useState<Section[] | null>(null)
+  // What was run for what was typed (the latest 50), kept with the user's preferences.
+  const [picks, setPicks] = usePreference<Picked[]>('commandBar.picks', NO_PICKS, isPicks)
 
   /** What had the focus when the bar opened: it gets it back after a command. */
   const opener = useRef<HTMLElement | null>(null)
@@ -288,6 +277,9 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
       { id: 'app', title: t('commandsApp'), commands: appCommands }
     ])
   }
+
+  const isOpen = sections !== null
+  useEffect(() => onOpenChange?.(isOpen), [isOpen, onOpenChange])
 
   // The page's shortcuts; not while the bar itself is open.
   useCommandHotkeys(sections === null)
@@ -360,7 +352,13 @@ export function CommandBar({ appCommands }: { appCommands: Command[] }): React.J
             commandBarShard.current = el
           }}
         >
-          <Palette sections={sections} linkCommand={linkCommand} onClose={close} />
+          <Palette
+            sections={sections}
+            linkCommand={linkCommand}
+            picks={picks}
+            onPick={(query, id) => setPicks((p) => remember(p, query, id))}
+            onClose={close}
+          />
         </div>
       )}
     </div>

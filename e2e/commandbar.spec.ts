@@ -95,3 +95,41 @@ test('the header stays above an open record, its grey layer underneath', async (
   await item.click()
   await expect(modals(page)).toHaveCount(0)
 })
+
+test('it matches loosely, and puts first what was run before for the same text', async () => {
+  await page.keyboard.press('Escape')
+  await page.keyboard.press(`${MOD}+k`)
+  const options = palette(page).getByRole('option')
+  // Letters left out of a word.
+  await page.keyboard.insertText('custmr')
+  await expect(options.first()).toHaveText(/^Customers/)
+  // "sls" matches several (Sales ...): run the second one, then type it again.
+  await input(page).fill('sls')
+  await expect(options.nth(1)).toBeVisible()
+  const second = (await options.nth(1).innerText()).split('\n')[0]
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(palette(page)).toBeHidden()
+  await page.keyboard.press(`${MOD}+k`)
+  await page.keyboard.insertText('sls')
+  await expect(options.first()).toHaveText(new RegExp(`^${second}`))
+  await page.keyboard.press('Escape')
+})
+
+test('hovering the menu bar while it is open opens no menu, and its keys stay in it', async () => {
+  const menuButton = page.getByRole('navigation', { name: 'Menu' }).getByRole('button').nth(1)
+  // A menu open on hover closes as the bar opens.
+  await menuButton.hover()
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  await page.keyboard.press(`${MOD}+k`)
+  await expect(input(page)).toBeFocused()
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  // Hovering opens none while the bar is open.
+  await page.mouse.move(0, 0)
+  await menuButton.hover()
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await expect(input(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(palette(page)).toBeHidden()
+})
