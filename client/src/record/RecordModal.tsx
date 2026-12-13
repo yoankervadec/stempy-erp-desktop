@@ -101,6 +101,9 @@ export function RecordModal({
     onShown?.()
   }, [onShown])
   useBusy(!shown)
+  // The slide-up plays once, as the record first opens. A step (Cmd+Up / Cmd+Down) or a
+  // create remounts the modal (RecordView is keyed by id): it shows at once.
+  const [entered, setEntered] = useState(false)
   // Closed (unmounted): the focus goes back to what opened it (the grid, a field below).
   useEffect(() => () => returnFocusTo(opener), [opener])
   const copyLink = useCopyLink()
@@ -154,6 +157,8 @@ export function RecordModal({
       // The save answers whether anything is left unsaved (the dirty flag follows a
       // render later).
       if (dirty.current && !((await saveRef.current?.()) ?? false)) return
+      // Stepped before the slide-up ended: the next record does not slide either.
+      setEntered(true)
       await navRef.current?.go(dir)
     } finally {
       done()
@@ -185,6 +190,8 @@ export function RecordModal({
         }
       ]
     : []
+
+  const enter = entered ? '' : classes.enter
 
   return (
     <SaveStatusContext.Provider value={reportSaveState}>
@@ -225,9 +232,13 @@ export function RecordModal({
               yOffset={large ? 30 : undefined}
               classNames={
                 large
-                  ? { inner: classes.largeInner, content: `${classes.large} ${classes.enter}` }
-                  : { content: classes.enter }
+                  ? { inner: classes.largeInner, content: `${classes.large} ${enter}` }
+                  : { content: enter }
               }
+              // The content's animation, bubbled up through the portal.
+              onAnimationEnd={(e) => {
+                if ((e.target as Element).classList.contains(classes.enter)) setEntered(true)
+              }}
               scrollAreaComponent={RecordScroll}
               // Only the front modal: one Escape closes one modal.
               closeOnEscape={top && !asking}

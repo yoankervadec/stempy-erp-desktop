@@ -22,7 +22,8 @@
   visibility: hidden;
 }
 
-/* A record slides up as it opens (once it is loaded); closing is instant. */
+/* A record slides up as it first opens (once it is loaded); stepping to the previous or
+   next record (RecordModal) and closing are instant. */
 @media (prefers-reduced-motion: no-preference) {
   .enter {
     animation: record-in 180ms ease-out;
