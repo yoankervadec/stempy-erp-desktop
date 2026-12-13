@@ -1,0 +1,11 @@
+/*
+ * The current choice in the open list: the tint of a selected grid row
+ * (grid/DataGrid.module.css). The option the keyboard is on keeps Mantine's own look.
+ */
+.option[data-checked]:not([data-combobox-selected]) {
+  background-color: var(--mantine-color-forest-2);
+}
+
+[data-mantine-color-scheme='dark'] .option[data-checked]:not([data-combobox-selected]) {
+  background-color: var(--mantine-color-forest-8);
+}

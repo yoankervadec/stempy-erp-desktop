@@ -11,6 +11,7 @@ import { useRecordStack } from '../record/recordStackContext'
 import type { RefTitle, ResourceKey, Row } from '../api/types'
 import { useResource } from '../platform/meta'
 import { codeLookups } from '../overrides/codeLookup'
+import classes from './ReferencePicker.module.css'
 
 const PAGE = 20
 /** The dropdown's width, whatever the field's or cell's: room for a number and a name. */
@@ -177,6 +178,7 @@ export function ReferencePicker({
         position: 'bottom-start',
         ...props.comboboxProps
       }}
+      classNames={{ option: classes.option }}
       renderOption={({ option }) => {
         const subtitle = subtitles.get(option.value)
         return (
