@@ -5,6 +5,7 @@ import type { Id } from '../api/types'
 import { useMeta } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { CrashPanel, ErrorBoundary } from '../shell/ErrorBoundary'
+import { recordModalSize } from './modalSize'
 import { RecordModal } from './RecordModal'
 import { RecordStackContext, type RecordStackApi } from './recordStackContext'
 
@@ -62,12 +63,19 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
     }),
     []
   )
+  const isLarge = (key: string): boolean => {
+    const r = meta.resources.find((x) => x.key === key)
+    return !!r && recordModalSize(r) === 'large'
+  }
   return (
     <RecordStackContext.Provider value={api}>
       {children}
-      {entries.map((entry, depth) => {
+      {entries.map((entry, index) => {
         const resource = meta.resources.find((r) => r.key === entry.resourceKey)
         if (!resource) return null
+        // Large records stack as cascading frames; a small one opens over them as it is.
+        const large = recordModalSize(resource) === 'large'
+        const largeUnder = entries.slice(0, index).filter((x) => isLarge(x.resourceKey)).length
         const close = (): void => {
           api.remove(entry.key)
           entry.onClose?.()
@@ -100,9 +108,11 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
               }}
               onClose={close}
               opener={entry.opener}
-              depth={depth}
-              // A record shown over it: only this one's frame shows, around that one.
-              covered={entries.slice(depth + 1).some((x) => x.shown)}
+              inset={large ? largeUnder : 0}
+              // A large record shown over it: only this one's frame shows, around that one.
+              covered={entries.slice(index + 1).some((x) => x.shown && isLarge(x.resourceKey))}
+              // Over another large record, it stands on that one's frame: no second dimming.
+              dimmed={!(large && largeUnder > 0)}
               onShown={() =>
                 setEntries((e) => e.map((x) => (x.key === entry.key ? { ...x, shown: true } : x)))
               }

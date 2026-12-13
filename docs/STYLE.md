@@ -114,10 +114,13 @@ there, not with inline styles on a screen.
     customer, documents).
   - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box,
     its scrollbar always shown while columns are cut.
-  - **Stacked** (a customer opened from an invoice): each record sits 16px further in
-    on every side than the one under it. A record covered by another shows only its
-    frame around it, not its title or content. One dimming lies under the bottom
-    record only.
+  - **Stacked** large records (a customer opened from an invoice): each sits 16px
+    further in on every side than the large one under it. A large record covered by
+    another shows only its frame around it, not its title or content, and is not
+    dimmed again.
+  - A small record (a currency) opens over the others as it is, leaving them in view
+    and dimmed.
+  - A click outside the front record closes it (saving first, as closing does).
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).

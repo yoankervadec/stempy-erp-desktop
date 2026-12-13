@@ -63,8 +63,9 @@ export function RecordModal({
   onOpen,
   onClose,
   opener = null,
-  depth = 0,
+  inset = 0,
   covered = false,
+  dimmed = true,
   onShown
 }: {
   resource: MetaResource
@@ -73,10 +74,15 @@ export function RecordModal({
   onClose: () => void
   /** What had the focus when the record was opened. */
   opener?: Element | null
-  /** How many records are open under this one: it sits inset by as many steps. */
-  depth?: number
-  /** Another record is open over this one: only its frame shows, around that one. */
+  /** How many large records are open under this large one: it sits in by as many steps. */
+  inset?: number
+  /** A large record is open over this one: only its frame shows, around that one. */
   covered?: boolean
+  /**
+   * Whether its backdrop dims what is under it. A large record over another stands on
+   * its frame: a clear backdrop, which still closes it on a click outside.
+   */
+  dimmed?: boolean
   /** Told once the record is read and the modal shows. */
   onShown?: () => void
 }): React.JSX.Element {
@@ -141,9 +147,8 @@ export function RecordModal({
             {!shown && <ReportShown shown={!loading} onShown={markShown} />}
             <Modal
               opened={shown || !loading}
-              // One dimming under the bottom record: the ones over it stand on its frame.
-              withOverlay={depth === 0}
-              style={{ '--record-inset': `${depth * INSET}px` } as React.CSSProperties}
+              overlayProps={{ backgroundOpacity: dimmed ? 0.3 : 0 }}
+              style={{ '--record-inset': `${inset * INSET}px` } as React.CSSProperties}
               className={covered ? classes.covered : undefined}
               onClose={() => void requestClose()}
               title={
@@ -159,11 +164,12 @@ export function RecordModal({
                 </div>
               }
               // Small: a lookup table. Large: the window less a margin (docs/STYLE.md).
-              // Stacked: each one further in (INSET per record under it).
-              size={large ? '100%' : 640 - 2 * depth * INSET}
-              xOffset={large ? 24 + depth * INSET : undefined}
+              // Stacked large records: each one further in (INSET per large one under it).
+              // A small one opens over the others as it is, leaving them in view.
+              size={large ? '100%' : 640}
+              xOffset={large ? 24 + inset * INSET : undefined}
               // Large: 60px of margin in all, set out in RecordModal.module.css.
-              yOffset={large ? 30 : `calc(5dvh + ${depth * INSET}px)`}
+              yOffset={large ? 30 : undefined}
               classNames={
                 large
                   ? { inner: classes.largeInner, content: `${classes.large} ${classes.enter}` }
