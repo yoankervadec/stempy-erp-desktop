@@ -56,6 +56,8 @@ export function WorkDateDialog({ onClose }: { onClose: () => void }): React.JSX.
         <Stack>
           <DateField
             label={t('workDate')}
+            // `t` here is back to the calendar's today.
+            today={me.today}
             value={value}
             error={fieldError}
             required

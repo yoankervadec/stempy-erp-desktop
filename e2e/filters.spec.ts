@@ -213,3 +213,18 @@ test('a pattern with wildcards anywhere is sent as like; the cheatsheets open', 
   await page.keyboard.press('Escape')
   await expect(keys).toBeHidden()
 })
+
+test('Escape closes an open dropdown first, then the filter being made', async () => {
+  await goTo(page, 'Customers')
+  await openPane(page)
+  await mode(page, 'Simple')
+  await pane(page).getByText('Add filter').click()
+  const field = pane(page).getByRole('combobox', { name: 'Field' })
+  await field.click()
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await field.press('Escape')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await expect(field).toBeVisible()
+  await field.press('Escape')
+  await expect(field).toHaveCount(0)
+})

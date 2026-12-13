@@ -4,7 +4,7 @@ import type { MetaField } from '../api/types'
 import { DateField } from '../fields/DateField'
 import { ReferencePicker } from '../fields/ReferencePicker'
 import { formatValue } from '../platform/format'
-import { instantToWallInput } from '../platform/timeZone'
+import { instantToWallInput, todayInZone } from '../platform/timeZone'
 import { useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
 import { parseScalar, type FilterChoice } from './filters'
@@ -132,6 +132,8 @@ export function FilterValueInput({
         <DateField
           label={label}
           withTime={field.type === 'timestamp'}
+          // As a typed filter reads it: the calendar's today, not the work date.
+          today={todayInZone()}
           value={raw}
           error={invalid ? t('invalidValue') : undefined}
           onChange={(next) => {
