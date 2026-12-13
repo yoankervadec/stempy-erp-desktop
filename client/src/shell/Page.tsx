@@ -9,6 +9,7 @@ import { isLinkable, useCopyLink } from '../platform/links'
 import { useRecentPages } from '../platform/recent'
 import { usePersonalMenu } from '../platform/menu'
 import { useText } from '../platform/useText'
+import { useWindowTitle } from '../platform/windowTitle'
 import { CommandLayer } from './CommandBar'
 import { FavouriteStar } from './CustomizeMenu'
 import classes from './Page.module.css'
@@ -156,6 +157,8 @@ export function Page({
   const { pathname, searchStr } = useLocation()
   const copyLink = useCopyLink()
   const root = useRef<HTMLDivElement>(null)
+  // The window is named after the page (records open over it name it in turn).
+  useWindowTitle(typeof title === 'string' ? title : null, 'page')
 
   // The page takes the focus (its grid, a report's first parameter) when it opens,
   // and again when the last modal over it closes and left the focus nowhere. Never
