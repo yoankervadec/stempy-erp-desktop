@@ -1,6 +1,7 @@
 import { SimpleGrid, UnstyledButton } from '@mantine/core'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { MetaField } from '../api/types'
+import { usePresence } from '../platform/usePresence'
 import { useText } from '../platform/useText'
 import classes from './RecordSection.module.css'
 
@@ -50,6 +51,10 @@ export function RecordSection({
   const t = useText()
   // In the section's order, "Show more" or not.
   const shown = more ? fields : fields.filter((f) => !additional.includes(f))
+  // Its fields fold up and down when the user toggles it (not when the record opens).
+  const body = usePresence(open)
+  /** Clipped only while it folds: an input's focus outline stays whole otherwise. */
+  const [folding, setFolding] = useState(false)
   return (
     <div data-section={name}>
       {label !== null && (
@@ -74,21 +79,33 @@ export function RecordSection({
           )}
         </UnstyledButton>
       )}
-      {open && (
-        <>
-          <SimpleGrid
-            cols={{ base: 1, sm: Math.max(1, columns) }}
-            spacing="sm"
-            verticalSpacing="xs"
-          >
-            {shown.map(renderField)}
-          </SimpleGrid>
-          {additional.length > 0 && (
-            <UnstyledButton className={classes.more} onClick={onToggleMore} aria-expanded={more}>
-              {more ? t('showLess') : t('showMore')}
-            </UnstyledButton>
-          )}
-        </>
+      {body.mounted && (
+        <div
+          className={classes.body}
+          data-anim={body.anim}
+          data-folding={folding || undefined}
+          onAnimationStart={(e) => e.target === e.currentTarget && setFolding(true)}
+          onAnimationEnd={(e) => {
+            if (e.target !== e.currentTarget) return
+            setFolding(false)
+            body.done()
+          }}
+        >
+          <div className={classes.bodyInner}>
+            <SimpleGrid
+              cols={{ base: 1, sm: Math.max(1, columns) }}
+              spacing="sm"
+              verticalSpacing="xs"
+            >
+              {shown.map(renderField)}
+            </SimpleGrid>
+            {additional.length > 0 && (
+              <UnstyledButton className={classes.more} onClick={onToggleMore} aria-expanded={more}>
+                {more ? t('showLess') : t('showMore')}
+              </UnstyledButton>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )

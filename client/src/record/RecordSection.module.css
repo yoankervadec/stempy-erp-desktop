@@ -46,3 +46,41 @@
 .more:hover {
   text-decoration: underline;
 }
+
+/* The fields fold up and down (a grid row from 0 to its height) when the user toggles. */
+.body {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.bodyInner {
+  min-height: 0;
+}
+
+.body[data-folding] > .bodyInner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .body[data-anim='enter'] {
+    animation: section-in 150ms ease-out;
+  }
+
+  .body[data-anim='exit'] {
+    animation: section-out 150ms ease-in forwards;
+  }
+}
+
+@keyframes section-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes section-out {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}

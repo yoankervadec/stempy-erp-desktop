@@ -1,4 +1,4 @@
-import { Select, type SelectProps } from '@mantine/core'
+import { Select, Text, type ComboboxItem, type SelectProps } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,6 +13,8 @@ import { useResource } from '../platform/meta'
 import { codeLookups } from '../overrides/codeLookup'
 
 const PAGE = 20
+/** The dropdown's width, whatever the field's or cell's: room for a number and a name. */
+const DROPDOWN_WIDTH = 360
 /** The "+ New ..." option's value: never an id. */
 const NEW_OPTION = '__new__'
 
@@ -28,6 +30,7 @@ function refOf(row: Row, title: string, subtitle: string | null, idField: string
   }
 }
 
+/** What an option is searched by (when Mantine filters): its title and subtitle. */
 function optionLabel(ref: RefTitle): string {
   return ref.subtitle ? `${ref.title} - ${ref.subtitle}` : ref.title
 }
@@ -57,8 +60,10 @@ function lookupError(e: unknown): string {
 
 /**
  * Picks one record of another resource, searched on the server (QUERY with
- * "search"), named by its title and subtitle. A target that isn't searchable
- * lists its first rows in its own order.
+ * "search"). The options show each row's title and subtitle ("CA000002 - Blanche
+ * Kervadec") in a dropdown of a fixed width; once picked, the input shows the title
+ * only ("CA000002"), as a read-only value does. A target that isn't searchable lists
+ * its first rows in its own order.
  *
  * A target with a code lookup (overrides/codeLookup.ts: products) also takes a
  * code: Enter on typed text the user did not arrow through asks the server what
@@ -90,7 +95,7 @@ export function ReferencePicker({
   const navigated = useRef(false)
   const looking = useRef(false)
   // While the input shows the picked option's label, it is not a search.
-  const term = picked && debounced === optionLabel(picked) ? '' : debounced.trim()
+  const term = picked && debounced === picked.title ? '' : debounced.trim()
 
   const rows = useQuery({
     queryKey: ['ref-options', key, target?.searchable ? term : ''],
@@ -128,7 +133,7 @@ export function ReferencePicker({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') navigated.current = true
     if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     const code = search.trim()
-    if (navigated.current || code === '' || (current && search === optionLabel(current))) return
+    if (navigated.current || code === '' || (current && search === current.title)) return
     e.preventDefault()
     e.stopPropagation()
     if (looking.current) return
@@ -137,7 +142,7 @@ export function ReferencePicker({
     codeLookup(code)
       .then((ref) => {
         setPicked(ref)
-        setSearch(optionLabel(ref))
+        setSearch(ref.title)
         setOpened(false)
         onChange(ref.id, ref)
         // Once the dropdown is closed: the Enter the field's own handlers expect.
@@ -160,9 +165,31 @@ export function ReferencePicker({
       })
   }
 
+  const subtitles = new Map(refs.map((r) => [String(r.id), r.subtitle]))
+  const searchLabels = new Map(refs.map((r) => [String(r.id), optionLabel(r).toLowerCase()]))
+
   return (
     <Select
       {...props}
+      comboboxProps={{
+        transitionProps: { duration: 0 },
+        width: DROPDOWN_WIDTH,
+        position: 'bottom-start',
+        ...props.comboboxProps
+      }}
+      renderOption={({ option }) => {
+        const subtitle = subtitles.get(option.value)
+        return (
+          <Text size="xs" span>
+            {option.label}
+            {subtitle && (
+              <Text size="xs" c="dimmed" span ml={8}>
+                {subtitle}
+              </Text>
+            )}
+          </Text>
+        )
+      }}
       onKeyDownCapture={onKeyDownCapture}
       dropdownOpened={opened}
       onDropdownOpen={() => {
@@ -176,13 +203,21 @@ export function ReferencePicker({
       searchable
       clearable={props.clearable ?? !props.required}
       data={[
-        ...refs.map((r) => ({ value: String(r.id), label: optionLabel(r) })),
+        ...refs.map((r) => ({ value: String(r.id), label: r.title })),
         ...(canCreate
           ? [{ value: NEW_OPTION, label: `+ ${t('newOf', { label: target!.labelOne })}` }]
           : [])
       ]}
       // The server filters when it can; otherwise Mantine filters the rows loaded.
-      {...(target?.searchable ? { filter: ({ options }) => options } : {})}
+      // Mantine's own filter would look at the title only: the name counts too.
+      filter={({ options, search: text }) => {
+        const q = text.trim().toLowerCase()
+        if (target?.searchable || q === '') return options
+        return options.filter((o) => {
+          const v = (o as ComboboxItem).value
+          return v === NEW_OPTION || (searchLabels.get(v) ?? '').includes(q)
+        })
+      }}
       value={value == null ? null : String(value)}
       searchValue={search}
       onSearchChange={(text) => {
@@ -192,7 +227,7 @@ export function ReferencePicker({
       onChange={(v) => {
         if (v === NEW_OPTION) {
           // The value stays as it was until the new record exists.
-          setSearch(current ? optionLabel(current) : '')
+          setSearch(current ? current.title : '')
           stack!.open(key, null, {
             onCreated: (id) => {
               const row = queryClient.getQueryData<Row>(recordQueryKey(target!, id))
@@ -200,7 +235,7 @@ export function ReferencePicker({
                 ? refOf(row, target!.title, target!.subtitle, target!.idField)
                 : { id, title: String(id) }
               setPicked(ref)
-              setSearch(optionLabel(ref))
+              setSearch(ref.title)
               onChange(id, ref)
             }
           })

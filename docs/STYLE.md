@@ -31,8 +31,14 @@ there, not with inline styles on a screen.
   - The filter pane slides in from the left edge and out again, and the FactBox
     panels narrow shut and open, both in 150ms (`platform/usePresence.ts`). They move
     only when the user shows or hides them, never as a page or a record opens.
+  - A record's section folds up and down with a fade (150ms,
+    `record/RecordSection.module.css`) when the user toggles its heading.
   - Other overlays (dialogs, menus, popovers, comboboxes, tooltips) open and close at
-    once (`duration: 0`). Collapses snap. Loaders animate.
+    once (`duration: 0`). Other collapses ("Show more") snap. Loaders animate.
+- **Reference pickers** (`fields/ReferencePicker.tsx`): the dropdown has a fixed width
+  (360px, from the field's left edge), whatever the field's or cell's. Each option shows
+  the row's title and its subtitle, dimmed ("CA000002  Blanche Kervadec"). Once picked,
+  the input shows the title only ("CA000002"), as a read-only reference does.
 - **Loading:** a record or a page shows only once its data is in. Until then the page
   before stays on screen, with the OS busy cursor (`platform/busy.ts`) and no progress
   bar. Pages use their route's loader (`router.tsx`); a record modal waits in the
