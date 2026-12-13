@@ -200,8 +200,13 @@ The grid (`grid/DataGrid.tsx`) is one focusable element with a cell cursor:
 - `Home` / `End` go to the row's first or last cell; with `Ctrl`, to the first or last
   row.
 - `Enter` opens the row.
-- A click moves the cursor. A click in the first column (drawn as a link) or a double
-  click opens the row.
+- A click moves the cursor. A click on the first column's text (drawn as a link) opens
+  the row; a double click selects the cell's text.
+- `Ctrl+C` / `Cmd+C` copies the selected rows, else the cursor's row, with a header
+  row (an HTML table and tab-separated text). Text highlighted in the grid is copied
+  as text instead. "Copy cell" is in the command bar.
+- In a record (lines, child lists) a grid shows at most 8 rows, then scrolls in its own
+  box under its header.
 
 ## Edit list
 

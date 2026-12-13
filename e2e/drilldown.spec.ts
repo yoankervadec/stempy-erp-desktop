@@ -53,7 +53,8 @@ test('a ledger line opens its journal entry, and its source document the invoice
   await openLink(page, '/reports/glAccountLedger?accountNo=1200&from=2026-01-01&to=2026-12-31')
   await expect(page.locator('h1').first()).toHaveText(/Account ledger/)
   const line = rows(page).filter({ hasText: 'INV-' }).first()
-  await line.dblclick()
+  // The first column's text opens the row (a double click only selects text).
+  await line.locator('td').first().locator('span').first().click()
   await expect(modals(page)).toHaveCount(1)
   await expect(modals(page).first()).toContainText('Journal entry')
   await page.keyboard.press('Escape')

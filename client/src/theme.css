@@ -80,3 +80,9 @@ html[data-density='comfortable'] .mantine-Table-table {
 html[data-density='comfortable'] .mantine-NavLink-root {
   padding-block: 6px;
 }
+
+/* Something asked for is loading (platform/busy.ts): the OS's own busy cursor. */
+html[data-busy],
+html[data-busy] * {
+  cursor: progress !important;
+}
