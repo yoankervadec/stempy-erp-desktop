@@ -29,9 +29,9 @@ export function HomePage(): React.JSX.Element {
   const home = useQuery({
     queryKey: [HOME_KEY],
     queryFn: fetchHome,
-    // Counts of now: asked again on each visit and when the window comes back.
-    staleTime: 0,
-    refetchOnMount: 'always'
+    // Counts of now: the route's loader asks again on each visit, just before the
+    // page shows; not asked a second time on mount.
+    staleTime: 5_000
   })
   const [customizing, setCustomizing] = useState(false)
   return (

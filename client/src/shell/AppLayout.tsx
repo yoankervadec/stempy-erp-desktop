@@ -1,7 +1,7 @@
 import { AppShell, Button, Group, Menu, UnstyledButton } from '@mantine/core'
 import { useClickOutside, useHotkeys } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { Outlet, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { Outlet, useLocation, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import {
   CommandContext,
@@ -12,6 +12,7 @@ import {
 } from '../platform/commands'
 import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
 import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
+import { useBusy } from '../platform/busy'
 import { isAnyModalOpen } from '../platform/modalStack'
 import { useHiddenNotices } from '../platform/notices'
 import { useDisplay } from '../platform/display'
@@ -359,6 +360,8 @@ function TableWindowHotkeys(): null {
 
 export function AppLayout(): React.JSX.Element {
   useDiagnosticsContext()
+  // A page's loader is asking for its data: the page before stays, the cursor is busy.
+  useBusy(useRouterState({ select: (s) => s.isLoading }))
   return (
     <>
       {isTableWindow ? <TableWindowLayout /> : <MainLayout />}

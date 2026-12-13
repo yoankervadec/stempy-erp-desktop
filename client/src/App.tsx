@@ -83,7 +83,15 @@ function SignedIn(): React.JSX.Element {
       <MeContext.Provider value={me.data}>
         <PreferencesContext.Provider value={preferences.data}>
           <ApplyDisplay />
-          <RouterProvider router={router} />
+          <RouterProvider
+            router={router}
+            context={{
+              meta: meta.data,
+              preferences: preferences.data,
+              companyId: info.companyId ?? 0,
+              language: meta.data.language
+            }}
+          />
         </PreferencesContext.Provider>
       </MeContext.Provider>
     </MetaContext.Provider>
