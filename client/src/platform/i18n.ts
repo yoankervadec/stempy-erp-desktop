@@ -89,6 +89,15 @@ const TEXTS = {
   userNo: { fr: "Code d'utilisateur", en: 'User number' },
   password: { fr: 'Mot de passe', en: 'Password' },
   changePassword: { fr: 'Changer le mot de passe', en: 'Change password' },
+  thisComputer: { fr: 'Cet ordinateur', en: 'This computer' },
+  thisComputerNotPaired: {
+    fr: "Cet ordinateur n'est jumelé à aucun poste de travail dans cette société.",
+    en: 'This computer is not paired to a workstation in this company.'
+  },
+  pairNoSecureStorage: {
+    fr: "Cet ordinateur ne peut pas être jumelé : il n'a pas de trousseau sécurisé où garder sa clé.",
+    en: 'This computer cannot be paired: it has no secure keychain to keep its key in.'
+  },
   currentPassword: { fr: 'Mot de passe actuel', en: 'Current password' },
   newPassword: { fr: 'Nouveau mot de passe', en: 'New password' },
   confirmNewPassword: {

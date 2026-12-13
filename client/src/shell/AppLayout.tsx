@@ -11,7 +11,6 @@ import {
   type Command
 } from '../platform/commands'
 import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
-import { ApiError } from '../api/client'
 import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
 import { isAnyModalOpen } from '../platform/modalStack'
 import { useHiddenNotices } from '../platform/notices'
@@ -38,17 +37,8 @@ import { useLanguage } from '../platform/meta'
 import { TimeZoneDialog } from './TimeZoneDialog'
 import { UpdateButton } from './UpdateButton'
 import { WorkDateDialog } from './WorkDateDialog'
-
-function showError(error: unknown, requestIdLabel: string): void {
-  const p = error instanceof ApiError ? error.problem : null
-  notifications.show({
-    color: 'red',
-    title: p?.title ?? String(error),
-    message: [p?.detail, p?.requestId && `${requestIdLabel}: ${p.requestId}`]
-      .filter(Boolean)
-      .join(' - ')
-  })
-}
+import { showError } from './showError'
+import { useOpenThisComputer } from './thisComputer'
 
 function CompanyMenu(): React.JSX.Element | null {
   const t = useText()
@@ -127,12 +117,15 @@ function UserMenu({
   onChangePassword,
   onDisplay,
   onWorkDate,
-  onTimeZone
+  onTimeZone,
+  onThisComputer
 }: {
   onChangePassword: () => void
   onDisplay: () => void
   onWorkDate: () => void
   onTimeZone: () => void
+  /** Null: no workstations in /meta. */
+  onThisComputer: (() => void) | null
 }): React.JSX.Element {
   const t = useText()
   const info = useSessionInfo()
@@ -164,6 +157,7 @@ function UserMenu({
         <Menu.Item onClick={onTimeZone}>{t('timeZoneMenu')}</Menu.Item>
         <Menu.Item onClick={onWorkDate}>{t('setWorkDate')}</Menu.Item>
         <Menu.Item onClick={onDisplay}>{t('display')}</Menu.Item>
+        {onThisComputer && <Menu.Item onClick={onThisComputer}>{t('thisComputer')}</Menu.Item>}
         <Menu.Item onClick={onChangePassword}>{t('changePassword')}</Menu.Item>
         <Menu.Item color="red" onClick={() => logout()}>
           {t('signOut')}
@@ -364,7 +358,19 @@ export function AppLayout(): React.JSX.Element {
   )
 }
 
+/**
+ * The stack of record modals holds the whole window, not just the page: the
+ * user menu opens a record too ("This computer"). Its modals are portaled.
+ */
 function MainLayout(): React.JSX.Element {
+  return (
+    <RecordStackProvider>
+      <MainShell />
+    </RecordStackProvider>
+  )
+}
+
+function MainShell(): React.JSX.Element {
   const t = useText()
   const navigate = useNavigate()
   const router = useRouter()
@@ -462,6 +468,7 @@ function MainLayout(): React.JSX.Element {
   )
 
   const notices = useHiddenNotices()
+  const openThisComputer = useOpenThisComputer()
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
     {
@@ -492,6 +499,9 @@ function MainLayout(): React.JSX.Element {
     },
     { id: 'app:customizeMenu', label: t('customizeMenu'), run: customize },
     { id: 'app:changePassword', label: t('changePassword'), run: () => setChangingPassword(true) },
+    ...(openThisComputer
+      ? [{ id: 'app:thisComputer', label: t('thisComputer'), run: openThisComputer }]
+      : []),
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
     { id: 'app:workDate', label: t('setWorkDate'), run: () => setSettingWorkDate(true) },
     { id: 'app:timeZone', label: t('timeZoneMenu'), run: () => setSettingTimeZone(true) },
@@ -562,6 +572,7 @@ function MainLayout(): React.JSX.Element {
                   onDisplay={() => setDisplaying(true)}
                   onWorkDate={() => setSettingWorkDate(true)}
                   onTimeZone={() => setSettingTimeZone(true)}
+                  onThisComputer={openThisComputer}
                 />
               </Group>
             </Group>
@@ -580,9 +591,7 @@ function MainLayout(): React.JSX.Element {
             )}
           </AppShell.Header>
           <AppShell.Main>
-            <RecordStackProvider>
-              <Outlet />
-            </RecordStackProvider>
+            <Outlet />
           </AppShell.Main>
         </AppShell>
         <CustomizeMenu opened={customizing} onClose={() => setCustomizing(false)} />

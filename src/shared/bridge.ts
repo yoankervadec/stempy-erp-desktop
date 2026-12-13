@@ -159,6 +159,17 @@ export interface SessionResult {
   session: SessionInfo | null
 }
 
+/** A server path the renderer names (an action's) may not be longer. */
+export const MAX_PATH_LENGTH = 2000
+
+/**
+ * workstation.pair(): the server's answer, its body the workstation row alone (the
+ * device key stays in the main process); or why this computer cannot be paired:
+ * it has no secure storage (the OS keychain) to keep the key in.
+ */
+export type PairResult =
+  { response: ApiResponse; failure?: undefined } | { failure: 'noSecureStorage' }
+
 /** A user's preferences by key: plain JSON values the client alone reads (docs/PREFERENCES_API.md). */
 export type PreferenceItems = Record<string, unknown>
 
@@ -311,6 +322,16 @@ export interface StempyBridge {
     /** A call whose body is a file (PUT a logo); it answers JSON as request() does. */
     upload(request: ApiRequest, body: UploadBody): Promise<ApiResponse>
   }
+  /** This computer as a workstation of the company (API_GUIDE 13h). */
+  workstation: {
+    /**
+     * Pairs this computer to the workstation: `path` is the row's pair action,
+     * its id filled in, `version` the row's. The main process sends what it alone
+     * knows (install id, host, platform, app version), keeps the device key and
+     * sends it as X-Device-Key on the company's requests from then on.
+     */
+    pair(path: string, version: number): Promise<PairResult>
+  }
   /**
    * The signed-in user's preferences kept on this machine, while the server does
    * not store them (its GET /auth/me/preferences answers 404).
@@ -354,6 +375,7 @@ export const IPC = {
   apiDownload: 'stempy:api:download',
   apiFetchBytes: 'stempy:api:fetchBytes',
   apiUpload: 'stempy:api:upload',
+  workstationPair: 'stempy:workstation:pair',
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
   prefsClear: 'stempy:prefs:clear',

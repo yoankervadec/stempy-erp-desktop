@@ -6,6 +6,7 @@ import { runAction } from '../api/records'
 import type { Id, MetaAction, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { lookupWhere, withParam } from '../fields/paramLookup'
+import type { TextKey } from '../platform/i18n'
 import { useText } from '../platform/useText'
 import { useIsTopModal } from '../platform/modalStack'
 import { useWorkDate } from '../platform/me'
@@ -18,6 +19,18 @@ export interface ActionResult {
 }
 
 /**
+ * An action the client runs itself in place of the generic call (overrides/registry.ts,
+ * ResourceOverride.actions): after the server's confirm text, with the same handling of
+ * what it throws (an ApiError, a VERSION_CONFLICT; any other Error shows its message).
+ */
+export type ActionHandler = (args: {
+  action: MetaAction
+  recordId: Id | null
+  version?: number
+  t: (key: TextKey, params?: Record<string, string | number>) => string
+}) => Promise<ActionResult>
+
+/**
  * Runs one action (reverse, close...): its parameters as a form, its question
  * as the server worded it for this record. Field errors land on the inputs.
  */
@@ -26,11 +39,14 @@ export function ActionDialog({
   recordId,
   version,
   confirmText,
+  run,
   onClose,
   onDone,
   onConflict
 }: {
   action: MetaAction
+  /** The client's own way to run it (an override); else the generic call. */
+  run?: ActionHandler
   recordId: Id | null
   /** The record's version as last read (record actions). */
   version?: number
@@ -67,7 +83,11 @@ export function ActionDialog({
       if (w !== null) body[p.name] = w
     }
     try {
-      onDone(await runAction(action, recordId, body, version))
+      onDone(
+        await (run
+          ? run({ action, recordId, version, t })
+          : runAction(action, recordId, body, version))
+      )
     } catch (e) {
       if (e instanceof ApiError && e.code === 'VERSION_CONFLICT' && onConflict) {
         onConflict(e.problem.current)

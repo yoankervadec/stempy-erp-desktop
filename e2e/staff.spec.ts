@@ -6,13 +6,13 @@ import { e2eUser, launch, needsServer, openLink } from './app'
  * Staff and devices through the generic screens (CLIENT_UPDATES 2026-12-12):
  * a POS role's permissions tab lists the POS catalogue (GET /staff/pos-permissions),
  * not the back-office one; an employee's PIN is set and cleared with the generic
- * action dialog (masked, never kept, clearPin asks first); a workstation does
- * not offer `pair`, which the client does not run yet.
+ * action dialog (masked, never kept, clearPin asks first). Pairing a
+ * workstation is pairing.spec.ts.
  *
  * Writes to the server: runs only with STEMPY_E2E_WRITE=1. As STEMPY_E2E_USER
  * (who must hold every permission) it sets up, and reuses on later runs: the
- * POS role E2E_POS, the employee E2E01 at the company's first store (the
- * dev seed makes one), and the workstation E2E-WS. The employee's PIN is
+ * POS role E2E_POS and the employee E2E01 at the company's first store (the
+ * dev seed makes one). The employee's PIN is
  * cleared at the end. The server must declare at least one POS permission.
  */
 needsServer()
@@ -20,7 +20,6 @@ test.skip(process.env.STEMPY_E2E_WRITE !== '1', 'set STEMPY_E2E_WRITE=1 to run t
 
 const ROLE = 'E2E_POS'
 const EMPLOYEE = 'E2E01'
-const WORKSTATION = 'E2E-WS'
 
 /** Creates the row, or brings the existing one (found by `key`) to these values. */
 async function upsert(token: string, path: string, key: string, values: Json): Promise<Json> {
@@ -34,7 +33,6 @@ let admin: string
 let posPermissions: string[]
 let roleId: number
 let employeeId: number
-let workstationId: number
 let app: ElectronApplication | undefined
 let page: Page
 
@@ -65,12 +63,6 @@ test.beforeAll(async () => {
   if (employee.pinSetAt) {
     await call(admin, 'POST', `/staff/employees/${employeeId}/clear-pin`, {})
   }
-  const workstation = await upsert(admin, '/devices/workstations', 'code', {
-    code: WORKSTATION,
-    description: 'E2E workstation',
-    isEnabled: true
-  })
-  workstationId = workstation.id as number
   ;({ app, page } = await launch())
 })
 
@@ -129,15 +121,5 @@ test("an employee's PIN is set, not kept, and cleared after a question", async (
   await modal(page).getByRole('button', { name: 'Clear PIN' }).click()
   await expect(pinSetAt).toHaveValue('')
   expect((await call(admin, 'GET', `/staff/employees/${employeeId}`)).pinSetAt).toBeNull()
-  await page.keyboard.press('Escape')
-})
-
-test('a workstation does not offer pairing yet; its pairing fields are read only', async () => {
-  // Session 3 of docs/plans/2026-12-12-server-updates.md replaces this with pairing.
-  await openLink(app!, page, `/r/workstation/${workstationId}`)
-  const card = record(page)
-  await expect(card.getByText(`Workstation ${WORKSTATION}`)).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Pair this computer' })).toHaveCount(0)
-  await expect(card.locator('[data-field="pairedHost"] input')).toHaveAttribute('readonly', '')
   await page.keyboard.press('Escape')
 })

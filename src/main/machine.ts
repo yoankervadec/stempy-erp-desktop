@@ -9,6 +9,7 @@ import {
   MACHINE_FILE,
   readMachine,
   serializeMachine,
+  type DeviceKeys,
   type Machine
 } from './machineFile'
 
@@ -71,6 +72,11 @@ export function installId(): string {
 /** The chosen server's address, as stored; null before one is chosen. */
 export function storedServerUrl(): string | null {
   return current().serverUrl
+}
+
+/** The paired workstations' keys, as stored (ciphertext): deviceKeys.ts reads them. */
+export function storedDeviceKeys(): DeviceKeys {
+  return current().deviceKeys
 }
 
 /** Changes the file (written aside, then renamed: a crash never leaves half a file). */

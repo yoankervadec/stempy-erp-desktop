@@ -895,6 +895,7 @@ function RecordEditor({
             resource.versionField ? (base[resource.versionField] as number | undefined) : undefined
           }
           confirmText={action.confirm}
+          run={overrides[resource.key]?.actions?.[action.action.name] ?? undefined}
           onClose={() => setAction(null)}
           onDone={actionDone}
           onConflict={(current) => {

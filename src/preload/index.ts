@@ -63,6 +63,9 @@ const bridge: StempyBridge = {
     fetchBytes: (request) => ipcRenderer.invoke(IPC.apiFetchBytes, request),
     upload: (request, body) => ipcRenderer.invoke(IPC.apiUpload, request, body)
   },
+  workstation: {
+    pair: (path, version) => ipcRenderer.invoke(IPC.workstationPair, path, version)
+  },
   localPreferences: {
     read: () => ipcRenderer.invoke(IPC.prefsRead),
     write: (key, value) => ipcRenderer.invoke(IPC.prefsWrite, key, value),

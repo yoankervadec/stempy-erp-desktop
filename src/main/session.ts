@@ -20,12 +20,24 @@ import {
   type LanguageChoice,
   MAX_TIME_ZONE_LENGTH,
   MAX_SERVER_INPUT,
+  type PairResult,
   type SessionInfo,
-  type SessionResult
+  type SessionResult,
+  MAX_PATH_LENGTH
 } from '../shared/bridge'
+import { hostname } from 'os'
+import { canKeepDeviceKeys, deviceKeyFor, dropDeviceKey, keepDeviceKey } from './deviceKeys'
 import { deliver } from './download'
-import { checkRequest, checkUpload, send, sendFile, type FileAnswer } from './http'
+import {
+  checkRequest,
+  checkUpload,
+  send,
+  sendFile,
+  type FileAnswer,
+  type ServerHeaders
+} from './http'
 import { log } from './log'
+import { installId } from './machine'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
 import { connect, serverInfo } from './server'
 
@@ -39,6 +51,130 @@ interface Session {
 }
 
 let session: Session | null = null
+
+/** The server's paths for this computer's workstation (API_GUIDE 13h). */
+const CURRENT_WORKSTATION = '/devices/workstations/current'
+
+/** This computer's workstation in the session's company, as GET .../current last answered. */
+export interface CurrentWorkstation {
+  id: number
+  code: string
+  siteId: number | null
+  isEnabled: boolean
+}
+
+/** Null: not paired in that company, or not read yet (no key: nothing to read). */
+let workstation: { companyId: number; row: CurrentWorkstation | null } | null = null
+
+/** The workstation this computer is paired to in the session's company, if known (session 5). */
+export function currentWorkstation(): CurrentWorkstation | null {
+  return workstation && workstation.companyId === session?.info.companyId ? workstation.row : null
+}
+
+/** What the main process adds to a signed-in call: the token, the company, the device key. */
+function headersOf(current: Session): ServerHeaders {
+  const companyId = current.info.companyId
+  return { token: current.token, companyId, deviceKey: deviceKeyFor(companyId) }
+}
+
+function isRow(body: unknown): body is Record<string, unknown> & { id: number; code: string } {
+  const b = body as { id?: unknown; code?: unknown } | null
+  return !!b && typeof b.id === 'number' && typeof b.code === 'string'
+}
+
+function errorCodeOf(body: unknown): unknown {
+  return (body as { code?: unknown } | null)?.code
+}
+
+/**
+ * What GET .../current says about the key: the row it is paired to, or (404
+ * DEVICE_NOT_PAIRED) that the server no longer knows it, so it is dropped. A 403
+ * DEVICE_NOT_PAIRED comes from the POS routes only and changes nothing here.
+ */
+async function noteCurrent(companyId: number | null, response: ApiResponse): Promise<void> {
+  if (companyId === null) return
+  if (response.status === 200 && isRow(response.body)) {
+    const b = response.body
+    workstation = {
+      companyId,
+      row: {
+        id: b.id,
+        code: b.code,
+        siteId: typeof b.siteId === 'number' ? b.siteId : null,
+        isEnabled: b.isEnabled !== false
+      }
+    }
+  } else if (response.status === 404 && errorCodeOf(response.body) === 'DEVICE_NOT_PAIRED') {
+    workstation = { companyId, row: null }
+    await dropDeviceKey(companyId)
+  }
+}
+
+/**
+ * Reads this computer's workstation in the session's company, at sign-in and on a
+ * company switch. Without a key there is nothing to ask. Never fails.
+ */
+async function refreshWorkstation(): Promise<void> {
+  const companyId = session?.info.companyId ?? null
+  workstation = null
+  if (companyId === null || !session) return
+  const company = session.info.companies.find((c) => c.id === companyId)
+  if (company?.isSystem || deviceKeyFor(companyId) === undefined) {
+    workstation = { companyId, row: null }
+    return
+  }
+  await authorized({ method: 'GET', path: CURRENT_WORKSTATION }).catch(() => undefined)
+}
+
+/** The platform the server knows: this app is built for macOS and Windows only. */
+function platform(): 'mac' | 'win' {
+  return process.platform === 'win32' ? 'win' : 'mac'
+}
+
+/**
+ * Pairs this computer to a workstation: POST {path} with what only the main
+ * process knows, keeps the device key it answers, and gives the renderer the row
+ * alone. `path` is the action's, its id filled in (".../7/pair").
+ */
+async function pairWorkstation(path: string, version: number): Promise<PairResult> {
+  const request: ApiRequest = {
+    method: 'POST',
+    path,
+    body: {
+      version,
+      installId: installId(),
+      host: hostname().slice(0, 255),
+      platform: platform(),
+      clientVersion: app.getVersion().slice(0, 50)
+    }
+  }
+  checkRequest(request)
+  if (!session) return { response: NOT_SIGNED_IN }
+  const companyId = session.info.companyId
+  if (companyId === null) throw new Error('No company chosen')
+  // Paired without a place to keep the key, the computer would be paired to nothing.
+  if (!canKeepDeviceKeys()) {
+    log('warn', 'device', 'pairing refused here: no secure storage on this computer')
+    return { failure: 'noSecureStorage' }
+  }
+  const response = await authorized(request)
+  const body = response.body as { deviceKey?: unknown; workstation?: unknown } | null
+  if (response.status !== 200 || typeof body?.deviceKey !== 'string') return { response }
+  await keepDeviceKey(companyId, body.deviceKey)
+  await noteCurrent(companyId, { ...response, body: body.workstation })
+  // The key stays in this process.
+  return { response: { ...response, body: body.workstation ?? null } }
+}
+
+/** For "Copy Diagnostics": paired or not in the session's company, never the key. */
+export function workstationSummary(): string {
+  const companyId = session?.info.companyId ?? null
+  if (companyId === null) return 'no company chosen'
+  const row = currentWorkstation()
+  if (row) return `yes, workstation ${row.code} (id ${row.id})${row.isEnabled ? '' : ', disabled'}`
+  if (deviceKeyFor(companyId) !== undefined) return 'a key is kept, its workstation not read yet'
+  return 'no'
+}
 
 /** Wire shape of POST /auth/login (API_GUIDE section 4); only what the session keeps. */
 interface LoginBody {
@@ -76,6 +212,7 @@ function endSession(): void {
   if (!session) return
   log('warn', 'session', `${session.info.user.userNo}: the server ended the session (401)`)
   session = null
+  workstation = null
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.sessionEnded)
   }
@@ -97,11 +234,11 @@ async function authorized(request: ApiRequest): Promise<ApiResponse> {
   checkRequest(request)
   if (!session) return NOT_SIGNED_IN
   const current = session
-  const response = await send(request, {
-    token: current.token,
-    companyId: current.info.companyId
-  })
+  const response = await send(request, headersOf(current))
   if (response.status === 401 && session === current) endSession()
+  if (request.method === 'GET' && request.path === CURRENT_WORKSTATION && session === current) {
+    await noteCurrent(current.info.companyId, response)
+  }
   return response
 }
 
@@ -111,11 +248,7 @@ async function authorizedUpload(request: ApiRequest, body: UploadBody): Promise<
   checkUpload(body)
   if (!session) return NOT_SIGNED_IN
   const current = session
-  const response = await send(
-    request,
-    { token: current.token, companyId: current.info.companyId },
-    body
-  )
+  const response = await send(request, headersOf(current), body)
   if (response.status === 401 && session === current) endSession()
   return response
 }
@@ -125,10 +258,7 @@ async function authorizedFile(request: ApiRequest): Promise<FileAnswer> {
   checkRequest(request)
   if (!session) return { response: NOT_SIGNED_IN }
   const current = session
-  const answer = await sendFile(request, {
-    token: current.token,
-    companyId: current.info.companyId
-  })
+  const answer = await sendFile(request, headersOf(current))
   if (answer.response.status === 401 && session === current) endSession()
   return answer
 }
@@ -165,6 +295,7 @@ async function login(userNo: string, password: string): Promise<SessionResult> {
     'session',
     `${body.user.userNo}: signed in, company ${session.info.companyId ?? 'not chosen'}`
   )
+  void refreshWorkstation()
   // The token stays in this process.
   return { response: { ...response, body: null }, session: session.info }
 }
@@ -173,6 +304,7 @@ async function logout(): Promise<void> {
   if (!session) return
   const current = session
   session = null
+  workstation = null
   log('info', 'session', `${current.info.user.userNo}: signed out`)
   // Best effort: the session is gone on this side whatever the server says.
   await send({ method: 'POST', path: '/auth/logout' }, { token: current.token }).catch(() => {})
@@ -185,6 +317,7 @@ function setCompany(companyId: number): SessionInfo {
   }
   session.info = { ...session.info, companyId }
   log('info', 'session', `${session.info.user.userNo}: company ${companyId}`)
+  void refreshWorkstation()
   return session.info
 }
 
@@ -302,6 +435,15 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     return setTimeZone(timeZone)
   })
   handle(IPC.apiRequest, (request: unknown) => authorized(request as ApiRequest))
+  handle(IPC.workstationPair, (path: unknown, version: unknown) => {
+    if (typeof path !== 'string' || path.length > MAX_PATH_LENGTH || !/\/pair$/.test(path)) {
+      throw new Error('path must be a workstation pair path')
+    }
+    if (typeof version !== 'number' || !Number.isInteger(version)) {
+      throw new Error('version must be an integer')
+    }
+    return pairWorkstation(path, version)
+  })
   // The file goes next to the window that asked (its Save dialog), so the event is kept.
   ipcMain.handle(
     IPC.apiDownload,
