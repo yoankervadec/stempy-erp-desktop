@@ -5,7 +5,7 @@ import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { JobKeyInput } from './JobKeyInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
-import { RolePermissionsPanel } from './RolePermissionsPanel'
+import { PosRolePermissionsPanel, RolePermissionsPanel } from './RolePermissionsPanel'
 import { SchedulePreviewPanel } from './SchedulePreviewPanel'
 
 /**
@@ -32,6 +32,12 @@ export interface ResourceOverride {
    * fall back to it read-only). Same props as FieldInput.
    */
   fields?: Record<string, ComponentType<FieldInputProps>>
+  /**
+   * Record actions of _meta.actions the client handles itself, by action name.
+   * null: not offered by this client (yet); the generic dialog would send a
+   * body the action can't take.
+   */
+  actions?: Record<string, null>
 }
 
 export interface RecordPanelProps {
@@ -53,6 +59,18 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
     // role's version) and are written with PATCH { version, permissions }.
     // API_GUIDE section 12.
     tabs: { permissions: RolePermissionsPanel }
+  },
+  posRole: {
+    // As a user role's (above), at {path}/{id}/permissions, but it names POS
+    // permissions only: its catalogue is GET /staff/pos-permissions. API_GUIDE 13f.
+    tabs: { permissions: PosRolePermissionsPanel }
+  },
+  workstation: {
+    // pair takes a body the client fills itself (installId, host, platform,
+    // clientVersion) and answers a device key the main process must keep, so the
+    // generic dialog can't run it. Hidden until pairing is built (session 3 of
+    // docs/plans/2026-12-12-server-updates.md). API_GUIDE 13h.
+    actions: { pair: null }
   },
   company: {
     // The logo is an image, not a field: GET / PUT (the file as the body, its

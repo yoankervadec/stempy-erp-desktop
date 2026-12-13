@@ -235,7 +235,10 @@ export interface MemberPut {
 
 /** GET /access/roles/{id}/permissions. */
 export interface RolePermissions {
-  roleId: Id
+  /** A user role's id (GET /access/roles/{id}/permissions). */
+  roleId?: Id
+  /** A POS role's id (GET /staff/pos-roles/{id}/permissions, API_GUIDE 13f). */
+  posRoleId?: Id
   code: string
   /** The role's version: send it with PATCH /access/roles/{id}. */
   version: number

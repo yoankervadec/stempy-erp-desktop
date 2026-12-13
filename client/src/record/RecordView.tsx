@@ -542,7 +542,8 @@ function RecordEditor({
         confirm: a.confirm
       }))
       .filter((a): a is { action: MetaAction; confirm: string | null } => !!a.action)
-  }, [base, creating, resource.actions])
+      .filter((a) => overrides[resource.key]?.actions?.[a.action.name] !== null)
+  }, [base, creating, resource.actions, resource.key])
 
   const meta = !creating && base._meta && !isNewRecordMeta(base._meta) ? base._meta : null
   const fieldError = (path: string): string | undefined =>

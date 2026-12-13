@@ -277,6 +277,8 @@ export function FieldInput({
             onChange={(e) => onChange(e.currentTarget.value)}
             maxLength={field.maxLength}
             autoComplete="new-password"
+            // Mantine marks its inner input data-invalid only; say it as the other inputs do.
+            aria-invalid={!!error || undefined}
           />
         )
       }

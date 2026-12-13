@@ -16,6 +16,13 @@ export async function listPermissions(): Promise<PermissionView[]> {
   ).data
 }
 
+/** What a POS role can name: the `pos.*` permissions (API_GUIDE 13f). */
+export async function listPosPermissions(): Promise<PermissionView[]> {
+  return (
+    await callJson<{ data: PermissionView[] }>({ method: 'GET', path: '/staff/pos-permissions' })
+  ).data
+}
+
 export function getRolePermissions(rolePath: string, id: Id): Promise<RolePermissions> {
   return callJson<RolePermissions>({ method: 'GET', path: `${rolePath}/${id}/permissions` })
 }
