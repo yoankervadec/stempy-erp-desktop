@@ -346,6 +346,8 @@ export interface StempyBridge {
   /** Other windows of the app, sharing this session. */
   window: {
     open(path: string, kind: Exclude<WindowKind, 'main'>): Promise<void>
+    /** A table window: kept above the other windows, or not (the user's pin). */
+    setOnTop(onTop: boolean): void
   }
   /** How this window draws the app. */
   display: {
@@ -467,6 +469,7 @@ export const IPC = {
   clipboardWrite: 'stempy:clipboard:write',
   sessionChanged: 'stempy:session:changed',
   windowOpen: 'stempy:window:open',
+  windowOnTop: 'stempy:window:onTop',
   updatesGet: 'stempy:updates:get',
   updatesChanged: 'stempy:updates:changed',
   updatesCheck: 'stempy:updates:check',

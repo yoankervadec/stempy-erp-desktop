@@ -19,7 +19,8 @@ import { PrintDialog } from '../record/PrintDialog'
 import type { Condition, Id, MetaAction, MetaResource, Row } from '../api/types'
 import { listOpening, listQueryOptions, listSpec } from './listQuery'
 import { useRecordStack, type ListNav } from '../record/recordStackContext'
-import { isTableWindow, openWindow } from '../platform/windowKind'
+import { isTableWindow, openWindow, useTableWindowPin } from '../platform/windowKind'
+import { PinIcon } from '../shell/PinIcon'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
 import { openFallbackOf } from '../grid/openFallback'
@@ -117,6 +118,7 @@ export function ListScreen({
     if (isTableWindow) document.title = resource.label
   }, [resource.label])
 
+  const [onTop, setOnTop] = useTableWindowPin()
   const [action, setAction] = useState<MetaAction | null>(null)
   const listActions = resource.actions.filter((a) => a.scope === 'resource')
   // Actions on the selected rows (posting invoices), and printing them as one PDF.
@@ -555,6 +557,18 @@ export function ListScreen({
         />
       )}
       <ColumnsPanel table={table} order={order} onMove={moveBy} onReset={resetColumns} />
+      {isTableWindow && (
+        <ActionIcon
+          variant={onTop ? 'filled' : 'default'}
+          size={26}
+          aria-label={t('keepOnTop')}
+          aria-pressed={onTop}
+          title={onTop ? t('stopKeepingOnTop') : t('keepOnTop')}
+          onClick={() => setOnTop(!onTop)}
+        >
+          <PinIcon pinned={onTop} />
+        </ActionIcon>
+      )}
       {!isTableWindow && (
         <ActionIcon
           variant="default"
@@ -605,7 +619,13 @@ export function ListScreen({
         ...gridCommands(t, grid, selectedCount, rows.length),
         { id: 'resetColumns', label: t('resetColumns'), run: resetColumns },
         ...(isTableWindow
-          ? []
+          ? [
+              {
+                id: 'keepOnTop',
+                label: onTop ? t('stopKeepingOnTop') : t('keepOnTop'),
+                run: () => setOnTop(!onTop)
+              }
+            ]
           : [
               {
                 id: 'openTableWindow',

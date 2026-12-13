@@ -4,6 +4,7 @@ import { pastedNumber } from '../record/linePaste'
 import {
   addDays,
   addMonths,
+  firstDayOfWeek,
   parseDate,
   parseDateTime,
   validDate,
@@ -228,9 +229,9 @@ function monthEnd(date: string): string {
 export function dateBounds(text: string, today: string): [string, string] | null {
   const s = text.trim().toLowerCase()
   if (s === 'cw' || s === 'sc') {
-    // Monday to Sunday.
-    const monday = addDays(today, -((weekday(today) + 6) % 7))
-    return [monday, addDays(monday, 6)]
+    // From the first day of the week as the language's region has it (Sunday in Canada).
+    const first = addDays(today, -((weekday(today) - firstDayOfWeek() + 7) % 7))
+    return [first, addDays(first, 6)]
   }
   if (s === 'cm' || s === 'mc') return [`${today.slice(0, 7)}-01`, monthEnd(today)]
   if (s === 'cy' || s === 'ac') return [`${today.slice(0, 4)}-01-01`, `${today.slice(0, 4)}-12-31`]
