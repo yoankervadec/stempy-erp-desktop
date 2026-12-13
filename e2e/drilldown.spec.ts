@@ -129,8 +129,11 @@ test('a draft invoice, with no number yet, opens from its id', async () => {
   // A picked reference shows its number only; the options, a fixed width, also the name.
   const customer = modals(page).first().getByRole('combobox', { name: 'Customer' })
   await expect(customer).toHaveValue(/^\S+$/)
-  await customer.click()
+  // The record opens with the focus on it, its list closed; a click opens it.
+  await expect(customer).toBeFocused()
   const options = page.getByRole('listbox')
+  await expect(options).toBeHidden()
+  await customer.click()
   await expect(options).toBeVisible()
   expect(
     (
@@ -146,6 +149,11 @@ test('a draft invoice, with no number yet, opens from its id', async () => {
   await expect(chosen).toContainText((await customer.inputValue()).trim())
   await options.hover({ position: { x: 1, y: 1 } })
   await expect(chosen).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await customer.press('Escape')
+  await expect(options).toBeHidden()
+  // Deleting opens it too (the value is put back with Escape).
+  await customer.press('Backspace')
+  await expect(options).toBeVisible()
   await customer.press('Escape')
   await expect(options).toBeHidden()
   // The draft's first field has the focus, and a combobox keeps Esc: close it by its button.
