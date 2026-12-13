@@ -205,6 +205,11 @@ function MenuBar({
   const t = useText()
   // The open menu: they open one at a time, and the command bar closes it as it opens.
   const [openMenu, setOpenMenu] = useState<string | null>(null)
+  // The menu opened (or kept open) by a click or the keyboard: it alone takes the focus,
+  // and gives it back as it closes. One opened by the pointer passing over leaves the
+  // focus where it is, so typing in a field goes on in the field.
+  const [clickedMenu, setClickedMenu] = useState<string | null>(null)
+  const clicking = useRef<string | null>(null)
   const [hoverWas, setHoverWas] = useState(hoverOpens)
   if (hoverWas !== hoverOpens) {
     setHoverWas(hoverOpens)
@@ -248,12 +253,28 @@ function MenuBar({
       withinPortal={false}
       trigger={hoverOpens ? 'click-hover' : 'click'}
       opened={openMenu === id}
-      onChange={(open) => setOpenMenu((current) => (open ? id : current === id ? null : current))}
+      onChange={(open) => {
+        setOpenMenu((current) => (open ? id : current === id ? null : current))
+        // Decided as it opens (a click comes before its delayed opening); left as is
+        // when it closes, so the focus goes back.
+        if (open) setClickedMenu(clicking.current === id ? id : null)
+        clicking.current = null
+      }}
+      trapFocus={clickedMenu === id}
+      returnFocus={clickedMenu === id}
       openDelay={60}
       closeDelay={150}
     >
       <Menu.Target>
-        <UnstyledButton className={classes.menuButton} data-active={active || undefined}>
+        <UnstyledButton
+          className={classes.menuButton}
+          data-active={active || undefined}
+          // Enter and Space click it too.
+          onClick={() => {
+            clicking.current = id
+            setClickedMenu(id)
+          }}
+        >
           {label}
         </UnstyledButton>
       </Menu.Target>

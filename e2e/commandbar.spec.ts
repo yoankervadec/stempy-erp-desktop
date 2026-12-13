@@ -146,3 +146,29 @@ test('hovering the menu bar while it is open opens no menu, and its keys stay in
   await page.keyboard.press('Escape')
   await expect(palette(page)).toBeHidden()
 })
+
+test('a menu opened by hovering leaves the focus in the field; one opened by a click takes it', async () => {
+  await goTo(page, 'Customers')
+  const search = page.getByRole('textbox', { name: 'Search', exact: true })
+  await search.click()
+  await search.pressSequentially('ab')
+  const menuButton = page.getByRole('navigation', { name: 'Menu' }).getByRole('button').nth(1)
+  await menuButton.hover()
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  await page.waitForTimeout(200)
+  const searchHasFocus = (): Promise<boolean> =>
+    search.evaluate((el) => document.activeElement === el)
+  expect(await searchHasFocus()).toBe(true)
+  await page.keyboard.type('c')
+  await expect(search).toHaveValue('abc')
+  // Clicked, the menu takes the focus (the keyboard walks it), and gives it back to the
+  // field as it closes.
+  await menuButton.click()
+  await expect
+    .poll(() => page.evaluate(() => !!document.activeElement?.closest('[role=menu]')))
+    .toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await expect.poll(searchHasFocus).toBe(true)
+  await search.fill('')
+})
