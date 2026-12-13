@@ -166,6 +166,9 @@ there, not with inline styles on a screen.
 - **Infinite scroll:** a list asks for 100 rows at a time and asks for the next 100
   as its box is scrolled near its end (`list/listQuery.ts`, `DataGrid`'s `onNearEnd`). A small loader shows under the
   rows meanwhile. A selection holds as rows are added.
+- **Back to a list** (Back, Forward) opens it as it was left: its filters, search and
+  view, the cursor's row, the scroll (`list/listPositions.ts`, per history entry, in the
+  window's memory). Opened anew (the menu, the command bar, a link) it starts at the top.
 - **Stepping through a list's records:** in a record opened over its list, Cmd+Up /
   Cmd+Down (Ctrl elsewhere) show the previous or next row's record in the same modal,
   in the list's order, filters and search, loading the next rows past the last. The
