@@ -1,3 +1,4 @@
+import { isNewWindowClick } from '../platform/hotkeys'
 import {
   ActionIcon,
   Checkbox,
@@ -98,7 +99,7 @@ function useOpenDrillDown(
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation()
-          drill.open(target, { newWindow: e.shiftKey })
+          drill.open(target, { newWindow: isNewWindowClick(e) })
         }}
       >
         <OpenIcon />

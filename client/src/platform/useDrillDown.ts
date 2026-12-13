@@ -11,7 +11,7 @@ export interface DrillDown {
   resolve: (link: Link | null | undefined, ctx: LinkContext) => LinkTarget | null
   /**
    * Opens a target: a record over what is open, a report or a list as a page.
-   * `newWindow` (Shift+click): in a window of its own.
+   * `newWindow` (Cmd+click, Ctrl+click): in a window of its own.
    */
   open: (target: LinkTarget, options?: { newWindow?: boolean }) => void
 }
@@ -27,7 +27,7 @@ export function useDrillDown(): DrillDown {
   )
   const open = useCallback<DrillDown['open']>(
     (target, options) => {
-      // A record opens over what is open (in its own window on Shift+click).
+      // A record opens over what is open (in its own window on Cmd+click).
       if (target.kind === 'record' && stack && !options?.newWindow) {
         stack.open(target.resource, target.id)
         return

@@ -1,4 +1,5 @@
 import { ActionIcon, Anchor, Loader, Text, UnstyledButton } from '@mantine/core'
+import { isNewWindowClick } from '../platform/hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { callJson } from '../api/client'
@@ -18,7 +19,7 @@ import classes from './FactBoxPane.module.css'
 type ReportTarget = Extract<LinkTarget, { kind: 'report' }>
 type ListTarget = Extract<LinkTarget, { kind: 'list' }>
 
-/** What a link to open looks like: link text, Shift+click in a window of its own. */
+/** What a link to open looks like: link text, Cmd+click (Ctrl+click) in a window of its own. */
 function Drill({
   target,
   children
@@ -31,7 +32,7 @@ function Drill({
   return (
     <UnstyledButton
       className={classes.drill}
-      onClick={(e) => drill.open(target, { newWindow: e.shiftKey })}
+      onClick={(e) => drill.open(target, { newWindow: isNewWindowClick(e) })}
     >
       {children}
     </UnstyledButton>
@@ -152,7 +153,7 @@ function ListBox({
         component="button"
         size="xs"
         mt={4}
-        onClick={(e: React.MouseEvent) => drill.open(target, { newWindow: e.shiftKey })}
+        onClick={(e: React.MouseEvent) => drill.open(target, { newWindow: isNewWindowClick(e) })}
       >
         {t('seeAll')}
       </Anchor>

@@ -61,6 +61,14 @@ const SHORTCUTS: Section<KeyRow>[] = [
       { keys: ['mod+shift+h'], label: T('Accueil', 'Home') },
       { keys: ['mod+shift+n'], label: T('Nouvelle fenêtre', 'New window') },
       {
+        keys: [MOD_CLICK],
+        literal: true,
+        label: T(
+          'Sur un lien, une page du menu : dans une nouvelle fenêtre',
+          'On a link or a menu page: in a new window'
+        )
+      },
+      {
         keys: ['mod+=', 'mod+-', 'mod+0'],
         label: T('Zoom avant, arrière, taille réelle', 'Zoom in, out, actual size')
       },

@@ -1,4 +1,5 @@
 import { Button, Group, Stack, Text, UnstyledButton } from '@mantine/core'
+import { isNewWindowClick } from '../platform/hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import { useNavigate } from '@tanstack/react-router'
@@ -234,7 +235,7 @@ export function ReportScreen({
   const openClick = (target: LinkTarget, e: React.MouseEvent): void => {
     if (e.ctrlKey || e.metaKey) return
     e.stopPropagation()
-    drill.open(target, { newWindow: e.shiftKey })
+    drill.open(target, { newWindow: isNewWindowClick(e) })
   }
 
   const columns = useMemo<ColumnDef<Row>[]>(() => {
@@ -402,7 +403,7 @@ export function ReportScreen({
                     {target ? (
                       <UnstyledButton
                         className={classes.drill}
-                        onClick={(e) => drill.open(target, { newWindow: e.shiftKey })}
+                        onClick={(e) => drill.open(target, { newWindow: isNewWindowClick(e) })}
                       >
                         {text}
                       </UnstyledButton>

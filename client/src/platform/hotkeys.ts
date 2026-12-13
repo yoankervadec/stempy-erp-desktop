@@ -3,6 +3,11 @@ import { getHotkeyHandler } from '@mantine/hooks'
 /** macOS: "mod" is Cmd and Alt is Option. */
 export const isMac = /Mac/.test(navigator.userAgent)
 
+/** Cmd+click (Ctrl+click off a Mac): a link opens in a window of its own, as in a browser. */
+export function isNewWindowClick(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
+  return isMac ? e.metaKey : e.ctrlKey
+}
+
 const NAMES: Record<string, string> = {
   mod: isMac ? 'Cmd' : 'Ctrl',
   ctrl: 'Ctrl',
