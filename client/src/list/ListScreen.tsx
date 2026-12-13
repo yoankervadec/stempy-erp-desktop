@@ -203,20 +203,10 @@ export function ListScreen({
     () => (list.data ? list.data.pages.flatMap((p) => p.data) : NO_ROWS),
     [list.data]
   )
-  // Scrolled near the end of the rows: the next chunk.
-  const end = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = end.current
-    if (!el || !hasNextPage) return
-    const observer = new IntersectionObserver(
-      (seen) => {
-        if (seen.some((x) => x.isIntersecting) && !isFetchingNextPage) void fetchNextPage()
-      },
-      { rootMargin: '400px' }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, listRows])
+  // Scrolled near the end of the rows (in the grid's own box): the next chunk.
+  const more = (): void => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }
   const titleField = resource.fields.find((f) => f.name === resource.title)
   const editor = useListEditor(resource, listRows, {
     conflict: t('conflictTitle'),
@@ -681,6 +671,8 @@ export function ListScreen({
             openFallback={(row) => openFallbackOf(row.original[resource.idField])}
             onActiveCellChange={onActiveCellChange}
             handle={grid}
+            fill
+            onNearEnd={more}
             onSelectionChange={setSelectedCount}
             onColumnMove={(id, target, side) =>
               patchLayout({ order: moveColumn(order, id, target, side) })
@@ -698,11 +690,9 @@ export function ListScreen({
           />
         </ListEditorContext.Provider>
 
-        {/* The next chunk is asked once this comes near the window's bottom. */}
-        <div ref={end} />
         {isFetchingNextPage && <Loader size="xs" mx="auto" />}
 
-        {/* The count, kept in view at the window's bottom while the rows scroll. */}
+        {/* The count, at the window's bottom below the rows' own box. */}
         <Text size="sm" c="dimmed" className={classes.footer}>
           {rows.length > 0 &&
             (total.data

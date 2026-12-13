@@ -150,10 +150,13 @@ there, not with inline styles on a screen.
   - The "Filters (n)" tool in the page header toggles the pane. Its state is shared by
     all lists and kept as a user preference (`list.filterPaneOpen`).
   - Filters stay applied while the pane is closed.
+- **A list never scrolls the window.** The page takes the window's height. The grid's
+  rows scroll in its own box, with the column headers always in view. The filter pane
+  stays put beside it and scrolls on its own when its conditions run long.
 - **Infinite scroll:** a list asks for 100 rows at a time and asks for the next 100
-  as it is scrolled near its end (`list/listQuery.ts`). A small loader shows under the
+  as its box is scrolled near its end (`list/listQuery.ts`, `DataGrid`'s `onNearEnd`). A small loader shows under the
   rows meanwhile. A selection holds as rows are added.
-- **List footer**, kept in view at the window's bottom: "Rows 1 to 300 of 1 214", the
+- **List footer**, at the window's bottom under the grid's box: "Rows 1 to 300 of 1 214", the
   rows loaded, then the total from `QUERY {path}/count` with the list's filters and
   search ("10 000+" past what the server counts), then the selection. Without the
   total (still counting, or it failed): "Rows 1 to 300".

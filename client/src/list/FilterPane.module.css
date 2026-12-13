@@ -5,6 +5,8 @@
   border-right: 1px solid var(--mantine-color-default-border);
   background-color: var(--mantine-color-body);
   padding-bottom: 8px;
+  /* Long filters scroll in the pane; the grid beside it keeps its place. */
+  overflow-y: auto;
 }
 
 .paneHeader {
