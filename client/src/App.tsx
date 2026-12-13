@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { fetchMe } from './api/me'
 import { fetchMeta } from './api/meta'
 import { SUPPORTED_API_VERSION } from './api/types'
@@ -47,6 +47,16 @@ function SignedIn(): React.JSX.Element {
     gcTime: Infinity
   })
 
+  // Another company's or language's /meta: the route loaders ran with the one before
+  // (a link that switches company navigates at once), so they run again with this one.
+  const loadedMeta = useRef(meta.data)
+  useEffect(() => {
+    if (!meta.data || meta.data === loadedMeta.current) return
+    const first = loadedMeta.current === undefined
+    loadedMeta.current = meta.data
+    if (!first) void router.invalidate()
+  }, [meta.data])
+
   const failed = meta.isError
     ? meta
     : preferences.isError
@@ -83,7 +93,15 @@ function SignedIn(): React.JSX.Element {
       <MeContext.Provider value={me.data}>
         <PreferencesContext.Provider value={preferences.data}>
           <ApplyDisplay />
-          <RouterProvider router={router} />
+          <RouterProvider
+            router={router}
+            context={{
+              meta: meta.data,
+              preferences: preferences.data,
+              companyId: info.companyId ?? 0,
+              language: meta.data.language
+            }}
+          />
         </PreferencesContext.Provider>
       </MeContext.Provider>
     </MetaContext.Provider>

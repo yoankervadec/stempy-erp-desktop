@@ -2,7 +2,7 @@
 
 The model is Microsoft Dynamics 365 Business Central / NAV: a dense, keyboard-first
 business application. The look is plain and a little retro. It is purely functional,
-with no decoration and almost no motion.
+with no decoration and very little motion.
 
 The theme lives in `client/src/theme.ts` (Mantine `createTheme`) and
 `client/src/theme.css` (the rules the theme object cannot express). Change the look
@@ -23,12 +23,20 @@ there, not with inline styles on a screen.
   - Spacing runs from 6px to 24px.
 - **Type:** the system font, with headings at weight 600 (h2 is 17px). There are no
   display sizes.
-- **No motion:**
-  - CSS transitions are off globally.
-  - Overlays (modals, menus, popovers, comboboxes, tooltips) open and close at once
-    (`duration: 0`).
-  - Collapses snap.
-  - Only loaders animate.
+- **Little motion:**
+  - CSS transitions are off globally. The few motions below are CSS keyframe
+    animations, and none of them runs with the OS's "reduce motion" setting.
+  - A record modal slides up as it opens (180ms, `record/RecordModal.module.css`).
+    Closing is instant.
+  - The filter pane slides in from the left edge and out again, and the FactBox
+    panels narrow shut and open, both in 150ms (`platform/usePresence.ts`). They move
+    only when the user shows or hides them, never as a page or a record opens.
+  - Other overlays (dialogs, menus, popovers, comboboxes, tooltips) open and close at
+    once (`duration: 0`). Collapses snap. Loaders animate.
+- **Loading:** a record or a page shows only once its data is in. Until then the page
+  before stays on screen, with the OS busy cursor (`platform/busy.ts`) and no progress
+  bar. Pages use their route's loader (`router.tsx`); a record modal waits in the
+  record stack.
 - **Grids:** these are on by default for every `Table`:
   - outer and column borders
   - striped rows
@@ -51,7 +59,8 @@ there, not with inline styles on a screen.
   - the command bar trigger in the center
   - the company and user menus
 - **Menu bar:** a 30px bar under the app header, built from `/meta.menu`.
-  - Each module is a dropdown listing its resources, then a rule, then its reports.
+  - Each module is a dropdown listing its resources, then a rule, then its reports. It
+    opens on hover (or a click, or the keyboard).
   - The module holding the open page is underlined in the accent color.
   - **Pinned** (the default): the bar always shows and the page sits below it.
   - **Unpinned:** the bar is hidden. The menu button shows it over the page, and it
@@ -105,6 +114,10 @@ there, not with inline styles on a screen.
     customer, documents).
   - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box,
     its scrollbar always shown while columns are cut.
+  - **Stacked** (a customer opened from an invoice): each record sits 16px further in
+    on every side than the one under it. A record covered by another shows only its
+    frame around it, not its title or content. One dimming lies under the bottom
+    record only.
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).
@@ -122,10 +135,13 @@ there, not with inline styles on a screen.
   - The "Filters (n)" tool in the page header toggles the pane. Its state is shared by
     all lists and kept as a user preference (`list.filterPaneOpen`).
   - Filters stay applied while the pane is closed.
-- **List footer:** "Rows 1 to 50 of 214", the total from `QUERY {path}/count` with the
-  list's filters and search ("10 000+" past what the server counts), then the selection,
-  then the page size and Previous / Next. Without the total (still counting, or it
-  failed): "Rows 1 to 50".
+- **Infinite scroll:** a list asks for 100 rows at a time and asks for the next 100
+  as it is scrolled near its end (`list/listQuery.ts`). A small loader shows under the
+  rows meanwhile. A selection holds as rows are added.
+- **List footer**, kept in view at the window's bottom: "Rows 1 to 300 of 1 214", the
+  rows loaded, then the total from `QUERY {path}/count` with the list's filters and
+  search ("10 000+" past what the server counts), then the selection. Without the
+  total (still counting, or it failed): "Rows 1 to 300".
 - **Saved views** (Business Central) sit at the top of the filter pane: "All", then the
   list's views. A view holds filters (with their display text), search and sort.
   - The active view is marked, and named in a badge beside the page title.
@@ -142,7 +158,7 @@ there, not with inline styles on a screen.
   - Drag a header to move the column; a bar marks where it lands.
   - The Columns tool lists every column in order: show or hide, move left or right
     (the keyboard's way), and "Reset columns" (also in the command bar).
-  - Order, shown columns, widths, sort and rows per page are kept per list as the user
+  - Order, shown columns, widths and sort are kept per list as the user
     preference `list.<resourceKey>`, read against `/meta`: a field the server drops is
     ignored, a new one shows in its default place.
   - Record child lists keep automatic widths.
@@ -200,8 +216,13 @@ The grid (`grid/DataGrid.tsx`) is one focusable element with a cell cursor:
 - `Home` / `End` go to the row's first or last cell; with `Ctrl`, to the first or last
   row.
 - `Enter` opens the row.
-- A click moves the cursor. A click in the first column (drawn as a link) or a double
-  click opens the row.
+- A click moves the cursor. A click on the first column's text (drawn as a link) opens
+  the row; a double click selects the cell's text.
+- `Ctrl+C` / `Cmd+C` copies the selected rows, else the cursor's row, with a header
+  row (an HTML table and tab-separated text). Text highlighted in the grid is copied
+  as text instead. "Copy cell" is in the command bar.
+- In a record (lines, child lists) a grid shows at most 8 rows, then scrolls in its own
+  box under its header.
 
 ## Edit list
 

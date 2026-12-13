@@ -31,6 +31,39 @@
   width: 300px;
 }
 
+/* Folding and unfolding (the button, platform/usePresence.ts): the panels' column
+   narrows to nothing and back. Beside the record only, not under it. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 901px) {
+  .pane[data-anim] {
+    overflow: hidden;
+  }
+
+  /* The panels keep their width while the column narrows: cut, not rewrapped. */
+  .pane[data-anim] > * {
+    min-width: 300px;
+  }
+
+  .pane[data-anim='enter'] {
+    animation: factboxes-in 150ms ease-out;
+  }
+
+  .pane[data-anim='exit'] {
+    animation: factboxes-out 150ms ease-in forwards;
+  }
+}
+
+@keyframes factboxes-in {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes factboxes-out {
+  to {
+    width: 0;
+  }
+}
+
 /* Narrow: the pane goes under the record (RecordView.module.css), ruled off above. */
 @media (max-width: 900px) {
   .side {

@@ -12,6 +12,7 @@ import { useDrillDown } from '../platform/useDrillDown'
 import { useText } from '../platform/useText'
 import { figureText } from '../report/figures'
 import { ErrorAlert } from '../shell/ErrorAlert'
+import { usePresence } from '../platform/usePresence'
 import classes from './FactBoxPane.module.css'
 
 type ReportTarget = Extract<LinkTarget, { kind: 'report' }>
@@ -175,6 +176,8 @@ export function FactBoxPane({
   const drill = useDrillDown()
   // Collapsed or not: the user's, the same for every record.
   const [collapsed, setCollapsed] = usePreference('record.factBoxesCollapsed', false, isBoolean)
+  // The panels slide open and shut as the button folds them (not as the record opens).
+  const panels = usePresence(!collapsed)
   const stickyRef = useRef<HTMLDivElement>(null)
   const top = useStickyTop(stickyRef)
   const boxes = (resource.layout.factboxes ?? [])
@@ -199,8 +202,12 @@ export function FactBoxPane({
             <PaneIcon collapsed={collapsed} />
           </ActionIcon>
         </div>
-        {!collapsed && (
-          <div className={classes.pane}>
+        {panels.mounted && (
+          <div
+            className={classes.pane}
+            data-anim={panels.anim}
+            onAnimationEnd={(e) => e.target === e.currentTarget && panels.done()}
+          >
             {boxes.map(({ box, target }) => (
               <section key={box.name} className={classes.box}>
                 <Text className={classes.title}>{box.label}</Text>

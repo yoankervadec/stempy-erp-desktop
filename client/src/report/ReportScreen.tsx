@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
-import { ApiError, callJson } from '../api/client'
+import { ApiError } from '../api/client'
 import type { MetaParam, MetaReport, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { lookupWhere, withParam } from '../fields/paramLookup'
@@ -11,7 +11,7 @@ import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type GridHandle } from '../grid/DataGrid'
 import { gridCommands } from '../grid/gridCommands'
 import { alignOf, formatValue, type Formattable } from '../platform/format'
-import { REPORT_FORM_ONLY, valueAt as at, type LinkTarget } from '../platform/drillDown'
+import { valueAt as at, type LinkTarget } from '../platform/drillDown'
 import { useWorkDate } from '../platform/me'
 import { reportPageId } from '../platform/menu'
 import { useDrillDown } from '../platform/useDrillDown'
@@ -24,6 +24,7 @@ import { toInput, toWire } from '../record/values'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import { Page } from '../shell/Page'
 import { PresetsBar, type PresetsControl } from './PresetsBar'
+import { reportAsked, reportQueryOptions, reportRunsFromUrl, type ReportQuery } from './reportQuery'
 import {
   EMPTY_PRESETS,
   isReportPresets,
@@ -42,8 +43,7 @@ import classes from './ReportScreen.module.css'
  */
 const pickedPresets = new Map<string, string | null>()
 
-/** The parameters as the URL and the server carry them: text by name. */
-export type ReportQuery = Record<string, string>
+export type { ReportQuery }
 
 const NO_ROWS: Row[] = []
 /** Indentation per chart level. */
@@ -111,16 +111,11 @@ export function ReportScreen({
   )
 
   // The run shown: this report's parameters from the URL (other keys are ignored).
-  const asked = useMemo(() => {
-    const q: ReportQuery = {}
-    for (const p of report.params) if (search[p.name] !== undefined) q[p.name] = search[p.name]
-    return q
-  }, [report, search])
+  const asked = useMemo(() => reportAsked(report, search), [report, search])
   // Run with every parameter left empty: nothing in the URL says so.
   const [ranEmpty, setRanEmpty] = useState(false)
   // A link that left a required parameter empty fills the form without running it.
-  const formOnly = search[REPORT_FORM_ONLY] !== undefined
-  const ran = report.params.length === 0 || (Object.keys(asked).length > 0 && !formOnly) || ranEmpty
+  const ran = reportRunsFromUrl(report, asked, search) || ranEmpty
 
   // The form starts from the run shown, else from the last one used; a parameter the
   // server marks "default": "workDate" starts at the work date then, not at its last value.
@@ -197,12 +192,7 @@ export function ReportScreen({
     }
   }
 
-  const answer = useQuery({
-    queryKey: ['report', report.key, asked],
-    queryFn: () =>
-      callJson<Record<string, unknown>>({ method: 'GET', path: report.path, query: asked }),
-    enabled: ran
-  })
+  const answer = useQuery({ ...reportQueryOptions(report, asked), enabled: ran })
 
   const run = (): void => {
     const next = toQuery(report.params, values)

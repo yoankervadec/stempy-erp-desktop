@@ -8,6 +8,8 @@ import {
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { isMac } from '../platform/hotkeys'
 import { copyOneCell, copyTable, type CopyCell, type CopyTable } from './clipboard'
+import { selectionHolds } from './selection'
+import { useRowsMaxHeight } from './useRowsMaxHeight'
 import classes from './DataGrid.module.css'
 
 declare module '@tanstack/react-table' {
@@ -182,8 +184,9 @@ export interface DataGridProps<T> {
   emptyText: string
   sortHint?: string
   /**
-   * Opens a row: Enter, a double click, or a click in the first column (drawn as a
-   * link, as in Business Central). A click elsewhere only moves to the cell.
+   * Opens a row: Enter, or a click on the first column's text (drawn as a link, as in
+   * Business Central). A click elsewhere only moves to the cell; a double click
+   * selects the cell's text.
    */
   onRowOpen?: (row: TableRow<T>) => void
   /** With onRowOpen: whether this row opens (a report's heading may not); default all. */
@@ -209,11 +212,13 @@ export interface DataGridProps<T> {
   handle?: Ref<GridHandle>
   /** Told how many rows are selected. */
   onSelectionChange?: (count: number) => void
+  /** At most this many rows in view, then the grid scrolls in its own box (in a modal). */
+  maxRows?: number
 }
 
 interface Selection {
-  /** The rows it was made on: another page or another filter drops it. */
-  rowsKey: string
+  /** The rows it was made on: another filter or sort drops it, more rows appended do not. */
+  rowIds: readonly string[]
   ids: ReadonlySet<string>
   /** Where Shift+arrow and Shift+click ranges start. */
   anchor: number
@@ -238,7 +243,8 @@ const PAGE = 10
  * Rows are selected with Shift (arrows, Page Up / Down, Ctrl+Home / End, click),
  * Ctrl / Cmd+click and Ctrl / Cmd+A. Ctrl / Cmd+C copies the selected rows, with
  * their header, as an HTML table and as tab-separated text; with no selection,
- * the cell the cursor is on. Esc drops the selection.
+ * the row the cursor is on. Text the user highlighted in the grid (a double click
+ * selects a cell's) is copied as text instead. Esc drops the selection.
  */
 export function DataGrid<T>({
   table,
@@ -253,13 +259,16 @@ export function DataGrid<T>({
   onColumnMove,
   rowEmphasis,
   handle,
-  onSelectionChange
+  onSelectionChange,
+  maxRows
 }: DataGridProps<T>): React.JSX.Element {
   const onRowOpen = editing ? undefined : openRow
   const rows = table.getRowModel().rows
   const columns = table.getVisibleLeafColumns()
   const multiSort = table.getState().sorting.length > 1
   const body = useRef<HTMLTableSectionElement>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
+  const maxHeight = useRowsMaxHeight(tableRef, maxRows)
   const [cursor, setCursor] = useState({ row: 0, col: 0 })
   const [dragging, setDragging] = useState<string | null>(null)
   const [drop, setDrop] = useState<{ id: string; side: DropSide } | null>(null)
@@ -276,9 +285,9 @@ export function DataGrid<T>({
   const activeRow = rows[row]
   const activeColumn = columns[col]
 
-  const rowsKey = rows.map((r) => r.id).join('\u0000')
+  const rowIds = rows.map((r) => r.id)
   const [selection, setSelection] = useState<Selection | null>(null)
-  const selected = selection?.rowsKey === rowsKey ? selection.ids : NO_IDS
+  const selected = selection && selectionHolds(selection.rowIds, rowIds) ? selection.ids : NO_IDS
   const anchor = selected.size > 0 && selection ? selection.anchor : row
 
   useEffect(() => {
@@ -287,7 +296,7 @@ export function DataGrid<T>({
 
   const selectRange = (from: number, to: number): void => {
     const [a, b] = from <= to ? [from, to] : [to, from]
-    setSelection({ rowsKey, ids: new Set(rows.slice(a, b + 1).map((r) => r.id)), anchor: from })
+    setSelection({ rowIds, ids: new Set(rows.slice(a, b + 1).map((r) => r.id)), anchor: from })
   }
   const toggleRow = (index: number): void => {
     const ids = new Set(selected)
@@ -296,7 +305,7 @@ export function DataGrid<T>({
     const id = rows[index].id
     if (ids.has(id)) ids.delete(id)
     else ids.add(id)
-    setSelection({ rowsKey, ids, anchor: index })
+    setSelection({ rowIds, ids, anchor: index })
   }
   const clearSelection = (): void => {
     if (selected.size > 0) setSelection(null)
@@ -368,8 +377,12 @@ export function DataGrid<T>({
     if (!field && mod && !e.altKey && !e.shiftKey) {
       const key = e.key.toLowerCase()
       if (key === 'c') {
+        // Text highlighted in the grid: the native copy takes it (the Edit menu's Copy).
+        const text = window.getSelection()
+        const table = e.currentTarget as HTMLElement
+        if (text && !text.isCollapsed && text.anchorNode && table.contains(text.anchorNode)) return
         e.preventDefault()
-        void (selected.size > 0 ? copyRows() : copyCell())
+        void copyRows()
         return
       }
       if (key === 'a') {
@@ -448,16 +461,31 @@ export function DataGrid<T>({
     setCursor({ row: ri, col: ci })
   }
 
+  /** A double click in view mode selects the whole cell's text (the browser takes one word). */
+  const onCellDoubleClick = (e: React.MouseEvent<HTMLElement>): void => {
+    if (editing || e.shiftKey || e.ctrlKey || e.metaKey) return
+    const text = window.getSelection()
+    if (!text) return
+    const range = document.createRange()
+    range.selectNodeContents(e.currentTarget)
+    text.removeAllRanges()
+    text.addRange(range)
+  }
+
   return (
     <Box pos="relative">
       <LoadingOverlay visible={!!loading} />
       <Table.ScrollContainer
         minWidth={fixed ? table.getTotalSize() : columns.length * 120}
+        maxHeight={maxHeight}
         // The sideways scrollbar shows whenever columns are cut, not only on hover.
         scrollAreaProps={{ type: 'auto' }}
       >
         <Table
+          ref={tableRef}
           stickyHeader
+          // In its own scrolling box: the header sticks to the box's top, not the page's.
+          stickyHeaderOffset={maxHeight !== undefined ? 0 : undefined}
           className={classes.grid}
           style={
             fixed
@@ -509,7 +537,6 @@ export function DataGrid<T>({
                 data-emphasis={rowEmphasis?.(r) || undefined}
                 aria-selected={selected.size > 0 ? selected.has(r.id) : undefined}
                 data-state={editing ? rowState?.(r) : undefined}
-                onDoubleClick={onRowOpen ? () => onRowOpen(r) : undefined}
               >
                 {r.getVisibleCells().map((cell, ci) => {
                   const opens = !!onRowOpen && ci === 0 && (canOpenRow?.(r) ?? true)
@@ -520,6 +547,7 @@ export function DataGrid<T>({
                       data-col={ci}
                       data-active={(ri === row && ci === col) || undefined}
                       onMouseDown={(e) => onCellMouseDown(e, ri, ci)}
+                      onDoubleClick={onCellDoubleClick}
                       // Tab into a cell's input moves the cursor there.
                       onFocus={() => (ri !== row || ci !== col) && setCursor({ row: ri, col: ci })}
                       style={{ textAlign: cell.column.columnDef.meta?.align ?? 'left' }}

@@ -16,6 +16,8 @@ interface Entry {
   onCreated?: (id: Id) => void
   /** What had the focus when it opened: it gets it back when the record closes. */
   opener: Element | null
+  /** Read and showing (until then, its modal waits and the cursor is busy). */
+  shown: boolean
 }
 
 let nextKey = 0
@@ -36,17 +38,24 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
     () => ({
       open: (resourceKey, id, options) => {
         const key = ++nextKey
-        setEntries((e) => [
-          ...e,
-          {
-            key,
-            resourceKey,
-            id,
-            onClose: options?.onClose,
-            onCreated: options?.onCreated,
-            opener: document.activeElement
-          }
-        ])
+        const opener = document.activeElement
+        setEntries((e) =>
+          // The same record asked again while it loads (a second click): once is enough.
+          e.some((x) => !x.shown && x.resourceKey === resourceKey && x.id === id && id !== null)
+            ? e
+            : [
+                ...e,
+                {
+                  key,
+                  resourceKey,
+                  id,
+                  onClose: options?.onClose,
+                  onCreated: options?.onCreated,
+                  opener,
+                  shown: false
+                }
+              ]
+        )
         return key
       },
       remove: (key) => setEntries((e) => e.filter((x) => x.key !== key))
@@ -56,7 +65,7 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
   return (
     <RecordStackContext.Provider value={api}>
       {children}
-      {entries.map((entry) => {
+      {entries.map((entry, depth) => {
         const resource = meta.resources.find((r) => r.key === entry.resourceKey)
         if (!resource) return null
         const close = (): void => {
@@ -91,6 +100,12 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
               }}
               onClose={close}
               opener={entry.opener}
+              depth={depth}
+              // A record shown over it: only this one's frame shows, around that one.
+              covered={entries.slice(depth + 1).some((x) => x.shown)}
+              onShown={() =>
+                setEntries((e) => e.map((x) => (x.key === entry.key ? { ...x, shown: true } : x)))
+              }
             />
           </ErrorBoundary>
         )

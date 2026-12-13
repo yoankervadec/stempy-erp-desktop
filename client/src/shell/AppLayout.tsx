@@ -1,7 +1,7 @@
 import { AppShell, Button, Group, Menu, UnstyledButton } from '@mantine/core'
 import { useClickOutside, useHotkeys } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
-import { Outlet, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { Outlet, useLocation, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { useContext, useEffect, useRef, useState } from 'react'
 import {
   CommandContext,
@@ -12,6 +12,7 @@ import {
 } from '../platform/commands'
 import type { LanguageChoice, MenuCommand } from '../../../src/shared/bridge'
 import { BACK_HOTKEY, FORWARD_HOTKEY, historyStep, isEditable } from '../platform/hotkeys'
+import { useBusy } from '../platform/busy'
 import { isAnyModalOpen } from '../platform/modalStack'
 import { useHiddenNotices } from '../platform/notices'
 import { useDisplay } from '../platform/display'
@@ -231,8 +232,16 @@ function MenuBar({
     body: React.ReactNode
   ): React.JSX.Element => (
     // Not portaled: an unpinned bar closes on a click outside it, and its
-    // dropdowns must count as inside.
-    <Menu key={id} position="bottom-start" offset={0} withinPortal={false}>
+    // dropdowns must count as inside. Opens on hover; a click and the keyboard still work.
+    <Menu
+      key={id}
+      position="bottom-start"
+      offset={0}
+      withinPortal={false}
+      trigger="click-hover"
+      openDelay={60}
+      closeDelay={150}
+    >
       <Menu.Target>
         <UnstyledButton className={classes.menuButton} data-active={active || undefined}>
           {label}
@@ -351,6 +360,8 @@ function TableWindowHotkeys(): null {
 
 export function AppLayout(): React.JSX.Element {
   useDiagnosticsContext()
+  // A page's loader is asking for its data: the page before stays, the cursor is busy.
+  useBusy(useRouterState({ select: (s) => s.isLoading }))
   return (
     <>
       {isTableWindow ? <TableWindowLayout /> : <MainLayout />}

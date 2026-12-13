@@ -43,3 +43,10 @@
 .remove :global(.mantine-ActionIcon-root) {
   margin-inline: auto;
 }
+
+/* Totals stay in view under the lines when they scroll in their own box. */
+.lines tfoot td {
+  position: sticky;
+  bottom: 0;
+  background-color: var(--mantine-color-body);
+}

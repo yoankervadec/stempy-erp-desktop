@@ -33,6 +33,8 @@
   flex: 1;
   display: flex;
   min-height: 0;
+  /* A side pane sliding in from the edge (lists' filter pane) is cut there. */
+  overflow-x: clip;
 }
 
 /* Flat action bar buttons: text until hovered, then a plain border. */

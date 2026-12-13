@@ -1,7 +1,7 @@
 # User preferences API
 
 The desktop client keeps each user's layout choices: list columns (order, width, shown or
-hidden), sort, page size, saved filter views, menu choices, the menu bar pinned or not.
+hidden), sort, saved filter views, menu choices, the menu bar pinned or not.
 They should follow the user from one machine to another, so the server stores them.
 
 The server does not need to understand them. Each one is a JSON value under a key
@@ -31,7 +31,7 @@ All the user's preferences.
 {
   "items": [
     { "key": "shell.menuPinned", "value": false, "updatedAt": "2026-11-27T18:04:11Z" },
-    { "key": "list.product", "value": { "columns": [ ... ], "pageSize": 50 }, "updatedAt": "..." }
+    { "key": "list.product", "value": { "columns": [ ... ] }, "updatedAt": "..." }
   ]
 }
 ```
@@ -45,7 +45,7 @@ Creates or replaces one preference.
 
 ```json
 PUT /auth/me/preferences/list.product
-{ "value": { "columns": [ ... ], "pageSize": 50 } }
+{ "value": { "columns": [ ... ] } }
 
 200
 { "key": "list.product", "value": { ... }, "updatedAt": "2026-11-27T18:04:11Z" }
@@ -86,7 +86,7 @@ The client owns the key names. They are listed here only so a stored row can be 
 |---|---|
 | `shell.menuPinned` | `boolean`, the menu bar always visible |
 | `list.filterPaneOpen` | `boolean`, the filter pane open on every list |
-| `list.<resourceKey>` | `{ order?: string[], visible?: {name: boolean}, widths?: {name: px}, sort?: [{field, dir}], pageSize?: number }` |
+| `list.<resourceKey>` | `{ order?: string[], visible?: {name: boolean}, widths?: {name: px}, sort?: [{field, dir}] }` |
 | `views.<resourceKey>@<companyId>` | `{ views: [{ id, name, filters: [{ field, choice, value?, display }], search?, sort? }], last?: id }`: the list's saved views in one company (filter values can name its records); `last` is the one the list opens on |
 | `menu` | `{ hidden?: string[], order?: string[], favourites?: string[] }`: page ids (`r:<resourceKey>`, `report:<reportKey>`) and module ids (`m:<module>`) hidden from the menu bar, module names in the user's order, favourite page ids in order |
 

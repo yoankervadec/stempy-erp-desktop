@@ -22,13 +22,10 @@ export interface ListLayout {
   widths?: Record<string, number>
   /** Sort keys; [] means the resource's default sort. */
   sort?: { field: string; dir: 'asc' | 'desc' }[]
-  pageSize?: number
 }
 
 export const EMPTY_LAYOUT: ListLayout = {}
 
-export const PAGE_SIZES = [25, 50, 100, 200]
-export const DEFAULT_PAGE_SIZE = 50
 export const MIN_WIDTH = 40
 export const MAX_WIDTH = 800
 
@@ -108,10 +105,6 @@ export function resolveSorting(resource: MetaResource, saved: unknown): SortingS
         isRecord(s) && typeof s.field === 'string' && sortable.has(s.field)
     )
     .map((s) => ({ id: s.field, desc: s.dir === 'desc' }))
-}
-
-export function resolvePageSize(saved: unknown): number {
-  return typeof saved === 'number' && PAGE_SIZES.includes(saved) ? saved : DEFAULT_PAGE_SIZE
 }
 
 /** A column's width before the user changes it: from its type, and the header's length. */
