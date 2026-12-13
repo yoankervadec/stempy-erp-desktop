@@ -2,7 +2,7 @@
 
 The model is Microsoft Dynamics 365 Business Central / NAV: a dense, keyboard-first
 business application. The look is plain and a little retro. It is purely functional,
-with no decoration and almost no motion.
+with no decoration and very little motion.
 
 The theme lives in `client/src/theme.ts` (Mantine `createTheme`) and
 `client/src/theme.css` (the rules the theme object cannot express). Change the look
@@ -23,12 +23,20 @@ there, not with inline styles on a screen.
   - Spacing runs from 6px to 24px.
 - **Type:** the system font, with headings at weight 600 (h2 is 17px). There are no
   display sizes.
-- **No motion:**
-  - CSS transitions are off globally.
-  - Overlays (modals, menus, popovers, comboboxes, tooltips) open and close at once
-    (`duration: 0`).
-  - Collapses snap.
-  - Only loaders animate.
+- **Little motion:**
+  - CSS transitions are off globally. The few motions below are CSS keyframe
+    animations, and none of them runs with the OS's "reduce motion" setting.
+  - A record modal slides up as it opens (180ms, `record/RecordModal.module.css`).
+    Closing is instant.
+  - The filter pane slides in from the left edge and out again, and the FactBox
+    panels narrow shut and open, both in 150ms (`platform/usePresence.ts`). They move
+    only when the user shows or hides them, never as a page or a record opens.
+  - Other overlays (dialogs, menus, popovers, comboboxes, tooltips) open and close at
+    once (`duration: 0`). Collapses snap. Loaders animate.
+- **Loading:** a record or a page shows only once its data is in. Until then the page
+  before stays on screen, with the OS busy cursor (`platform/busy.ts`) and no progress
+  bar. Pages use their route's loader (`router.tsx`); a record modal waits in the
+  record stack.
 - **Grids:** these are on by default for every `Table`:
   - outer and column borders
   - striped rows
@@ -106,6 +114,10 @@ there, not with inline styles on a screen.
     customer, documents).
   - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box,
     its scrollbar always shown while columns are cut.
+  - **Stacked** (a customer opened from an invoice): each record sits 16px further in
+    on every side than the one under it. A record covered by another shows only its
+    frame around it, not its title or content. One dimming lies under the bottom
+    record only.
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).

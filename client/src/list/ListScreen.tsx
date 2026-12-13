@@ -30,6 +30,7 @@ import { isBoolean, usePreference } from '../platform/preferences'
 import { useSessionInfo } from '../platform/session'
 import { useExport } from '../platform/useExport'
 import { useUnsavedGuard } from '../platform/unsaved'
+import { usePresence } from '../platform/usePresence'
 import { useText } from '../platform/useText'
 import { ErrorAlert } from '../shell/ErrorAlert'
 import { Page, type ActionGroups } from '../shell/Page'
@@ -152,6 +153,8 @@ export function ListScreen({
   // Shared by every list.
   const [paneOpen, setPaneOpen] = usePreference('list.filterPaneOpen', true, isBoolean)
   const canFilter = filterableFields(resource).length > 0
+  // The pane slides in and out as it is shown or hidden (not as the list opens).
+  const pane = usePresence(canFilter && paneOpen)
   const [activeCell, setActiveCell] = useState<ActiveCell<Row> | null>(null)
   const grid = useRef<GridHandle>(null)
   const [selectedCount, setSelectedCount] = useState(0)
@@ -601,14 +604,20 @@ export function ListScreen({
       ]}
       flush
     >
-      {canFilter && paneOpen && (
-        <FilterPane
-          resource={resource}
-          filters={filters}
-          onChange={setFilters}
-          onClose={() => setPaneOpen(false)}
-          views={viewsControl}
-        />
+      {pane.mounted && (
+        <div
+          className={classes.paneSlot}
+          data-anim={pane.anim}
+          onAnimationEnd={(e) => e.target === e.currentTarget && pane.done()}
+        >
+          <FilterPane
+            resource={resource}
+            filters={filters}
+            onChange={setFilters}
+            onClose={() => setPaneOpen(false)}
+            views={viewsControl}
+          />
+        </div>
       )}
       <Stack gap="sm" className={classes.content}>
         {planned.error && (
