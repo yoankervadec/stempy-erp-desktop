@@ -240,18 +240,19 @@ Mantine's notation, and it is shown in the command bar and on hover.
 - Keys are matched on physical keys. `mod` is Cmd on a Mac and Ctrl elsewhere, and Alt is
   shown as Option on a Mac.
 
-| Key                                            | Command                                          | Where        |
-| ---------------------------------------------- | ------------------------------------------------ | ------------ |
-| `Alt+Q`, `Ctrl+K` / `Cmd+K`                    | command bar                                      | everywhere   |
-| `Ctrl+N` / `Cmd+N`                             | new                                              | list         |
-| `F5`                                           | refresh                                          | list, record |
-| `Shift+F3`                                     | show or hide the filter pane                     | list         |
-| `Alt+F3`                                       | filter on the value of the cell the cursor is on | list         |
-| `Ctrl+S` / `Cmd+S`                             | save                                             | record       |
-| `Ctrl+Delete` / `Cmd+Backspace`                | delete (asks first)                              | record       |
-| `Ctrl+Up` / `Cmd+Up`, `Ctrl+Down` / `Cmd+Down` | previous / next record of the list               | record       |
-| `Ctrl+E`                                       | edit list (step 6)                               | list         |
-| `Esc`                                          | close the command bar, a dialog or a modal       | everywhere   |
+| Key                                            | Command                                                       | Where        |
+| ---------------------------------------------- | ------------------------------------------------------------- | ------------ |
+| `Alt+Q`, `Ctrl+K` / `Cmd+K`                    | command bar                                                   | everywhere   |
+| `Ctrl+N` / `Cmd+N`                             | new                                                           | list         |
+| `F5`                                           | refresh                                                       | list, record |
+| `Shift+F3`                                     | show or hide the filter pane                                  | list         |
+| `Alt+F3`                                       | filter on the value of the cell the cursor is on              | list         |
+| `Ctrl+S` / `Cmd+S`                             | save                                                          | record       |
+| `Ctrl+Delete` / `Cmd+Backspace`                | delete (asks first)                                           | record       |
+| `Ctrl+Up` / `Cmd+Up`, `Ctrl+Down` / `Cmd+Down` | previous / next record of the list                            | record       |
+| `Ctrl+E`                                       | edit list (step 6)                                            | list         |
+| `Esc`                                          | close the command bar, a dialog or a modal                    | everywhere   |
+| `Ctrl+W` / `Cmd+W`                             | close the command bar, else the front record, else the window | everywhere   |
 
 On a Mac, `Cmd+Backspace` is ignored while you type in a field, where it deletes text.
 

@@ -16,6 +16,7 @@ import { HELP_EVENT, openHelp, type HelpSheet } from '../platform/help'
 import { useLanguage } from '../platform/meta'
 import { useText } from '../platform/useText'
 import classes from './HelpSheets.module.css'
+import { useIsTopModal } from '../platform/modalStack'
 
 /**
  * The two cheatsheets: keyboard shortcuts, and the syntax of typed filters. Opened
@@ -79,7 +80,17 @@ const SHORTCUTS: Section<KeyRow>[] = [
           'Paste a Stempy link (outside a field): opens it'
         )
       },
-      { keys: ['escape'], label: T('Fermer la fiche au premier plan', 'Close the record in front') }
+      {
+        keys: ['escape'],
+        label: T('Fermer la fiche au premier plan', 'Close the record in front')
+      },
+      {
+        keys: ['mod+w'],
+        label: T(
+          'Fermer la fiche au premier plan, sinon la fenêtre',
+          'Close the record in front, else the window'
+        )
+      }
     ]
   },
   {
@@ -429,6 +440,8 @@ export function HelpSheets(): React.JSX.Element {
   const commands = useContext(CommandContext)
   const [sheet, setSheet] = useState<HelpSheet | null>(null)
   const [page, setPage] = useState<Command[]>([])
+  // One of the modals: Escape and File > Close (Cmd+W) close it alone, not a record under it.
+  const top = useIsTopModal(sheet !== null)
   // Inside fields too; the physical key, wherever a layout puts "/". The page
   // handling it keeps the menu's accelerator from running it a second time.
   useHotkeys([['mod+/', () => openHelp('shortcuts'), { usePhysicalKeys: true }]], [])
@@ -446,6 +459,7 @@ export function HelpSheets(): React.JSX.Element {
     <Modal
       opened={sheet !== null}
       onClose={() => setSheet(null)}
+      closeOnEscape={top}
       title={
         <Text fw={600} size="lg">
           {sheet === 'filters' ? t('filterHelp') : t('keyboardShortcuts')}

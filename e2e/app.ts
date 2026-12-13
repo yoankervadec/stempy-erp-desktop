@@ -70,11 +70,14 @@ export async function launch(
   return { app, page }
 }
 
-/** Opens a page through the command bar, as a user would. */
+/**
+ * Opens a page through the command bar, as a user would: its Go to entry, whatever
+ * the bar remembers having run for that text (a recent run of it, say).
+ */
 export async function goTo(page: Page, label: string): Promise<void> {
   await page.keyboard.press(`${MOD}+k`)
   await page.keyboard.insertText(label)
-  await page.keyboard.press('Enter')
+  await page.locator('[role=option][data-command^="page:"]', { hasText: label }).first().click()
   await page.locator('h1', { hasText: label }).waitFor()
 }
 

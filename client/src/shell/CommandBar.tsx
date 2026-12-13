@@ -15,6 +15,7 @@ import { useLocation, useRouter } from '@tanstack/react-router'
 import { useMeta } from '../platform/meta'
 import { isFocusLost } from '../platform/focus'
 import { openModalCount } from '../platform/modalStack'
+import { reportCommandBar } from '../platform/closeFront'
 import { commandBarShard } from '../platform/scrollShards'
 import { formatHotkey } from '../platform/hotkeys'
 import { useText } from '../platform/useText'
@@ -107,6 +108,18 @@ function Palette({
   // after this opened: keys landing outside the input still belong to the bar. The
   // input takes the focus back; the bar's own keys act at once.
   const keys = useRef<(e: KeyboardEvent) => boolean>(() => false)
+  // Just opened, the focus is the bar's: a menu closing as it opens hands it back to its
+  // button a moment later, which takes it back here.
+  useEffect(() => {
+    const until = Date.now() + 500
+    const onFocus = (e: FocusEvent): void => {
+      const bar = input.current?.parentElement
+      if (Date.now() > until || !bar || bar.contains(e.target as Node)) return
+      input.current?.focus()
+    }
+    document.addEventListener('focusin', onFocus, true)
+    return () => document.removeEventListener('focusin', onFocus, true)
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.target === input.current) return
@@ -197,6 +210,7 @@ function Palette({
                   aria-selected={i === current}
                   aria-disabled={c.disabled || undefined}
                   data-index={i}
+                  data-command={c.id}
                   className={classes.item}
                   onMouseMove={() => i !== current && setActive(i)}
                   onClick={() => run(c)}
@@ -279,7 +293,11 @@ export function CommandBar({
   }
 
   const isOpen = sections !== null
-  useEffect(() => onOpenChange?.(isOpen), [isOpen, onOpenChange])
+  useEffect(() => {
+    onOpenChange?.(isOpen)
+    reportCommandBar(isOpen ? () => setSections(null) : null)
+    return () => reportCommandBar(null)
+  }, [isOpen, onOpenChange])
 
   // The page's shortcuts; not while the bar itself is open.
   useCommandHotkeys(sections === null)

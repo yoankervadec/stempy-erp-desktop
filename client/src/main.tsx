@@ -16,9 +16,13 @@ import { systemLanguage, text } from './platform/i18n'
 import { isMac } from './platform/hotkeys'
 import { logRenderError } from './platform/diagnostics'
 import { CrashPanel, ErrorBoundary } from './shell/ErrorBoundary'
+import { installCloseFront } from './platform/closeFront'
 
 /** Outside the session, /meta's language is not known: the system's. */
 const reloadLabel = (): string => text(systemLanguage(), 'reloadWindow')
+
+// File > Close (Cmd+W): the front record, dialog or command bar first, then the window.
+installCloseFront()
 
 // The title bar's layout differs: traffic lights on the left (macOS), buttons on the right.
 document.documentElement.dataset.platform = isMac ? 'mac' : 'other'

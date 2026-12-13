@@ -261,6 +261,8 @@ export type MenuCommand =
   | 'filterSyntax'
   /** Help > Copy Diagnostics was done by the main process: say so. */
   | 'diagnosticsCopied'
+  /** File > Close (Cmd+W) over a record, dialog or the command bar: close the front one. */
+  | 'closeFront'
   | `page:${string}`
 
 /**
@@ -348,6 +350,11 @@ export interface StempyBridge {
     open(path: string, kind: Exclude<WindowKind, 'main'>): Promise<void>
     /** A table window: kept above the other windows, or not (the user's pin). */
     setOnTop(onTop: boolean): void
+    /**
+     * Whether a record, a dialog or the command bar is open in this window: File > Close
+     * (Cmd+W) closes the front one of them, not the window.
+     */
+    setLayerOpen(open: boolean): void
   }
   /** How this window draws the app. */
   display: {
@@ -470,6 +477,7 @@ export const IPC = {
   sessionChanged: 'stempy:session:changed',
   windowOpen: 'stempy:window:open',
   windowOnTop: 'stempy:window:onTop',
+  windowLayer: 'stempy:window:layer',
   updatesGet: 'stempy:updates:get',
   updatesChanged: 'stempy:updates:changed',
   updatesCheck: 'stempy:updates:check',

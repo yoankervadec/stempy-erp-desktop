@@ -116,20 +116,26 @@ test('it matches loosely, and puts first what was run before for the same text',
   await page.keyboard.press('Escape')
 })
 
+/** The bar's input is the focused element (whether the window has the OS's focus or not). */
+const inputHasFocus = (): Promise<boolean> =>
+  page.evaluate(
+    () => document.activeElement?.getAttribute('aria-label') === 'Search pages and commands'
+  )
+
 test('hovering the menu bar while it is open opens no menu, and its keys stay in it', async () => {
   const menuButton = page.getByRole('navigation', { name: 'Menu' }).getByRole('button').nth(1)
   // A menu open on hover closes as the bar opens.
   await menuButton.hover()
   await expect(page.getByRole('menuitem').first()).toBeVisible()
   await page.keyboard.press(`${MOD}+k`)
-  await expect(input(page)).toBeFocused()
+  await expect.poll(inputHasFocus).toBe(true)
   await expect(page.getByRole('menuitem')).toHaveCount(0)
   // Hovering opens none while the bar is open.
   await page.mouse.move(0, 0)
   await menuButton.hover()
   await page.waitForTimeout(300)
   await expect(page.getByRole('menuitem')).toHaveCount(0)
-  await expect(input(page)).toBeFocused()
+  await expect.poll(inputHasFocus).toBe(true)
   await page.keyboard.press('Escape')
   await expect(palette(page)).toBeHidden()
 })
