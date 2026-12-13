@@ -252,6 +252,7 @@ Mantine's notation, and it is shown in the command bar and on hover.
 | `Ctrl+Up` / `Cmd+Up`, `Ctrl+Down` / `Cmd+Down` | previous / next record of the list                            | record       |
 | `Ctrl+E`                                       | edit list (step 6)                                            | list         |
 | `Esc`                                          | close the command bar, a dialog or a modal                    | everywhere   |
+| `Esc` in a changed field                       | put back the value it had on entry (then `Esc` closes)        | fields       |
 | `Ctrl+W` / `Cmd+W`                             | close the command bar, else the front record, else the window | everywhere   |
 
 On a Mac, `Cmd+Backspace` is ignored while you type in a field, where it deletes text.

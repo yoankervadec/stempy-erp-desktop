@@ -95,6 +95,11 @@ test('switching a new schedule to an interval swaps the timing field', async () 
   await page.getByRole('option', { name: 'At a fixed interval', exact: true }).click()
   await expect(field(page, 'interval')).toBeVisible()
   await expect(field(page, 'cronExpression')).toHaveCount(0)
+  // Escape in the changed field puts its value back first: no type, as the new
+  // schedule opened, so no timing field either.
+  await page.keyboard.press('Escape')
+  await expect(field(page, 'scheduleType').locator('input').first()).toHaveValue('')
+  await expect(field(page, 'interval')).toHaveCount(0)
   // Nothing was created (no name, no job): close and discard.
   await page.keyboard.press('Escape')
   const discard = page.getByRole('dialog', { name: 'Discard your changes?' })
