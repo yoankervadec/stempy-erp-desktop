@@ -4,6 +4,7 @@ import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-fo
 import type { LayoutCollection, MetaField, Row } from '../api/types'
 import { FieldInput } from '../fields/FieldInput'
 import { copyCellOf, copyTable } from '../grid/clipboard'
+import { useRowsMaxHeight } from '../grid/useRowsMaxHeight'
 import { alignOf, formatValue } from '../platform/format'
 import { formatHotkey, isHotkey, LINE_DELETE_HOTKEY, LINE_INSERT_HOTKEY } from '../platform/hotkeys'
 import { useLanguage, useMeta } from '../platform/meta'
@@ -39,6 +40,9 @@ interface Cell {
 }
 
 /** The cell an element is in, from the data-line / data-col of its <td>. */
+/** Lines in view before the grid scrolls in its own box. */
+const MAX_ROWS = 8
+
 function cellOf(target: EventTarget | null): Cell | null {
   const td = (target as HTMLElement | null)?.closest?.('td[data-line]') as HTMLElement | null
   if (!td) return null
@@ -93,6 +97,8 @@ export function CollectionGrid({
   const stored = (row[c.name] as Row[] | undefined) ?? []
   const canAddRemove = editable && !c.fixedRows
   const table = useRef<HTMLTableElement>(null)
+  // At most 8 lines in view: more scroll in the grid's own box, header and totals kept.
+  const maxHeight = useRowsMaxHeight(table, MAX_ROWS)
   /** The cell to focus once the lines have been drawn (after adding or removing one). */
   const pendingFocus = useRef<Cell | null>(null)
   const [notFound, setNotFound] = useState<string[]>([])
@@ -338,11 +344,14 @@ export function CollectionGrid({
       )}
       <Table.ScrollContainer
         minWidth={c.columns.length * 140}
+        maxHeight={maxHeight}
         // The sideways scrollbar shows whenever columns are cut, not only on hover.
         scrollAreaProps={{ type: 'auto' }}
       >
         <Table
           ref={table}
+          stickyHeader
+          stickyHeaderOffset={0}
           className={classes.lines}
           data-collection={c.name}
           onKeyDownCapture={onKeyDownCapture}

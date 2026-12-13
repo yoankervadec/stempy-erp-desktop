@@ -77,6 +77,7 @@ export function ChildList({
         table={table}
         loading={list.isFetching}
         emptyText={t('noRows')}
+        maxRows={8}
         onRowOpen={(r) =>
           navigate({
             to: '/r/$resourceKey/$recordId',
