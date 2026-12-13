@@ -78,3 +78,18 @@ export function isHotkey(event: KeyboardEvent, hotkey: string): boolean {
   ])(event)
   return hit
 }
+
+/**
+ * Escape from a field whose dropdown is open (a select, a picker, a calendar) is
+ * the dropdown's: it closes that first, and only the next one goes on to the form,
+ * grid or modal around it. Mantine marks such a field as its modals read it.
+ */
+export function isDropdownEscape(e: { key: string; target: EventTarget | null }): boolean {
+  if (e.key !== 'Escape' || !(e.target instanceof Element)) return false
+  // An input only: a grid marks itself too, to keep Escape for its selection.
+  return (
+    e.target.getAttribute('aria-expanded') === 'true' ||
+    (e.target instanceof HTMLInputElement &&
+      e.target.getAttribute('data-mantine-stop-propagation') === 'true')
+  )
+}

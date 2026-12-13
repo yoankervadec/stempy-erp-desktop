@@ -32,6 +32,7 @@ import {
 } from './filters'
 import { FilterValueInput, type FilterValue } from './FilterValueInput'
 import { ViewsSection, type ViewsControl } from './ViewsSection'
+import { isDropdownEscape } from '../platform/hotkeys'
 
 let nextId = 0
 const newId = (): string => `f${++nextId}`
@@ -77,7 +78,7 @@ function FilterForm({
       gap={6}
       className={classes.form}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onCancel()
+        if (e.key === 'Escape' && !isDropdownEscape(e)) onCancel()
       }}
     >
       <Select
@@ -458,7 +459,7 @@ export function FilterPane({
               value={null}
               onChange={setNewField}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') setAdding(false)
+                if (e.key === 'Escape' && !isDropdownEscape(e)) setAdding(false)
               }}
             />
           )}

@@ -8,6 +8,7 @@ import { useRowsMaxHeight } from '../grid/useRowsMaxHeight'
 import { alignOf, formatValue } from '../platform/format'
 import {
   formatHotkey,
+  isDropdownEscape,
   isHotkey,
   isMac,
   LINE_DELETE_HOTKEY,
@@ -299,7 +300,7 @@ export function CollectionGrid({
       if (filledCount > 0) selectRange(0, filledCount - 1)
       return
     }
-    if (e.key === 'Escape' && selected.size > 0) {
+    if (e.key === 'Escape' && selected.size > 0 && !isDropdownEscape(e)) {
       // Only the selection: the record stays open.
       e.preventDefault()
       e.stopPropagation()
