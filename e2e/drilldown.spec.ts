@@ -126,6 +126,22 @@ test('a draft invoice, with no number yet, opens from its id', async () => {
   await link.click()
   await expect(modals(page)).toHaveCount(1)
   await expect(modals(page).first()).toContainText('Sales invoice')
+  // A picked reference shows its number only; the options, a fixed width, also the name.
+  const customer = modals(page).first().getByRole('combobox', { name: 'Customer' })
+  await expect(customer).toHaveValue(/^\S+$/)
+  await customer.click()
+  const options = page.getByRole('listbox')
+  await expect(options).toBeVisible()
+  expect(
+    (
+      await options
+        .locator('xpath=ancestor::div[contains(@class,"mantine-Select-dropdown")]')
+        .boundingBox()
+    )?.width
+  ).toBe(360)
+  await expect(options.getByRole('option').first()).toContainText(/\S+\s+\S+/)
+  await customer.press('Escape')
+  await expect(options).toBeHidden()
   // The draft's first field has the focus, and a combobox keeps Esc: close it by its button.
   await modals(page).first().locator('.mantine-Modal-close').click()
   await expect(modals(page)).toHaveCount(0)
