@@ -6,6 +6,7 @@ import { useMemo } from 'react'
 import { queryList } from '../api/query'
 import type { Id, LayoutCollection, Row } from '../api/types'
 import { DataGrid } from '../grid/DataGrid'
+import { openFallbackOf } from '../grid/openFallback'
 import { alignOf, formatValue } from '../platform/format'
 import { useLanguage, useResource } from '../platform/meta'
 import { useText } from '../platform/useText'
@@ -49,6 +50,7 @@ export function ChildList({
     () =>
       c.columns.map((f) => ({
         id: f.name,
+        accessorFn: (row) => row[f.name],
         header: f.label,
         enableSorting: false,
         meta: { align: alignOf(f.type) },
@@ -78,6 +80,7 @@ export function ChildList({
         loading={list.isFetching}
         emptyText={t('noRows')}
         maxRows={8}
+        openFallback={(r) => openFallbackOf(r.original[child.idField])}
         onRowOpen={(r) =>
           navigate({
             to: '/r/$resourceKey/$recordId',

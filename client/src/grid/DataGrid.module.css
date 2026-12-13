@@ -108,6 +108,11 @@
   text-decoration: underline;
 }
 
+/* A link with no value of its own (a draft's number): the record's id, dimmed. */
+.opens[data-fallback] {
+  color: var(--mantine-color-dimmed);
+}
+
 /* Edit mode: inputs fill the cells, a mark at the start of each changed row. */
 .grid[data-editing] td {
   padding: 1px 2px;

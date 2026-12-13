@@ -22,6 +22,7 @@ import { useRecordStack } from '../record/recordStackContext'
 import { isTableWindow, openWindow } from '../platform/windowKind'
 import { copyCellOf } from '../grid/clipboard'
 import { DataGrid, type ActiveCell, type GridHandle } from '../grid/DataGrid'
+import { openFallbackOf } from '../grid/openFallback'
 import { gridCommands } from '../grid/gridCommands'
 import { alignOf, formatCount, formatValue } from '../platform/format'
 import { resourcePageId } from '../platform/menu'
@@ -677,6 +678,7 @@ export function ListScreen({
             emptyText={t('noRows')}
             sortHint={t('sortHint')}
             onRowOpen={(row) => open(row.original[resource.idField] as Id)}
+            openFallback={(row) => openFallbackOf(row.original[resource.idField])}
             onActiveCellChange={onActiveCellChange}
             handle={grid}
             onSelectionChange={setSelectedCount}
