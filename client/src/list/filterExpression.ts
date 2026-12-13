@@ -1,6 +1,14 @@
 import type { FilterNode, MetaField, MetaResource, OperatorName } from '../api/types'
 import type { TextKey } from '../platform/i18n'
 import { pastedNumber } from '../record/linePaste'
+import {
+  addDays,
+  addMonths,
+  parseDate,
+  parseDateTime,
+  validDate,
+  weekday
+} from '../platform/dateFormat'
 import { dayStartInstant, instantOf, todayInZone, toWireInstant } from '../platform/timeZone'
 
 /**
@@ -208,87 +216,33 @@ export function localToday(now = new Date()): string {
   return todayInZone(now)
 }
 
-/** Plain date arithmetic, in UTC so no time zone moves the day. */
-function toUtc(date: string): Date {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d))
-}
-function fromUtc(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
-function addDays(date: string, days: number): string {
-  const d = toUtc(date)
-  d.setUTCDate(d.getUTCDate() + days)
-  return fromUtc(d)
-}
-function addMonths(date: string, months: number): string {
-  const d = toUtc(date)
-  const day = d.getUTCDate()
-  d.setUTCDate(1)
-  d.setUTCMonth(d.getUTCMonth() + months)
-  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
-  d.setUTCDate(Math.min(day, last))
-  return fromUtc(d)
-}
-function validDate(y: number, m: number, d: number): string | null {
-  const date = new Date(Date.UTC(y, m - 1, d))
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
-    return null
-  }
-  return fromUtc(date)
-}
 function monthEnd(date: string): string {
   return addDays(addMonths(`${date.slice(0, 7)}-01`, 1), -1)
 }
 
-/** First and last day (inclusive) of what a date word or date means; null: not a date. */
+/**
+ * First and last day (inclusive) of what a date word or date means; null: not a
+ * date. A day as a date field reads it (parseDate: `t+3d`, the order the user
+ * picked), or a span: `cw`, `cm`, `cy` (`sc`, `mc`, `ac`), a month (YYYY-MM), a year.
+ */
 export function dateBounds(text: string, today: string): [string, string] | null {
   const s = text.trim().toLowerCase()
-  const relative = /^(t|today|auj)(?:\s*([+-])\s*(\d{1,4})\s*([djwsmya])?)?$/.exec(s)
-  if (relative) {
-    if (!relative[2]) return [today, today]
-    const n = Number(relative[3]) * (relative[2] === '-' ? -1 : 1)
-    const unit = relative[4] ?? 'd'
-    const date =
-      unit === 'w' || unit === 's'
-        ? addDays(today, 7 * n)
-        : unit === 'm'
-          ? addMonths(today, n)
-          : unit === 'y' || unit === 'a'
-            ? addMonths(today, 12 * n)
-            : addDays(today, n)
-    return [date, date]
-  }
   if (s === 'cw' || s === 'sc') {
     // Monday to Sunday.
-    const monday = addDays(today, -((toUtc(today).getUTCDay() + 6) % 7))
+    const monday = addDays(today, -((weekday(today) + 6) % 7))
     return [monday, addDays(monday, 6)]
   }
   if (s === 'cm' || s === 'mc') return [`${today.slice(0, 7)}-01`, monthEnd(today)]
   if (s === 'cy' || s === 'ac') return [`${today.slice(0, 4)}-01-01`, `${today.slice(0, 4)}-12-31`]
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s)
-  if (m) {
-    const d = validDate(Number(m[1]), Number(m[2]), Number(m[3]))
-    return d ? [d, d] : null
-  }
-  m = /^(\d{4})-(\d{1,2})$/.exec(s)
+  let m = /^(\d{4})-(\d{1,2})$/.exec(s)
   if (m) {
     const first = validDate(Number(m[1]), Number(m[2]), 1)
     return first ? [first, monthEnd(first)] : null
   }
   m = /^(\d{4})$/.exec(s)
   if (m) return [`${m[1]}-01-01`, `${m[1]}-12-31`]
-  m = /^(\d{1,2})-(\d{1,2})$/.exec(s)
-  if (m) {
-    const d = validDate(Number(today.slice(0, 4)), Number(m[1]), Number(m[2]))
-    return d ? [d, d] : null
-  }
-  m = /^(\d{1,2})$/.exec(s)
-  if (m) {
-    const d = validDate(Number(today.slice(0, 4)), Number(today.slice(5, 7)), Number(m[1]))
-    return d ? [d, d] : null
-  }
-  return null
+  const day = parseDate(s, today)
+  return day ? [day, day] : null
 }
 
 /** Midnight at the start of a day in the user's zone, as the server's UTC instant. */
@@ -349,12 +303,11 @@ function bounds(field: MetaField, parts: Part[], ctx: FilterContext): Bounds {
       return b ? { lo: b[0], hi: b[1], hiOpen: false } : badValue(field, text)
     }
     case 'timestamp': {
-      const time = /^(\d{4}-\d{1,2}-\d{1,2})[ T](\d{1,2}):(\d{2})$/.exec(text.trim())
-      if (time) {
-        const day = dateBounds(time[1], ctx.today)
-        const [h, min] = [Number(time[2]), Number(time[3])]
-        if (!day || h > 23 || min > 59) return badValue(field, text)
-        const [year, month, d] = day[0].split('-').map(Number)
+      // A minute: a date and a time ("13/12/2026 14:30", "t 9:00").
+      if (/[ T]\d{1,2}[:h]\d{2}$/.test(text.trim())) {
+        const wall = parseDateTime(text, ctx.today)
+        if (!wall) return badValue(field, text)
+        const [year, month, d, h, min] = wall.split(/[-T:]/).map(Number)
         const start = instantOf({ year, month, day: d, hour: h, minute: min })
         return {
           lo: toWireInstant(start),

@@ -266,14 +266,25 @@ const FILTERS: Section<SyntaxRow>[] = [
           'this week (Mon to Sun), month, year (also sc, mc, ac in French)'
         )
       },
-      { syntax: '2026-12-24', label: T('une date', 'a date') },
+      {
+        syntax: '2026-12-24',
+        label: T('une date', 'a date'),
+        example: T(
+          'ou dans votre format de date (Affichage) : 24/12/2026',
+          'or in your date format (Display): 12/24/2026'
+        )
+      },
       {
         syntax: '2026-12  2026',
         label: T('un mois, une année entière', 'a whole month, a whole year')
       },
       {
         syntax: '12-24  15',
-        label: T('un jour de cette année, de ce mois', 'a day this year, this month')
+        label: T('un jour de cette année, de ce mois', 'a day this year, this month'),
+        example: T(
+          'le jour et le mois dans l’ordre de votre format de date',
+          'the day and month in the order of your date format'
+        )
       },
       { syntax: 't-30..t', label: T('les 30 derniers jours', 'the last 30 days') },
       { syntax: '..t-1', label: T("avant aujourd'hui", 'before today') },

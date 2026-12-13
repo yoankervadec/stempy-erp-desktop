@@ -1,6 +1,7 @@
 import { MultiSelect, Select, TagsInput, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import type { MetaField } from '../api/types'
+import { DateField } from '../fields/DateField'
 import { ReferencePicker } from '../fields/ReferencePicker'
 import { formatValue } from '../platform/format'
 import { instantToWallInput } from '../platform/timeZone'
@@ -23,7 +24,7 @@ interface Props {
   onChange: (value: FilterValue | null) => void
 }
 
-/** A stored value as the text input holds it (datetime-local: wall time in the user's zone). */
+/** A stored value as the input holds it (an instant: wall time in the user's zone). */
 function rawOf(field: MetaField, value: unknown): string {
   if (value === undefined || value === null || Array.isArray(value)) return ''
   if (field.type === 'timestamp' && typeof value === 'string') {
@@ -125,13 +126,26 @@ export function FilterValueInput({
           comboboxProps={{ withinPortal: false }}
         />
       )
+    case 'date':
+    case 'timestamp':
+      return (
+        <DateField
+          label={label}
+          withTime={field.type === 'timestamp'}
+          value={raw}
+          error={invalid ? t('invalidValue') : undefined}
+          onChange={(next) => {
+            setRaw(next)
+            const value = parseScalar(field, next)
+            setInvalid(next.trim() !== '' && value === undefined)
+            onChange(value === undefined ? null : { value, display: show(value) })
+          }}
+        />
+      )
     default: {
-      const type =
-        field.type === 'date' ? 'date' : field.type === 'timestamp' ? 'datetime-local' : 'text'
       return (
         <TextInput
           label={label}
-          type={type}
           inputMode={
             field.type === 'integer' ? 'numeric' : field.type === 'decimal' ? 'decimal' : undefined
           }

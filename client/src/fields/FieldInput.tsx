@@ -15,6 +15,7 @@ import { useText } from '../platform/useText'
 import { useRecordStack } from '../record/recordStackContext'
 import { useDrillDown } from '../platform/useDrillDown'
 import { toWire } from '../record/values'
+import { DateField } from './DateField'
 import { LookupInput } from './LookupInput'
 import { lookupWhere as lookupWhereOf } from './paramLookup'
 import { ReferencePicker } from './ReferencePicker'
@@ -167,12 +168,6 @@ export function FieldInput({
     onBlur,
     placeholder: filled
   }
-  // A date input draws no placeholder: say it under the input (in a cell, as its tooltip).
-  const dateHint = filled
-    ? compact
-      ? { title: t('filledBy', { value: filled }) }
-      : { description: t('filledBy', { value: filled }) }
-    : {}
   const format = 'format' in field ? field.format : undefined
   // An action param to mask and never keep (a password).
   const secret = 'secret' in field && field.secret === true
@@ -326,23 +321,13 @@ export function FieldInput({
         />
       )
     case 'date':
-      return (
-        <TextInput
-          {...common}
-          {...dateHint}
-          type="date"
-          value={(value as string) ?? ''}
-          onChange={(e) => onChange(e.currentTarget.value)}
-        />
-      )
     case 'timestamp':
       return (
-        <TextInput
+        <DateField
           {...common}
-          {...dateHint}
-          type="datetime-local"
+          withTime={field.type === 'timestamp'}
           value={(value as string) ?? ''}
-          onChange={(e) => onChange(e.currentTarget.value)}
+          onChange={onChange}
         />
       )
     default:

@@ -1,6 +1,7 @@
 import type { EnumValue, FieldFormat, FieldTypeName, Language, Row } from '../api/types'
 import { locale, text } from './i18n'
-import { displayTimeZone } from './timeZone'
+import { dateFormat, displayDate, numericDateTime } from './dateFormat'
+import { displayTimeZone, instantToWallInput } from './timeZone'
 
 /** What formatting needs to know about a value: a field, a column, a report column. */
 export interface Formattable {
@@ -80,19 +81,19 @@ function significantDecimals(s: string): number {
   return m ? m[1].length : 0
 }
 
-/** "2027-04-01" as a calendar date: read and written in UTC, so no time zone shifts it. */
+/**
+ * "2027-04-01" as a calendar date, in the user's date format (dateFormat.ts):
+ * never through a Date in local time, so no time zone shifts it.
+ */
 export function formatDate(value: string, language: Language): string {
-  const d = new Date(`${value}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) return value
-  return new Intl.DateTimeFormat(locale(language), { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    d
-  )
+  return displayDate(value, language)
 }
 
-/** An instant, in the user's time zone (GET /auth/me's, not the machine's). */
+/** An instant, in the user's time zone (GET /auth/me's, not the machine's) and date format. */
 export function formatInstant(value: string, language: Language): string {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
+  if (dateFormat() !== 'language') return numericDateTime(instantToWallInput(value))
   return new Intl.DateTimeFormat(locale(language), {
     dateStyle: 'medium',
     timeStyle: 'short',

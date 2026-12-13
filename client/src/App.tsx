@@ -3,7 +3,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { fetchMe } from './api/me'
 import { fetchMeta } from './api/meta'
-import { SUPPORTED_API_VERSION } from './api/types'
+import { SUPPORTED_API_VERSION, type Language } from './api/types'
 import { ME_KEY, MeContext } from './platform/me'
 import { MetaContext } from './platform/meta'
 import { setDisplayTimeZone } from './platform/timeZone'
@@ -17,7 +17,8 @@ import { LoginPage } from './shell/LoginPage'
 import { Splash } from './shell/Splash'
 import { TitleBand } from './shell/TitleBand'
 import { isTableWindow } from './platform/windowKind'
-import { useApplyDisplay } from './platform/display'
+import { useApplyDisplay, useDisplay } from './platform/display'
+import { DateFormatContext, setDateFormat as applyDateFormat } from './platform/dateFormat'
 import { UpdateRequired } from './shell/UpdateRequired'
 
 /** Signed in, in a company: load /meta, then the screens. */
@@ -93,15 +94,17 @@ function SignedIn(): React.JSX.Element {
       <MeContext.Provider value={me.data}>
         <PreferencesContext.Provider value={preferences.data}>
           <ApplyDisplay />
-          <RouterProvider
-            router={router}
-            context={{
-              meta: meta.data,
-              preferences: preferences.data,
-              companyId: info.companyId ?? 0,
-              language: meta.data.language
-            }}
-          />
+          <DateFormatScope language={meta.data.language}>
+            <RouterProvider
+              router={router}
+              context={{
+                meta: meta.data,
+                preferences: preferences.data,
+                companyId: info.companyId ?? 0,
+                language: meta.data.language
+              }}
+            />
+          </DateFormatScope>
         </PreferencesContext.Provider>
       </MeContext.Provider>
     </MetaContext.Provider>
@@ -112,6 +115,22 @@ function SignedIn(): React.JSX.Element {
 function ApplyDisplay(): null {
   useApplyDisplay()
   return null
+}
+
+/**
+ * The user's date format: set before any screen formats a date, and provided so a
+ * change draws them again.
+ */
+function DateFormatScope({
+  language,
+  children
+}: {
+  language: Language
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { dateFormat } = useDisplay()
+  applyDateFormat(dateFormat, language)
+  return <DateFormatContext.Provider value={dateFormat}>{children}</DateFormatContext.Provider>
 }
 
 /** A screen without the app header: the title bar band above it. */

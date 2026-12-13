@@ -1,6 +1,7 @@
-import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Group, Modal, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { ApiError } from '../api/client'
+import { DateField } from '../fields/DateField'
 import { formatDate } from '../platform/format'
 import { useMe, useSetWorkDate } from '../platform/me'
 import { useLanguage } from '../platform/meta'
@@ -53,13 +54,12 @@ export function WorkDateDialog({ onClose }: { onClose: () => void }): React.JSX.
         }}
       >
         <Stack>
-          <TextInput
-            type="date"
+          <DateField
             label={t('workDate')}
             value={value}
             error={fieldError}
             required
-            onChange={(e) => setValue(e.currentTarget.value)}
+            onChange={setValue}
             data-autofocus
           />
           <Text size="xs" c="dimmed">
