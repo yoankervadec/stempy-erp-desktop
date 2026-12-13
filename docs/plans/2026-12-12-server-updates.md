@@ -21,7 +21,7 @@ with: "Do the next session of docs/plans/2026-12-12-server-updates.md". This fil
 | 2 | New screens and the POS role permissions tab | `feature/staff-and-devices` | 1 | [x] 2026-12-13, see git log |
 | 3 | Workstation pairing and `X-Device-Key` (ROADMAP item 3) | `feature/workstation-pairing` | 1 | [x] 2026-12-13, see git log |
 | 4 | Stay signed in, `GET /auth/session` (ROADMAP item 4a) | `feature/stay-signed-in` | 1 | [x] 2026-12-13, see git log |
-| 5 | POS sign-in plumbing and bare POS shell (ROADMAP item 4b) | `feature/pos-sign-in` | 3, 4 | [ ] |
+| 5 | POS sign-in plumbing and bare POS shell (ROADMAP item 4b) | `feature/pos-sign-in` | 3, 4 | [x] 2026-12-13, see git log |
 
 ## Notes for later sessions
 
@@ -89,6 +89,24 @@ Session 4 (2026-12-13):
 - `serverConnect` drops the token kept for the server left behind.
 - Formatting only: `client/src/test/fixtures.ts` was reformatted, which ends the long-standing lint warning.
 - Full e2e: `autosave` and `focus` failed once and passed alone (the known intermittent ones).
+
+Session 5 (2026-12-13):
+- The dev server lists `pos.sale.make`; no server gap found.
+- Main process: the POS token is held in `session.ts` (`pos`), its rules pure in `posSession.ts`
+  (`credentialsFor`, `endedBy`, `signInEndsAccount`, `keptPosIsGone`). `api.request({ pos: true })` uses it,
+  with its company and that company's device key; without a POS session it is answered 401 locally. A 401
+  on it calls `endPos()` (IPC `posEnded`), never `endSession`. `POST /pos/sign-in` goes with the account
+  token: its 401 `INVALID_CREDENTIALS` is a refusal, any other 401 ends the account.
+- `session.json` entry: `pos: { token, companyId }`, written only beside `account` and dropped with it
+  (`withAccountToken` drops it whether it sets or drops the account token). At launch `restorePos` runs after
+  the account restore, and the session then acts in the POS session's company.
+- The POS session also ends on a company switch to another company (sign-out sent) and when this computer is
+  paired again in its company.
+- Renderer: `workstation.current()` (waits for the read at sign-in) drives the "Point of sale" entry, and
+  `pairWorkstation` invalidates its query. The bare shell checks `GET /pos/session` (`pos: true`) when it
+  opens signed in; there is no polling, so the 30 min idle timeout still applies.
+- Full e2e: 77 passed. This plan is complete; it is removed from `docs/` after this commit, and its outcome
+  is in ROADMAP items 3 and 4.
 
 ---
 

@@ -4,8 +4,7 @@ import { join } from 'path'
 import { e2eUser, needsServer, ROOT, serverUrl } from './app'
 
 /**
- * "Stay signed in" (ROADMAP item 4, session 4 of
- * docs/plans/2026-12-12-server-updates.md): ticked, the account token is kept in
+ * "Stay signed in" (ROADMAP item 4): ticked, the account token is kept in
  * session.json as safeStorage ciphertext, and a relaunch restores the session
  * with GET /auth/session; unticked or signed out, nothing is kept; a kept token
  * the server no longer knows (401) is dropped and the form shows. Signs in as

@@ -27,6 +27,9 @@ export function checkRequest(request: ApiRequest): void {
   if (!API_METHODS.includes(request.method)) {
     throw new Error(`Method not allowed: ${String(request.method)}`)
   }
+  if (request.pos !== undefined && typeof request.pos !== 'boolean') {
+    throw new Error('pos must be a boolean')
+  }
   const path = request.path
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) {
     throw new Error(`Not a server path: ${String(path)}`)

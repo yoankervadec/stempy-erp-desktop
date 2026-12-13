@@ -9,7 +9,7 @@ import {
 import { describeError, log, logFilePath, recentFailures, recentLines } from './log'
 import { installId } from './machine'
 import { serverUrl } from './server'
-import { fromOurRenderer, sessionSummary, workstationSummary } from './session'
+import { fromOurRenderer, posSummary, sessionSummary, workstationSummary } from './session'
 
 /**
  * "Copy Diagnostics": what someone helping the user needs to find a problem, as
@@ -64,6 +64,7 @@ export function diagnosticsText(note?: string): string {
   lines.push(`Session:  ${sessionSummary()}`)
   // Paired or not, and to which row: never the device key.
   lines.push(`Paired:   ${workstationSummary()}`)
+  lines.push(`POS:      ${posSummary()}`)
   lines.push(`Log file: ${logFilePath() ?? 'none'}`)
   lines.push('')
   lines.push('Windows:')

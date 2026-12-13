@@ -8,9 +8,10 @@ update it as items land or plans change.
 How the app handles things, not business features. Decided 2026-12-11 to do these
 next, one session each, before new business screens. Each is cheaper now than once
 there are more screens, more installs and real data. 1 (error boundaries) is done.
-3 and 4 are decided, and the server delivered what they need on 2026-12-12; their
-client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 2 waits
-(decided 2026-12-11); 5 to 8 need no server.
+3 and 4 are done (2026-12-13): the server delivered what they need on 2026-12-12, and
+the client side was built in five sessions (`fix/no-pin-approvals` to
+`feature/pos-sign-in` in the git log). 2 waits (decided 2026-12-11); 5 to 8 need no
+server.
 
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
@@ -19,13 +20,13 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       answer); the client compares it with its own version and shows the same update
       screen, with the updater's "Update now" (`src/main/updater.ts`). Write the ask in
       "Server asks", then build the client side to it.
-- [ ] **3. Where settings live.** Decided 2026-12-11: on the server, as far as it can
+- [x] **3. Where settings live.** Decided 2026-12-11: on the server, as far as it can
       go. Three layers: the user's (`/auth/me/preferences`, docs/PREFERENCES_API.md),
       the company's (server resources), and each computer's, which is **also a server
       resource**: a `workstation` row per computer (its printers, cash drawer, customer
       display, payment terminal), drawn by the generic screens, set up centrally,
-      audited, kept when a computer is replaced (server: API_GUIDE 13h). Built in
-      sessions 2 and 3 of `docs/plans/2026-12-12-server-updates.md` (done 2026-12-13).
+      audited, kept when a computer is replaced (server: API_GUIDE 13h). Done
+      2026-12-13.
       The computer keeps only what the server cannot hold:
       - `machine.json` in the app's data folder (done 2026-12-11, `src/main/machine.ts`):
         the server address (moved from `server.json`) and an `installId` (shown in
@@ -45,7 +46,7 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       `403`. The main process reads `current` at sign-in and on a company switch and
       keeps the row (id, code, store, enabled) for the POS. Copy Diagnostics says
       "Paired: yes, workstation CODE" or "no".
-- [ ] **4. Session model.** Decided 2026-12-11:
+- [x] **4. Session model.** Decided 2026-12-11:
       - **Stay signed in**: a checkbox on the sign-in form, off by default. Ticked, the
         token is kept across restarts, encrypted with `safeStorage` (the OS keychain /
         DPAPI) in `session.json` beside `machine.json`, one per server; never written
@@ -56,8 +57,8 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
         changed. The server's lifetime stands (8 h idle, 7 days at most): it mostly
         spares a sign-in after an update, a crash or a reopen during the day. At launch:
         the stored token, then `GET /auth/session` (the login answer without the token)
-        for the user and companies; a 401 shows the sign-in form. Done 2026-12-13
-        (session 4 of the plan): `src/main/keptSession.ts` and `sessionFile.ts`; the box
+        for the user and companies; a 401 shows the sign-in form. Done 2026-12-13:
+        `src/main/keptSession.ts` and `sessionFile.ts`; the box
         is not shown where `safeStorage` is unavailable; offline at launch, the token
         stays kept for the next launch and the form shows. Opening the company menu
         reads the list again (`GET /auth/session`), so a company created since the
@@ -68,8 +69,19 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
         session, not a user session (API_GUIDE 13i). "Switch cashier" ends it and asks
         again. A POS-token 401 (30 min idle, the employee or workstation changed, a
         re-pair) ends only the POS session, back to the PIN prompt; the account stays
-        signed in. Plumbing and a bare POS shell in session 5 of the plan; the sale
-        screens come later.
+        signed in. Done 2026-12-13, plumbing and a bare POS shell: the main process
+        holds the POS token (`src/main/session.ts`, rules in `posSession.ts`) and sends
+        it on `api.request({ pos: true })` with `X-Device-Key` and its company; with
+        "Stay signed in" it is kept beside the account token in `session.json` and
+        restored at launch with `GET /pos/session` (401 or `404 NO_POS_SESSION`
+        drop it); it goes with the account token (sign-out, an account 401, another
+        sign-in, a server change), on "Switch cashier", on a company switch and when
+        this computer is paired again. The renderer's `client/src/pos/` (route `/pos`,
+        "Point of sale" in the user menu and the command bar, shown only when this
+        computer's workstation has a store): the staff ID and PIN prompt (the server's
+        message for each refusal), the cashier band and "Switch cashier". Copy
+        Diagnostics says "POS: EMPLOYEE at STORE, workstation CODE" or "no". The sale
+        screens, the kiosk window and the touch theme come later (Later: POS).
       - CLAUDE.md, Security, already allows the keychain for "stay signed in".
 - [ ] **5. Field gallery.** A dev-only screen (not in production builds) drawing every
       field type, format and state from fixtures: read-only, error, server-filled hint,
@@ -173,6 +185,15 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       in Administration shows in the company menu once it is opened again; a launch with
       the server stopped (the form shows, the next launch with the server up is signed
       in); on Windows (DPAPI); a packaged build (macOS may ask for the keychain once).
+- [ ] POS sign-in (2026-12-13), beyond `e2e/pos-signin.spec.ts`: each refusal's
+      message (`LOGIN_RATE_LIMITED` after five wrong PINs, `NOT_A_STORE_ACCOUNT` as a
+      user with no store account, `STORE_MISMATCH` on a workstation of another store,
+      `DEVICE_NOT_PAIRED` after unpairing from another computer); 30 minutes idle then a
+      POS call (back to the prompt); a launch with a kept POS session the server ended
+      (the prompt, not the band); the store account's own session ending (sign-in form);
+      on Windows and in a packaged build. Dev data for it (kept): POS role `CASHIER`,
+      workstation `POS-01` at store `MTL`, user `STORE_MTL` and its store account
+      (reset its password with `POST /access/users/{id}/password`).
 - [ ] Pairing (2026-12-13), beyond `e2e/pairing.spec.ts`: on Windows (DPAPI, the
       `win` platform on the row); pairing a second workstation from the same computer
       (the first one shows unpaired); a pair with a stale version (the conflict
@@ -216,8 +237,10 @@ Always online, several stores, macOS and Windows.
   suspend / recall, reprint, layaway.
 - Register session screens: open with float, cash drop, close with count, X / Z report.
 - Employees sign in with their staff ID and PIN under the store account, "Switch
-  cashier" to the next one (plumbing in the 2026-12-12 plan); manager override dialog
-  (supervisor PIN for one action).
+  cashier" to the next one: done 2026-12-13 as a bare shell in the main window
+  (`client/src/pos/`, ROADMAP item 4); the sale screens go under its band and use
+  `api.request({ pos: true })`. Manager override dialog (supervisor PIN for one
+  action) still to come.
 - Connection lost: full-screen block with retry, never a silent queue.
 
 **Hardware (main process, both OSes)**

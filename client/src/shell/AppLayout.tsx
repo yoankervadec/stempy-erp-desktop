@@ -39,6 +39,7 @@ import { UpdateButton } from './UpdateButton'
 import { WorkDateDialog } from './WorkDateDialog'
 import { showError } from './showError'
 import { useOpenThisComputer } from './thisComputer'
+import { usePosOffered } from '../pos/posWorkstation'
 
 function CompanyMenu(): React.JSX.Element | null {
   const t = useText()
@@ -114,7 +115,8 @@ function UserMenu({
   onDisplay,
   onWorkDate,
   onTimeZone,
-  onThisComputer
+  onThisComputer,
+  onPos
 }: {
   onChangePassword: () => void
   onDisplay: () => void
@@ -122,6 +124,8 @@ function UserMenu({
   onTimeZone: () => void
   /** Null: no workstations in /meta. */
   onThisComputer: (() => void) | null
+  /** Null: this computer is no store workstation. */
+  onPos: (() => void) | null
 }): React.JSX.Element {
   const t = useText()
   const info = useSessionInfo()
@@ -154,6 +158,7 @@ function UserMenu({
         <Menu.Item onClick={onWorkDate}>{t('setWorkDate')}</Menu.Item>
         <Menu.Item onClick={onDisplay}>{t('display')}</Menu.Item>
         {onThisComputer && <Menu.Item onClick={onThisComputer}>{t('thisComputer')}</Menu.Item>}
+        {onPos && <Menu.Item onClick={onPos}>{t('pos')}</Menu.Item>}
         <Menu.Item onClick={onChangePassword}>{t('changePassword')}</Menu.Item>
         <Menu.Item color="red" onClick={() => logout()}>
           {t('signOut')}
@@ -465,6 +470,8 @@ function MainShell(): React.JSX.Element {
 
   const notices = useHiddenNotices()
   const openThisComputer = useOpenThisComputer()
+  // The POS opens on a workstation standing in a store; the server checks the rest.
+  const openPos = usePosOffered() ? () => void navigate({ to: '/pos' }) : null
   const appCommands: Command[] = [
     { id: 'app:home', label: t('home'), run: () => void navigate({ to: '/' }) },
     {
@@ -498,6 +505,7 @@ function MainShell(): React.JSX.Element {
     ...(openThisComputer
       ? [{ id: 'app:thisComputer', label: t('thisComputer'), run: openThisComputer }]
       : []),
+    ...(openPos ? [{ id: 'app:pos', label: t('pos'), run: openPos }] : []),
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
     { id: 'app:workDate', label: t('setWorkDate'), run: () => setSettingWorkDate(true) },
     { id: 'app:timeZone', label: t('timeZoneMenu'), run: () => setSettingTimeZone(true) },
@@ -569,6 +577,7 @@ function MainShell(): React.JSX.Element {
                   onWorkDate={() => setSettingWorkDate(true)}
                   onTimeZone={() => setSettingTimeZone(true)}
                   onThisComputer={openThisComputer}
+                  onPos={openPos}
                 />
               </Group>
             </Group>

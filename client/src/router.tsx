@@ -4,6 +4,7 @@ import {
   createRoute,
   createRouter
 } from '@tanstack/react-router'
+import { PosPage } from './pos/PosPage'
 import { HomePage } from './screens/HomePage'
 import { RecordPage } from './screens/RecordPage'
 import { ReportPage } from './screens/ReportPage'
@@ -64,8 +65,12 @@ const screenRoute = createRoute({
   component: ScreenPage
 })
 
+/** The POS (API_GUIDE 13i), in the main window for now: a kiosk window comes with the sale screens. */
+const posRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pos', component: PosPage })
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  posRoute,
   resourceRoute,
   recordRoute,
   reportRoute,

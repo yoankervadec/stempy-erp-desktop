@@ -20,7 +20,11 @@ import {
   type LanguageChoice,
   MAX_TIME_ZONE_LENGTH,
   MAX_SERVER_INPUT,
+  MAX_POS_INPUT,
+  type CurrentWorkstation,
   type PairResult,
+  type PosSessionInfo,
+  type PosSignInResult,
   type SessionInfo,
   type SessionResult,
   MAX_PATH_LENGTH
@@ -40,7 +44,25 @@ import { log } from './log'
 import { installId } from './machine'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
 import { connect, serverInfo, serverUrl } from './server'
-import { canKeepSession, dropAccountToken, keepAccountToken, keptAccountToken } from './keptSession'
+import {
+  canKeepSession,
+  dropAccountToken,
+  dropPosToken,
+  keepAccountToken,
+  keepPosToken,
+  keptAccountToken,
+  keptPosToken
+} from './keptSession'
+import {
+  credentialsFor,
+  endedBy,
+  isPosBody,
+  keptPosIsGone,
+  posInfoFrom,
+  signInEndsAccount,
+  type TokenOf,
+  type Via
+} from './posSession'
 
 /**
  * The signed-in session. The token stays here, in memory: it is never sent to
@@ -53,29 +75,70 @@ interface Session {
 
 let session: Session | null = null
 
+/**
+ * The POS session (API_GUIDE 13i): an employee signed in with staff ID and PIN,
+ * under the account session, on this workstation. Its token stays here too; with
+ * "Stay signed in" it is also kept (keptSession.ts), so a till restart keeps its
+ * cashier. It never outlives the account session.
+ */
+interface PosState {
+  token: string
+  info: PosSessionInfo
+}
+
+let pos: PosState | null = null
+
 /** The server's paths for this computer's workstation (API_GUIDE 13h). */
 const CURRENT_WORKSTATION = '/devices/workstations/current'
-
-/** This computer's workstation in the session's company, as GET .../current last answered. */
-export interface CurrentWorkstation {
-  id: number
-  code: string
-  siteId: number | null
-  isEnabled: boolean
-}
 
 /** Null: not paired in that company, or not read yet (no key: nothing to read). */
 let workstation: { companyId: number; row: CurrentWorkstation | null } | null = null
 
-/** The workstation this computer is paired to in the session's company, if known (session 5). */
+/** The last read of this computer's workstation, for whoever waits on it (the POS menu entry). */
+let workstationRead: Promise<void> = Promise.resolve()
+
+function readWorkstation(): void {
+  workstationRead = refreshWorkstation()
+}
+
+/** The workstation this computer is paired to in the session's company, if known. */
 export function currentWorkstation(): CurrentWorkstation | null {
   return workstation && workstation.companyId === session?.info.companyId ? workstation.row : null
 }
 
-/** What the main process adds to a signed-in call: the token, the company, the device key. */
-function headersOf(current: Session): ServerHeaders {
-  const companyId = current.info.companyId
-  return { token: current.token, companyId, deviceKey: deviceKeyFor(companyId) }
+function accountOf(current: Session | null): TokenOf | null {
+  return current && { token: current.token, companyId: current.info.companyId }
+}
+
+function posOf(current: PosState | null): TokenOf | null {
+  return current && { token: current.token, companyId: current.info.companyId }
+}
+
+/**
+ * Who a signed-in call goes as, with what the main process adds: the token (the
+ * POS session's with `pos: true`, else the account's), the company, the device
+ * key. Null: no such session, nothing is sent. `current` and `posAt` are the
+ * sessions it was sent under, so a 401 ends only those.
+ */
+interface Route {
+  via: Via
+  headers: ServerHeaders
+  current: Session | null
+  posAt: PosState | null
+}
+
+function routeOf(request: ApiRequest): Route | null {
+  const current = session
+  const posAt = pos
+  const chosen = credentialsFor(request.pos, accountOf(current), posOf(posAt), deviceKeyFor)
+  return chosen && { ...chosen, current, posAt }
+}
+
+/** After an answer: a 401 ends the session it was sent with, and only that one. */
+function settle(status: number, route: Route): void {
+  const ended = endedBy({ status } as ApiResponse, route.via)
+  if (ended === 'account' && session === route.current) endSession()
+  if (ended === 'pos' && pos === route.posAt) endPos()
 }
 
 function isRow(body: unknown): body is Record<string, unknown> & { id: number; code: string } {
@@ -163,6 +226,8 @@ async function pairWorkstation(path: string, version: number): Promise<PairResul
   if (response.status !== 200 || typeof body?.deviceKey !== 'string') return { response }
   await keepDeviceKey(companyId, body.deviceKey)
   await noteCurrent(companyId, { ...response, body: body.workstation })
+  // Pairing ends the POS sessions opened on the workstation (API_GUIDE 13h).
+  if (pos?.info.companyId === companyId) endPos()
   // The key stays in this process.
   return { response: { ...response, body: body.workstation ?? null } }
 }
@@ -240,12 +305,29 @@ function endSession(): void {
   if (!session) return
   log('warn', 'session', `${session.info.user.userNo}: the server ended the session (401)`)
   session = null
+  // The POS session ran under it (the server ends it too); the kept tokens go together.
+  pos = null
   void dropAccountToken(serverUrl())
   workstation = null
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.sessionEnded)
   }
   sessionChanged()
+}
+
+/**
+ * The server ended the POS session (a 401 on a POS request: idle, the employee
+ * disabled, the workstation re-paired...). Back to the PIN prompt; the account
+ * session stays: an ended one shows at its next call.
+ */
+function endPos(): void {
+  if (!pos) return
+  log('warn', 'pos', `${pos.info.employee.employeeNo}: the server ended the POS session (401)`)
+  pos = null
+  void dropPosToken(serverUrl())
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC.posEnded)
+  }
 }
 
 /** Without a session: the answer the server would give, without a round trip. */
@@ -258,15 +340,24 @@ const NOT_SIGNED_IN: ApiResponse = {
   body: { status: 401, title: 'Unauthorized', code: 'UNAUTHENTICATED' }
 }
 
-/** A signed-in call. A 401 means the token is no longer valid: drop it and tell the renderer. */
+/**
+ * A signed-in call. A 401 means the token is no longer valid: the account's ends
+ * the account session (drop it, tell the renderer); the POS token's ends only the
+ * POS session.
+ */
 async function authorized(request: ApiRequest): Promise<ApiResponse> {
   checkRequest(request)
-  if (!session) return NOT_SIGNED_IN
-  const current = session
-  const response = await send(request, headersOf(current))
-  if (response.status === 401 && session === current) endSession()
-  if (request.method === 'GET' && request.path === CURRENT_WORKSTATION && session === current) {
-    await noteCurrent(current.info.companyId, response)
+  const route = routeOf(request)
+  if (!route) return NOT_SIGNED_IN
+  const response = await send(request, route.headers)
+  settle(response.status, route)
+  if (
+    request.method === 'GET' &&
+    request.path === CURRENT_WORKSTATION &&
+    route.via === 'account' &&
+    session === route.current
+  ) {
+    await noteCurrent(route.headers.companyId ?? null, response)
   }
   return response
 }
@@ -275,21 +366,94 @@ async function authorized(request: ApiRequest): Promise<ApiResponse> {
 async function authorizedUpload(request: ApiRequest, body: UploadBody): Promise<ApiResponse> {
   checkRequest(request)
   checkUpload(body)
-  if (!session) return NOT_SIGNED_IN
-  const current = session
-  const response = await send(request, headersOf(current), body)
-  if (response.status === 401 && session === current) endSession()
+  const route = routeOf(request)
+  if (!route) return NOT_SIGNED_IN
+  const response = await send(request, route.headers, body)
+  settle(response.status, route)
   return response
 }
 
 /** A signed-in call that answers a file, with the same 401 handling. */
 async function authorizedFile(request: ApiRequest): Promise<FileAnswer> {
   checkRequest(request)
-  if (!session) return { response: NOT_SIGNED_IN }
-  const current = session
-  const answer = await sendFile(request, headersOf(current))
-  if (answer.response.status === 401 && session === current) endSession()
+  const route = routeOf(request)
+  if (!route) return { response: NOT_SIGNED_IN }
+  const answer = await sendFile(request, route.headers)
+  settle(answer.response.status, route)
   return answer
+}
+
+/** Staff ID and PIN as typed: short strings. */
+function checkPosInput(employeeNo: unknown, pin: unknown): asserts employeeNo is string {
+  const ok = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_POS_INPUT
+  if (!ok(employeeNo) || !ok(pin)) throw new Error('employeeNo and pin must be short strings')
+}
+
+/**
+ * POST /pos/sign-in with the account's token, X-Device-Key and the company. The
+ * PIN goes to the server and nowhere else: not kept, not logged. The renderer
+ * gets the POS session without its token.
+ */
+async function posSignIn(employeeNo: string, pin: string): Promise<PosSignInResult> {
+  const current = session
+  const route = routeOf({ method: 'POST', path: '/pos/sign-in' })
+  if (!current || !route) return { response: NOT_SIGNED_IN, pos: null }
+  const response = await send(
+    { method: 'POST', path: '/pos/sign-in', body: { employeeNo, pin } },
+    route.headers
+  )
+  // 401 INVALID_CREDENTIALS refuses the staff ID or PIN; another 401, the account.
+  if (signInEndsAccount(response)) {
+    if (session === current) endSession()
+    return { response, pos: null }
+  }
+  const body = response.body as Record<string, unknown> | null
+  if (response.status !== 200 || typeof body?.token !== 'string' || !isPosBody(body)) {
+    log('warn', 'pos', `${employeeNo}: POS sign-in refused (${response.status})`)
+    return { response, pos: null }
+  }
+  if (session !== current) return { response: NOT_SIGNED_IN, pos: null }
+  // A sign-in replaces the POS session before it (the server's too).
+  pos = { token: body.token, info: posInfoFrom(body) }
+  const server = serverUrl()
+  if (server) await keepPosToken(server, body.token, pos.info.companyId)
+  log(
+    'info',
+    'pos',
+    `${pos.info.employee.employeeNo}: signed in to the POS on ${pos.info.workstation.code}`
+  )
+  // The token stays in this process.
+  return { response: { ...response, body: null }, pos: pos.info }
+}
+
+/**
+ * "Switch cashier": ends the POS session (POST /pos/sign-out with its token); the
+ * account stays signed in. Best effort: it is gone on this side whatever the answer.
+ */
+async function posSignOut(): Promise<void> {
+  if (!pos) return
+  const ending = pos
+  pos = null
+  log('info', 'pos', `${ending.info.employee.employeeNo}: signed out of the POS`)
+  await dropPosToken(serverUrl())
+  const companyId = ending.info.companyId
+  await send(
+    { method: 'POST', path: '/pos/sign-out' },
+    { token: ending.token, companyId, deviceKey: deviceKeyFor(companyId) }
+  ).catch(() => {})
+}
+
+/** The POS session open on this computer, in the session's company; null if none. */
+function posInfo(): PosSessionInfo | null {
+  if (!pos || !session || pos.info.companyId !== session.info.companyId) return null
+  return pos.info
+}
+
+/** For "Copy Diagnostics": who is signed in to the POS and where, never the token. */
+export function posSummary(): string {
+  if (!pos) return 'no'
+  const { employee, workstation: w, store, expiresAt } = pos.info
+  return `${employee.employeeNo} (id ${employee.id}) at ${store.code}, workstation ${w.code}, company ${pos.info.companyId}, until ${expiresAt}`
 }
 
 async function login(
@@ -308,6 +472,7 @@ async function login(
   }
   const body = response.body
   session = { token: body.token, info: infoFrom(body, initialCompany(body)) }
+  pos = null
   // Kept, or a token kept from before (another user, an earlier sign-in) forgotten.
   const server = serverUrl()
   if (server && staySignedIn) await keepAccountToken(server, body.token)
@@ -317,7 +482,7 @@ async function login(
     'session',
     `${body.user.userNo}: signed in, company ${session.info.companyId ?? 'not chosen'}`
   )
-  void refreshWorkstation()
+  readWorkstation()
   // The token stays in this process.
   return { response: { ...response, body: null }, session: session.info }
 }
@@ -326,6 +491,8 @@ async function logout(): Promise<void> {
   if (!session) return
   const current = session
   session = null
+  // /auth/logout with the account's token ends its POS session too.
+  pos = null
   workstation = null
   log('info', 'session', `${current.info.user.userNo}: signed out`)
   await dropAccountToken(serverUrl())
@@ -373,10 +540,46 @@ export function restoreSession(): Promise<void> {
       'session',
       `${body.user.userNo}: session restored, company ${session.info.companyId ?? 'not chosen'}`
     )
-    void refreshWorkstation()
+    await restorePos(server)
+    readWorkstation()
     sessionChanged()
   })().catch((e: unknown) => log('error', 'session', `restore failed: ${String(e)}`))
   return restoring
+}
+
+/**
+ * The POS session kept beside the restored account session (a till restart keeps
+ * its cashier): GET /pos/session with its token and that company's device key.
+ * The session then acts in the POS session's company. 401 or 404 NO_POS_SESSION:
+ * it ended, forgotten (the PIN prompt shows). Any other failure keeps it for the
+ * next launch.
+ */
+async function restorePos(server: string | null): Promise<void> {
+  const kept = keptPosToken(server)
+  if (!kept || !session) return
+  const current = session
+  if (!current.info.companies.some((c) => c.id === kept.companyId)) {
+    await dropPosToken(server)
+    return
+  }
+  const response = await send(
+    { method: 'GET', path: '/pos/session' },
+    { token: kept.token, companyId: kept.companyId, deviceKey: deviceKeyFor(kept.companyId) },
+    undefined,
+    RESTORE_TIMEOUT_MS
+  )
+  if (keptPosIsGone(response)) {
+    log('info', 'pos', 'the kept POS session has ended')
+    await dropPosToken(server)
+    return
+  }
+  if (response.status !== 200 || !isPosBody(response.body) || session !== current) {
+    log('warn', 'pos', `the kept POS session was not restored (${response.status})`)
+    return
+  }
+  pos = { token: kept.token, info: posInfoFrom(response.body as Record<string, unknown>) }
+  current.info = { ...current.info, companyId: pos.info.companyId }
+  log('info', 'pos', `${pos.info.employee.employeeNo}: POS session restored`)
 }
 
 /**
@@ -405,7 +608,9 @@ function setCompany(companyId: number): SessionInfo {
   }
   session.info = { ...session.info, companyId }
   log('info', 'session', `${session.info.user.userNo}: company ${companyId}`)
-  void refreshWorkstation()
+  // A POS session belongs to its company: another one ends it.
+  if (pos && pos.info.companyId !== companyId) void posSignOut()
+  readWorkstation()
   return session.info
 }
 
@@ -542,6 +747,20 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     }
     return pairWorkstation(path, version)
   })
+  handle(IPC.workstationCurrent, async () => {
+    await restoreSession()
+    await workstationRead
+    return currentWorkstation()
+  })
+  handle(IPC.posGet, async () => {
+    await restoreSession()
+    return posInfo()
+  })
+  handle(IPC.posSignIn, (employeeNo: unknown, pin: unknown) => {
+    checkPosInput(employeeNo, pin)
+    return posSignIn(employeeNo, pin as string)
+  })
+  handle(IPC.posSignOut, () => posSignOut())
   // The file goes next to the window that asked (its Save dialog), so the event is kept.
   ipcMain.handle(
     IPC.apiDownload,
