@@ -35,7 +35,8 @@ the client's own logic, where a mistake would be silent:
 | `src/main/fileName.test.ts` | an export's file name from Content-Disposition: UTF-8 first, never a folder |
 | `src/main/log.test.ts` | the log file: line format, rotation to two files, failed requests kept |
 | `src/main/machineFile.test.ts` | `machine.json`: a version 1 file read as version 2 without loss, a newer version's keys kept, device keys found only for their server and company, unreadable ones dropped |
-| `src/main/sessionFile.test.ts` | `session.json`: a token kept per server, dropped alone (a later POS token stays), unreadable ones left out |
+| `src/main/sessionFile.test.ts` | `session.json`: a token kept per server, the POS token only beside the account's and dropped with it, a later version's keys kept, unreadable ones left out |
+| `src/main/posSession.test.ts` | the token a request goes with (`pos: true`: the POS session's, with its company and `X-Device-Key`, never the account's), what a 401 ends (a POS request: the POS session only), the sign-in's `INVALID_CREDENTIALS`, the POS session the renderer sees (no token) |
 | `src/main/http.test.ts` | `X-Device-Key`: sent only with its company, never set by the renderer |
 
 Shared fixtures (fields, a document resource, rows, the OS locale) are in
@@ -141,6 +142,18 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   sent), and Copy Diagnostics names it without the key. Unpaired, "This computer" says
   so and the key is dropped. It leaves the row unpaired; the workstation `E2E-WS` of
   earlier runs is no longer used and may be deleted.
+- `e2e/pos-signin.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every
+  permission, a store in the company and `pos.sale.make` declared by the server. It
+  sets up, and reuses on later runs, at the first store: the POS role `E2E_CASHIER`,
+  the employee `E2E-C1` with a PIN, the user `E2E_STORE` (a new random password each
+  run) and its store account, and the workstation `E2E-POS`, which it pairs this
+  computer to as the test user. Then, signed in as `E2E_STORE` with "Stay signed in":
+  a wrong PIN (the server's message, the PIN cleared), the band after a sign-in, the
+  POS token kept as ciphertext, diagnostics naming the cashier, a relaunch keeping the
+  cashier, "Switch cashier", and the employee disabled (the next POS call brings the
+  prompt back, the account stays signed in). It leaves the row unpaired, the PIN
+  cleared and no session kept. One wrong PIN per run: five in 15 minutes lock the
+  staff ID (`429 LOGIN_RATE_LIMITED`).
 - `e2e/scanning.spec.ts` writes (`STEMPY_E2E_WRITE=1`): a throwaway barcode on the
   first enabled product and a draft invoice, both deleted afterwards. Typed as a
   scanner does (the code and Enter at once) into new lines: a barcode and a product

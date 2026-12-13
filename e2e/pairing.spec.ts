@@ -6,10 +6,9 @@ import { call, findOne, signIn, type Json } from './api'
 import { clipboardText, e2eUser, launch, MOD, needsServer, openLink, serverUrl } from './app'
 
 /**
- * Pairing this computer to a workstation (API_GUIDE 13h, session 3 of
- * docs/plans/2026-12-12-server-updates.md): the pair action runs in the main
- * process, which keeps the device key in machine.json as safeStorage ciphertext
- * only and sends it as X-Device-Key; "This computer" opens the row it is paired
+ * Pairing this computer to a workstation (API_GUIDE 13h, ROADMAP item 3): the
+ * pair action runs in the main process, which keeps the device key in
+ * machine.json as safeStorage ciphertext only and sends it as X-Device-Key; "This computer" opens the row it is paired
  * to; once unpaired, GET .../current finds nothing and the key is dropped.
  *
  * Writes to the server: runs only with STEMPY_E2E_WRITE=1. As STEMPY_E2E_USER

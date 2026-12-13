@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   accountTokenOf,
+  posTokenOf,
   readSessionFile,
   serializeSessionFile,
-  withAccountToken
+  withAccountToken,
+  withPosToken
 } from './sessionFile'
 
 const A = 'https://a.example.com'
@@ -35,20 +37,56 @@ describe('session.json', () => {
     expect(withAccountToken(dropped, B, null).servers).toEqual({})
   })
 
-  it('keeps what a later version adds: a POS token beside the account, other keys', () => {
+  it('keeps what a later version adds, in an entry and at the top', () => {
     const json = JSON.stringify({
       version: 2,
       other: true,
-      servers: { [A]: { account: 'eA==', pos: { token: 'cA==' } } }
+      servers: { [A]: { account: 'eA==', drawer: { id: 3 } } }
     })
     const file = readSessionFile(json)
     expect(file).toEqual({
       version: 2,
       other: true,
-      servers: { [A]: { account: 'eA==', pos: { token: 'cA==' } } }
+      servers: { [A]: { account: 'eA==', drawer: { id: 3 } } }
     })
     // Dropping the account token leaves the rest of the entry.
-    expect(withAccountToken(file, A, null).servers).toEqual({ [A]: { pos: { token: 'cA==' } } })
+    expect(withAccountToken(file, A, null).servers).toEqual({ [A]: { drawer: { id: 3 } } })
+  })
+
+  it('keeps a POS token beside the account token, and reads it back', () => {
+    let file = withAccountToken(readSessionFile(null), A, 'eA==')
+    file = withPosToken(file, A, { token: 'cA==', companyId: 2 })
+    const read = readSessionFile(serializeSessionFile(file))
+    expect(posTokenOf(read, A)).toEqual({ token: 'cA==', companyId: 2 })
+    expect(posTokenOf(read, B)).toBeUndefined()
+    expect(withPosToken(read, A, null).servers).toEqual({ [A]: { account: 'eA==' } })
+  })
+
+  it('never keeps a POS token without the account token', () => {
+    const empty = readSessionFile(null)
+    expect(withPosToken(empty, A, { token: 'cA==', companyId: 2 })).toBe(empty)
+    const read = readSessionFile(
+      JSON.stringify({ version: 1, servers: { [A]: { pos: { token: 'cA==', companyId: 2 } } } })
+    )
+    expect(posTokenOf(read, A)).toBeUndefined()
+  })
+
+  it('drops the POS token with the account token, or when another account token is kept', () => {
+    const file = withPosToken(withAccountToken(readSessionFile(null), A, 'eA=='), A, {
+      token: 'cA==',
+      companyId: 2
+    })
+    expect(withAccountToken(file, A, null).servers).toEqual({})
+    expect(withAccountToken(file, A, 'eQ==').servers).toEqual({ [A]: { account: 'eQ==' } })
+  })
+
+  it('leaves out a POS token a hand edit made unreadable', () => {
+    for (const pos of ['cA==', { token: 'no!' }, { token: 'cA==', companyId: '2' }]) {
+      const read = readSessionFile(
+        JSON.stringify({ version: 1, servers: { [A]: { account: 'eA==', pos } } })
+      )
+      expect(read.servers).toEqual({ [A]: { account: 'eA==' } })
+    }
   })
 
   it('leaves out a token a hand edit made unreadable', () => {

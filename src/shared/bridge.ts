@@ -27,6 +27,11 @@ export interface ApiRequest {
   /** Sent as JSON. */
   body?: unknown
   headers?: ApiRequestHeaders
+  /**
+   * Sent with the POS session's token instead of the account's (API_GUIDE 13i).
+   * Without a POS session it is answered 401 here; a 401 ends the POS session only.
+   */
+  pos?: boolean
 }
 
 export interface ApiResponse {
@@ -169,6 +174,39 @@ export const MAX_PATH_LENGTH = 2000
  */
 export type PairResult =
   { response: ApiResponse; failure?: undefined } | { failure: 'noSecureStorage' }
+
+/** This computer's workstation in the session's company, as GET .../current last answered. */
+export interface CurrentWorkstation {
+  id: number
+  code: string
+  /** The store it stands in; the POS opens only on a workstation with one. */
+  siteId: number | null
+  isEnabled: boolean
+}
+
+/** A POS session (API_GUIDE 13i): POST /pos/sign-in's answer without its token. */
+export interface PosSessionInfo {
+  expiresAt: string
+  idleTimeoutSeconds: number
+  employee: {
+    id: number
+    employeeNo: string
+    name: string
+    posRole: { id: number; code: string; name: string } | null
+  }
+  workstation: { id: number; code: string }
+  store: { id: number; code: string; name: string }
+  companyId: number
+}
+
+/** pos.signIn(): the server's answer (its body null on success), and the POS session opened. */
+export interface PosSignInResult {
+  response: ApiResponse
+  pos: PosSessionInfo | null
+}
+
+/** A staff ID or a PIN may not be longer (the server's are much shorter). */
+export const MAX_POS_INPUT = 100
 
 /** A user's preferences by key: plain JSON values the client alone reads (docs/PREFERENCES_API.md). */
 export type PreferenceItems = Record<string, unknown>
@@ -339,6 +377,26 @@ export interface StempyBridge {
      * sends it as X-Device-Key on the company's requests from then on.
      */
     pair(path: string, version: number): Promise<PairResult>
+    /**
+     * The workstation this computer is paired to in the session's company, once
+     * read at sign-in or on a company switch; null when not paired (or not known).
+     */
+    current(): Promise<CurrentWorkstation | null>
+  }
+  /**
+   * The POS session (API_GUIDE 13i): an employee signed in with staff ID and PIN,
+   * under the account's session, on this paired workstation. Its token stays in
+   * the main process; api.request({ pos: true }) is sent with it.
+   */
+  pos: {
+    /** The POS session open on this computer, or null. */
+    get(): Promise<PosSessionInfo | null>
+    /** POST /pos/sign-in. The PIN is neither kept nor logged. */
+    signIn(employeeNo: string, pin: string): Promise<PosSignInResult>
+    /** POST /pos/sign-out ("Switch cashier"); the account stays signed in. */
+    signOut(): Promise<void>
+    /** Called when the server ends the POS session (a 401 on a POS request). Returns an unsubscribe. */
+    onEnded(listener: () => void): () => void
   }
   /**
    * The signed-in user's preferences kept on this machine, while the server does
@@ -386,6 +444,11 @@ export const IPC = {
   apiFetchBytes: 'stempy:api:fetchBytes',
   apiUpload: 'stempy:api:upload',
   workstationPair: 'stempy:workstation:pair',
+  workstationCurrent: 'stempy:workstation:current',
+  posGet: 'stempy:pos:get',
+  posSignIn: 'stempy:pos:signIn',
+  posSignOut: 'stempy:pos:signOut',
+  posEnded: 'stempy:pos:ended',
   prefsRead: 'stempy:prefs:read',
   prefsWrite: 'stempy:prefs:write',
   prefsClear: 'stempy:prefs:clear',

@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import { describeError, log } from './log'
 import {
   accountTokenOf,
+  posTokenOf,
   readSessionFile,
   serializeSessionFile,
   SESSION_FILE,
   withAccountToken,
+  withPosToken,
   type SessionFile
 } from './sessionFile'
 
@@ -50,10 +52,7 @@ export function canKeepSession(): boolean {
   return safeStorage.isEncryptionAvailable()
 }
 
-/** The account token kept for that server, read back; undefined if none or unreadable. */
-export function keptAccountToken(serverUrl: string | null): string | undefined {
-  const cipher = accountTokenOf(current(), serverUrl)
-  if (cipher === undefined) return undefined
+function decrypt(cipher: string): string | undefined {
   try {
     return safeStorage.decryptString(Buffer.from(cipher, 'base64'))
   } catch (e) {
@@ -62,7 +61,60 @@ export function keptAccountToken(serverUrl: string | null): string | undefined {
   }
 }
 
-/** Keeps the account token for that server. Never fails: at worst it is not kept. */
+/** The account token kept for that server, read back; undefined if none or unreadable. */
+export function keptAccountToken(serverUrl: string | null): string | undefined {
+  const cipher = accountTokenOf(current(), serverUrl)
+  return cipher === undefined ? undefined : decrypt(cipher)
+}
+
+/** Whether an account token is kept for that server ("Stay signed in" was ticked). */
+export function isSessionKept(serverUrl: string | null): boolean {
+  return accountTokenOf(current(), serverUrl) !== undefined
+}
+
+/** The POS token kept for that server and its company, read back; undefined if none. */
+export function keptPosToken(
+  serverUrl: string | null
+): { token: string; companyId: number } | undefined {
+  const kept = posTokenOf(current(), serverUrl)
+  if (kept === undefined) return undefined
+  const token = decrypt(kept.token)
+  return token === undefined ? undefined : { token, companyId: kept.companyId }
+}
+
+/**
+ * Keeps the POS token beside the account token kept for that server; nothing when
+ * the account's is not kept ("Stay signed in" unticked). Never fails.
+ */
+export async function keepPosToken(
+  serverUrl: string,
+  token: string,
+  companyId: number
+): Promise<void> {
+  if (!canKeepSession() || !isSessionKept(serverUrl)) return
+  try {
+    const cipher = safeStorage.encryptString(token).toString('base64')
+    await write(withPosToken(current(), serverUrl, { token: cipher, companyId }))
+  } catch (e) {
+    log('error', 'session', `POS session not kept: ${describeError(e)}`)
+  }
+}
+
+/** Forgets the POS token kept for that server, if any; the account's stays. Never fails. */
+export async function dropPosToken(serverUrl: string | null): Promise<void> {
+  if (serverUrl === null || posTokenOf(current(), serverUrl) === undefined) return
+  try {
+    await write(withPosToken(current(), serverUrl, null))
+    log('info', 'session', 'kept POS session dropped')
+  } catch (e) {
+    log('error', 'session', `kept POS session not dropped: ${describeError(e)}`)
+  }
+}
+
+/**
+ * Keeps the account token for that server (a POS token kept from an earlier
+ * session is forgotten). Never fails: at worst it is not kept.
+ */
 export async function keepAccountToken(serverUrl: string, token: string): Promise<void> {
   if (!canKeepSession()) {
     log('warn', 'session', 'not kept: no secure storage on this computer')
@@ -76,7 +128,7 @@ export async function keepAccountToken(serverUrl: string, token: string): Promis
   }
 }
 
-/** Forgets the account token kept for that server, if any. Never fails. */
+/** Forgets the account token kept for that server, and the POS token with it. Never fails. */
 export async function dropAccountToken(serverUrl: string | null): Promise<void> {
   if (serverUrl === null || accountTokenOf(current(), serverUrl) === undefined) return
   try {

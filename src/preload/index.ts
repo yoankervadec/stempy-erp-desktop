@@ -67,7 +67,18 @@ const bridge: StempyBridge = {
     upload: (request, body) => ipcRenderer.invoke(IPC.apiUpload, request, body)
   },
   workstation: {
-    pair: (path, version) => ipcRenderer.invoke(IPC.workstationPair, path, version)
+    pair: (path, version) => ipcRenderer.invoke(IPC.workstationPair, path, version),
+    current: () => ipcRenderer.invoke(IPC.workstationCurrent)
+  },
+  pos: {
+    get: () => ipcRenderer.invoke(IPC.posGet),
+    signIn: (employeeNo, pin) => ipcRenderer.invoke(IPC.posSignIn, employeeNo, pin),
+    signOut: () => ipcRenderer.invoke(IPC.posSignOut),
+    onEnded: (listener) => {
+      const handler = (): void => listener()
+      ipcRenderer.on(IPC.posEnded, handler)
+      return () => ipcRenderer.removeListener(IPC.posEnded, handler)
+    }
   },
   localPreferences: {
     read: () => ipcRenderer.invoke(IPC.prefsRead),

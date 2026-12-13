@@ -91,6 +91,26 @@ const TEXTS = {
   password: { fr: 'Mot de passe', en: 'Password' },
   changePassword: { fr: 'Changer le mot de passe', en: 'Change password' },
   thisComputer: { fr: 'Cet ordinateur', en: 'This computer' },
+  pos: { fr: 'Point de vente', en: 'Point of sale' },
+  posPrompt: {
+    fr: "Entrez votre numéro d'employé et votre NIP.",
+    en: 'Enter your staff ID and PIN.'
+  },
+  posStaffId: { fr: "Numéro d'employé", en: 'Staff ID' },
+  posPin: { fr: 'NIP', en: 'PIN' },
+  posEnded: {
+    fr: "La session du point de vente a pris fin. Entrez de nouveau votre numéro d'employé et votre NIP.",
+    en: 'The POS session has ended. Enter your staff ID and PIN again.'
+  },
+  posCashier: { fr: 'Caissier', en: 'Cashier' },
+  posRole: { fr: 'Rôle', en: 'Role' },
+  posStore: { fr: 'Magasin', en: 'Store' },
+  posWorkstation: { fr: 'Poste', en: 'Workstation' },
+  posSwitchCashier: { fr: 'Changer de caissier', en: 'Switch cashier' },
+  posNoScreens: {
+    fr: 'Les écrans de vente viendront ici.',
+    en: 'The sale screens will come here.'
+  },
   thisComputerNotPaired: {
     fr: "Cet ordinateur n'est jumelé à aucun poste de travail dans cette société.",
     en: 'This computer is not paired to a workstation in this company.'
