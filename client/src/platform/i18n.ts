@@ -382,6 +382,11 @@ const TEXTS = {
     fr: 'Ouvrir la table dans sa propre fenêtre',
     en: 'Open the table in its own window'
   },
+  keepOnTop: { fr: 'Garder au premier plan', en: 'Keep on top' },
+  stopKeepingOnTop: {
+    fr: 'Ne plus garder au premier plan',
+    en: 'Stop keeping on top'
+  },
   shiftClickNewWindow: {
     fr: 'Maj+clic : dans une nouvelle fenêtre',
     en: 'Shift+click: in a new window'

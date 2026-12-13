@@ -42,7 +42,8 @@ const bridge: StempyBridge = {
     install: () => ipcRenderer.invoke(IPC.updatesInstall)
   },
   window: {
-    open: (path, kind) => ipcRenderer.invoke(IPC.windowOpen, path, kind)
+    open: (path, kind) => ipcRenderer.invoke(IPC.windowOpen, path, kind),
+    setOnTop: (onTop) => ipcRenderer.send(IPC.windowOnTop, onTop === true)
   },
   display: {
     // Bounded: a page should never become unreadable from a stored value.

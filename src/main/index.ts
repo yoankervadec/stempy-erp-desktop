@@ -124,8 +124,8 @@ function titleBarOptions(): Electron.BrowserWindowConstructorOptions {
 /**
  * A window of the app. The main one opens as it was left. Another app window is
  * the whole app on a page; a table window is one list alone, in a plain native
- * frame titled with the list's name, kept above the other windows (a list to look
- * at while working elsewhere). All share the session (it lives here).
+ * frame titled with the list's name; its page keeps it above the other windows
+ * while the user's pin says so (window.setOnTop). All share the session (it lives here).
  */
 function createWindow(kind: WindowKind = 'main', path?: string): void {
   const size =
@@ -139,7 +139,6 @@ function createWindow(kind: WindowKind = 'main', path?: string): void {
     ...(kind === 'table' ? {} : titleBarOptions()),
     minWidth: kind === 'table' ? 480 : 900,
     minHeight: kind === 'table' ? 320 : 600,
-    alwaysOnTop: kind === 'table',
     show: false,
     autoHideMenuBar: true,
     title: 'Stempy ERP',
@@ -208,6 +207,14 @@ function registerWindowIpc(): void {
     if (!window || typeof zoom !== 'number' || !(zoom >= 0.5 && zoom <= 2)) return
     if (new URL(event.sender.getURL()).searchParams.get('window') === 'table') return
     fitTitleBar(window, zoom)
+  })
+  // A table window's pin: only a table window may float above the others.
+  ipcMain.on(IPC.windowOnTop, (event, onTop: unknown) => {
+    if (!isTrustedUrl(event.senderFrame?.url ?? '')) return
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || typeof onTop !== 'boolean') return
+    if (new URL(event.sender.getURL()).searchParams.get('window') !== 'table') return
+    window.setAlwaysOnTop(onTop)
   })
   ipcMain.handle(IPC.windowOpen, (event, path: unknown, kind: unknown) => {
     fromOurRenderer(event, isTrustedUrl)
