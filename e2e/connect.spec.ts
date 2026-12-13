@@ -75,7 +75,7 @@ test('a server that answers is kept, and the sign-in form follows', async () => 
   await expect(page.locator('input[type=password]')).toBeVisible()
   const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
   const stored = JSON.parse(readFileSync(join(userData, 'machine.json'), 'utf8'))
-  expect(stored).toMatchObject({ version: 1, serverUrl: serverUrl() })
+  expect(stored).toMatchObject({ version: 2, serverUrl: serverUrl() })
   expect(stored.installId).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/
   )

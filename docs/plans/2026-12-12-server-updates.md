@@ -19,7 +19,7 @@ with: "Do the next session of docs/plans/2026-12-12-server-updates.md". This fil
 |---|---|---|---|---|
 | 1 | Breaking cleanup: no PIN approvals, no "My PIN"; docs | `fix/no-pin-approvals` | - | [x] 2026-12-12, see git log |
 | 2 | New screens and the POS role permissions tab | `feature/staff-and-devices` | 1 | [x] 2026-12-13, see git log |
-| 3 | Workstation pairing and `X-Device-Key` (ROADMAP item 3) | `feature/workstation-pairing` | 1 | [ ] |
+| 3 | Workstation pairing and `X-Device-Key` (ROADMAP item 3) | `feature/workstation-pairing` | 1 | [x] 2026-12-13, see git log |
 | 4 | Stay signed in, `GET /auth/session` (ROADMAP item 4a) | `feature/stay-signed-in` | 1 | [ ] |
 | 5 | POS sign-in plumbing and bare POS shell (ROADMAP item 4b) | `feature/pos-sign-in` | 3, 4 | [ ] |
 
@@ -52,6 +52,27 @@ Session 2 (2026-12-13):
 - `FieldInput`: a `secret` param's `PasswordInput` now sets `aria-invalid` (Mantine set only `data-invalid`).
 - Server ask written: "Store account title" (`/meta` titles it by `id`).
 - `e2e/focus.spec.ts` (two tests) failed once in the full run and passed alone: another intermittent one.
+
+Session 3 (2026-12-13):
+- Main process: `src/main/deviceKeys.ts` keeps the keys (`canKeepDeviceKeys`, `deviceKeyFor`, `keepDeviceKey`,
+  `dropDeviceKey`; the plain key is cached in memory per server and company). Session 4's `session.json` can follow
+  the same pattern: `safeStorage.encryptString`, base64, nothing written without `isEncryptionAvailable()`.
+- `session.ts`: every signed-in call takes its headers from `headersOf(session)` (token, company, device key); add
+  the POS token there in session 5. `currentWorkstation()` gives the cached row (`id`, `code`, `siteId`,
+  `isEnabled`) for the session's company, or null. It is read by `refreshWorkstation()` at sign-in and on a company
+  switch, without waiting (no key: no call); any GET of `/devices/workstations/current`, the renderer's included,
+  updates it and drops the key on `404 DEVICE_NOT_PAIRED`.
+- The pair IPC is `workstation.pair(path, version)`: the action's path with its id filled in (it must end in
+  `/pair`), not `(path, id, version)`. It answers `PairResult`: `{ response }` (body: the row alone) or
+  `{ failure: 'noSecureStorage' }`.
+- `ResourceOverride.actions` is `Record<string, ActionHandler | null>` (`ActionHandler` in
+  `actions/ActionDialog.tsx`, which gets a `t` for chrome texts). The dialog shows the confirm text and runs it.
+- Renderer: the record stack now wraps the whole main window (`MainLayout` -> `RecordStackProvider` ->
+  `MainShell`), so shell menus can open records; `shell/showError.ts` holds the menus' error notification.
+  "This computer" is shown only when `/meta` has `workstation` (a user without `devices.workstation.read` does not
+  see it).
+- e2e pairs the computer running the tests in the dev app's own `machine.json` and leaves it unpaired. The
+  workstation `E2E-WS` (session 2's spec) is no longer used.
 
 ---
 

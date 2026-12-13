@@ -25,7 +25,7 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       resource**: a `workstation` row per computer (its printers, cash drawer, customer
       display, payment terminal), drawn by the generic screens, set up centrally,
       audited, kept when a computer is replaced (server: API_GUIDE 13h). Built in
-      sessions 2 and 3 of `docs/plans/2026-12-12-server-updates.md`.
+      sessions 2 and 3 of `docs/plans/2026-12-12-server-updates.md` (done 2026-12-13).
       The computer keeps only what the server cannot hold:
       - `machine.json` in the app's data folder (done 2026-12-11, `src/main/machine.ts`):
         the server address (moved from `server.json`) and an `installId` (shown in
@@ -33,12 +33,18 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       - The device keys from pairing, one per server and company, encrypted with
         `safeStorage` (a credential: never in the renderer, never in the log or
         diagnostics). Sent as `X-Device-Key` on that company's requests. In
-        `machine.json` version 2, read by this one without loss.
+        `machine.json` version 2 (done 2026-12-13, `src/main/deviceKeys.ts`); a version 1
+        app reading it keeps them. Without `safeStorage` pairing is refused before it
+        is asked.
       - Window positions (`window-state.json`, a cache, not a setting).
-      Client side: pairing ("Pair this computer" on a workstation,
-      an override: the client adds `installId`, the host name and its version to the
-      body), "This computer" in the user menu (`GET .../current`: the paired row, or
-      none), the key dropped on `DEVICE_NOT_PAIRED`.
+      Client side (done 2026-12-13): "Pair this computer" on a workstation (an action
+      override, `overrides/pairWorkstation.ts`: the main process adds `installId`, the
+      host name, the platform and its version to the body and keeps the key), "This
+      computer" in the user menu and the command bar (`GET .../current`: the paired
+      row, or "not paired"), the key dropped on `404 DEVICE_NOT_PAIRED` and kept on
+      `403`. The main process reads `current` at sign-in and on a company switch and
+      keeps the row (id, code, store, enabled) for the POS. Copy Diagnostics says
+      "Paired: yes, workstation CODE" or "no".
 - [ ] **4. Session model.** Decided 2026-12-11:
       - **Stay signed in**: a checkbox on the sign-in form, off by default. Ticked, the
         token is kept across restarts, encrypted with `safeStorage` (the OS keychain /
@@ -157,6 +163,11 @@ client side is built in sessions, by `docs/plans/2026-12-12-server-updates.md`. 
       `RATE_TARGET_REQUIRED`); a store account whose user has no access to the company
       (`NOT_AN_ACTIVE_MEMBER`); a workstation's `INVALID_PORT` and `cashDrawer` needing a
       receipt printer; a POS role with `allPermissions` (the tab says so, ticks locked).
+- [ ] Pairing (2026-12-13), beyond `e2e/pairing.spec.ts`: on Windows (DPAPI, the
+      `win` platform on the row); pairing a second workstation from the same computer
+      (the first one shows unpaired); a pair with a stale version (the conflict
+      dialog); a workstation paired in one company, then "This computer" in another
+      ("not paired"); a packaged build, where macOS may ask for the keychain once.
 - [ ] Changing one's time zone (user menu > Time zone): every window reloads and
       shows moments in the new zone; the company's `timeZone` picker on its card
       (the e2e tests do not write either).

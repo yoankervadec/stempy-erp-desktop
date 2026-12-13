@@ -9,7 +9,7 @@ import {
 import { describeError, log, logFilePath, recentFailures, recentLines } from './log'
 import { installId } from './machine'
 import { serverUrl } from './server'
-import { fromOurRenderer, sessionSummary } from './session'
+import { fromOurRenderer, sessionSummary, workstationSummary } from './session'
 
 /**
  * "Copy Diagnostics": what someone helping the user needs to find a problem, as
@@ -17,7 +17,7 @@ import { fromOurRenderer, sessionSummary } from './session'
  * in, each window's page, the last failed requests (their ids are in the server's
  * log) and the last lines of the app's log. Never a token, a password, a device
  * key or a record's data. The install id is not a secret: it names this
- * installation, as a paired workstation will show it.
+ * installation, as a paired workstation shows it.
  */
 
 const contexts = new Map<number, DiagnosticsContext>()
@@ -62,6 +62,8 @@ export function diagnosticsText(note?: string): string {
   lines.push(`Install:  ${installId()}`)
   lines.push(`Server:   ${serverUrl() ?? 'none chosen'}`)
   lines.push(`Session:  ${sessionSummary()}`)
+  // Paired or not, and to which row: never the device key.
+  lines.push(`Paired:   ${workstationSummary()}`)
   lines.push(`Log file: ${logFilePath() ?? 'none'}`)
   lines.push('')
   lines.push('Windows:')

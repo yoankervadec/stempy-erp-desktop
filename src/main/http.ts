@@ -18,6 +18,8 @@ export interface ServerHeaders {
   companyId?: number | null
   /** Only before sign-in: the server answers in the first of fr / en it finds. */
   acceptLanguage?: string
+  /** This computer's workstation key for companyId (deviceKeys.ts), sent as X-Device-Key. */
+  deviceKey?: string
 }
 
 /** Refuses anything that is not a plain server path, so a request can only reach the chosen server. */
@@ -62,8 +64,8 @@ function errorCode(body: unknown): string | undefined {
   return typeof code === 'string' ? code.slice(0, 80) : undefined
 }
 
-/** The request's headers: the server's, then the few the renderer may set. */
-function headersFor(
+/** The request's headers: the server's, then the few the renderer may set. Exported for tests. */
+export function headersFor(
   request: ApiRequest,
   server: ServerHeaders,
   requestId: string,
@@ -72,6 +74,8 @@ function headersFor(
   const headers: Record<string, string> = { Accept: accept, 'X-Request-Id': requestId }
   if (server.token) headers['Authorization'] = `Bearer ${server.token}`
   if (server.companyId != null) headers['X-Company-Id'] = String(server.companyId)
+  // A key belongs to one company: never sent without it.
+  if (server.deviceKey && server.companyId != null) headers['X-Device-Key'] = server.deviceKey
   if (server.acceptLanguage) headers['Accept-Language'] = server.acceptLanguage
   if (request.headers?.['If-None-Match'])
     headers['If-None-Match'] = request.headers['If-None-Match']

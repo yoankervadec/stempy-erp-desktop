@@ -34,6 +34,8 @@ the client's own logic, where a mistake would be silent:
 | `platform/diagnostics.test.ts` | which errors offer "Copy details", the note an error gives |
 | `src/main/fileName.test.ts` | an export's file name from Content-Disposition: UTF-8 first, never a folder |
 | `src/main/log.test.ts` | the log file: line format, rotation to two files, failed requests kept |
+| `src/main/machineFile.test.ts` | `machine.json`: a version 1 file read as version 2 without loss, a newer version's keys kept, device keys found only for their server and company, unreadable ones dropped |
+| `src/main/http.test.ts` | `X-Device-Key`: sent only with its company, never set by the renderer |
 
 Shared fixtures (fields, a document resource, rows, the OS locale) are in
 `client/src/test/fixtures.ts`.
@@ -123,10 +125,17 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/staff.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding every
   permission, a store in the company (the dev seed makes one) and at least one POS
   permission declared by the server. It sets up, and reuses on later runs, the POS role
-  `E2E_POS`, the employee `E2E01` and the workstation `E2E-WS`. A POS role's permissions
-  tab lists the POS catalogue only; an employee's PIN set through the generic action
-  dialog (masked, a refusal on the input, empty when opened again) and cleared after the
-  server's question; a workstation offers no `pair` yet. It clears the PIN at the end.
+  `E2E_POS` and the employee `E2E01`. A POS role's permissions tab lists the POS
+  catalogue only; an employee's PIN set through the generic action dialog (masked, a
+  refusal on the input, empty when opened again) and cleared after the server's
+  question. It clears the PIN at the end.
+- `e2e/pairing.spec.ts` writes (`STEMPY_E2E_WRITE=1`) and needs a user holding
+  `devices.workstation.*`. It pairs the computer running the tests to the workstation
+  `E2E-PAIR` (set up and reused): the row shows this host, `machine.json` holds only
+  ciphertext for the company, "This computer" opens the row (so `X-Device-Key` was
+  sent), and Copy Diagnostics names it without the key. Unpaired, "This computer" says
+  so and the key is dropped. It leaves the row unpaired; the workstation `E2E-WS` of
+  earlier runs is no longer used and may be deleted.
 - `e2e/scanning.spec.ts` writes (`STEMPY_E2E_WRITE=1`): a throwaway barcode on the
   first enabled product and a draft invoice, both deleted afterwards. Typed as a
   scanner does (the code and Enter at once) into new lines: a barcode and a product

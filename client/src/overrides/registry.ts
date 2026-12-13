@@ -1,10 +1,12 @@
 import type { ComponentType } from 'react'
+import type { ActionHandler } from '../actions/ActionDialog'
 import type { Condition, LayoutTab, MetaResource, MetaScreen, ResourceKey, Row } from '../api/types'
 import type { FieldInputProps } from '../fields/FieldInput'
 import { TimeZoneInput } from '../fields/TimeZoneInput'
 import { JobKeyInput } from './JobKeyInput'
 import { LogoPanel } from './LogoPanel'
 import { MembersScreen } from './MembersScreen'
+import { pairWorkstation } from './pairWorkstation'
 import { PosRolePermissionsPanel, RolePermissionsPanel } from './RolePermissionsPanel'
 import { SchedulePreviewPanel } from './SchedulePreviewPanel'
 
@@ -33,11 +35,12 @@ export interface ResourceOverride {
    */
   fields?: Record<string, ComponentType<FieldInputProps>>
   /**
-   * Record actions of _meta.actions the client handles itself, by action name.
-   * null: not offered by this client (yet); the generic dialog would send a
-   * body the action can't take.
+   * Record actions of _meta.actions the client runs itself, by action name: the
+   * action dialog shows the server's confirm text and runs the handler in place
+   * of the generic call. null: not offered by this client (yet), when the generic
+   * dialog would send a body the action can't take.
    */
-  actions?: Record<string, null>
+  actions?: Record<string, ActionHandler | null>
 }
 
 export interface RecordPanelProps {
@@ -66,11 +69,10 @@ export const overrides: Partial<Record<ResourceKey, ResourceOverride>> = {
     tabs: { permissions: PosRolePermissionsPanel }
   },
   workstation: {
-    // pair takes a body the client fills itself (installId, host, platform,
-    // clientVersion) and answers a device key the main process must keep, so the
-    // generic dialog can't run it. Hidden until pairing is built (session 3 of
-    // docs/plans/2026-12-12-server-updates.md). API_GUIDE 13h.
-    actions: { pair: null }
+    // pair takes a body only the main process can fill (installId, host,
+    // platform, clientVersion) and answers a device key it alone must keep, so
+    // the generic call can't run it. unpair stays generic. API_GUIDE 13h.
+    actions: { pair: pairWorkstation }
   },
   company: {
     // The logo is an image, not a field: GET / PUT (the file as the body, its
