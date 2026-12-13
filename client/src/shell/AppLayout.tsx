@@ -385,6 +385,13 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
   const header = useClickOutside(() => setShown(false))
   useHotkeys([['Escape', () => setShown(false)]], [], true)
   const barVisible = pinned || shown
+  // Modals and dialogs start under the header (theme.css): it stays in view and usable.
+  const headerHeight = pinned ? HEADER_HEIGHT + BAR_HEIGHT : HEADER_HEIGHT
+  useEffect(() => {
+    const root = document.documentElement.style
+    root.setProperty('--app-header-height', `${headerHeight}px`)
+    return () => void root.removeProperty('--app-header-height')
+  }, [headerHeight])
   const [customizing, setCustomizing] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [displaying, setDisplaying] = useState(false)
@@ -544,8 +551,11 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
       <CustomizeMenuContext.Provider value={customize}>
         <HelpSheets />
         <AppShell
-          header={{ height: pinned ? HEADER_HEIGHT + BAR_HEIGHT : HEADER_HEIGHT }}
+          header={{ height: headerHeight }}
           padding={0}
+          // Above the modals (200, their questions 250) and popovers (300): the command
+          // bar hangs from the header over whatever is open.
+          zIndex={350}
           transitionDuration={0}
         >
           <AppShell.Header className={classes.header} ref={header}>

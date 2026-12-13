@@ -2,17 +2,23 @@
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
 
-/* A large record modal starts under the 36px title bar (the window's buttons and its
-   drag area) with 12px to spare, ends 12px above the bottom (60px in all, the modal's
-   yOffset), and keeps one height so it does not grow as sections open. A record
-   stacked over others sits further in on every side (--record-inset, RecordModal). */
+/* A large record modal starts 12px under the application header (where its modal
+   layer starts, theme.css) or, in a window without one, 12px under the 36px title band
+   (the window's buttons and its drag area); it ends 12px above the bottom and keeps one
+   height so it does not grow as sections open. A record stacked over others sits
+   further in on every side (--record-inset, RecordModal). */
 .largeInner {
-  padding-top: calc(48px + var(--record-inset, 0px));
+  --record-top: max(var(--app-header-height, 0px), 36px);
+  padding-top: calc(
+    var(--record-top) - var(--app-header-height, 0px) + 12px + var(--record-inset, 0px)
+  );
   padding-bottom: calc(12px + var(--record-inset, 0px));
 }
 
 .large {
-  height: calc(100dvh - var(--modal-y-offset) * 2 - var(--record-inset, 0px) * 2);
+  height: calc(
+    100dvh - max(var(--app-header-height, 0px), 36px) - 24px - var(--record-inset, 0px) * 2
+  );
 }
 
 /* Another record is open over this one: its frame shows around that one, not its

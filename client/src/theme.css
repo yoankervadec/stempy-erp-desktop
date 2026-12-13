@@ -86,3 +86,11 @@ html[data-busy],
 html[data-busy] * {
   cursor: progress !important;
 }
+
+/* Modals and dialogs, their grey layer included, start under the application header
+   (--app-header-height, set by the shell; none in a table window or at sign-in): the
+   header stays in view and usable over any of them. */
+.mantine-Modal-overlay,
+.mantine-Modal-inner {
+  top: var(--app-header-height, 0px);
+}

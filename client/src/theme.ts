@@ -28,6 +28,7 @@ import {
   Tooltip,
   type MantineColorsTuple
 } from '@mantine/core'
+import { commandBarShard } from './platform/scrollShards'
 
 /**
  * The look: plain, dense and still, in the spirit of Dynamics NAV. See
@@ -114,7 +115,14 @@ export const theme = createTheme({
     }),
 
     // Overlays
-    Modal: Modal.extend({ defaultProps: { ...still, overlayProps: { backgroundOpacity: 0.3 } } }),
+    Modal: Modal.extend({
+      defaultProps: {
+        ...still,
+        overlayProps: { backgroundOpacity: 0.3 },
+        // The command bar, open over a modal, scrolls (platform/scrollShards.ts).
+        removeScrollProps: { shards: [commandBarShard] }
+      }
+    }),
     Drawer: Drawer.extend({ defaultProps: still }),
     Menu: Menu.extend({ defaultProps: still }),
     Popover: Popover.extend({ defaultProps: still }),
