@@ -98,6 +98,9 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
         // Large records stack as cascading frames; a small one opens over them as it is.
         const large = recordModalSize(resource) === 'large'
         const largeUnder = entries.slice(0, index).filter((x) => isLarge(x.resourceKey)).length
+        const largeOver = entries
+          .slice(index + 1)
+          .filter((x) => x.shown && isLarge(x.resourceKey)).length
         const close = (): void => {
           api.remove(entry.key)
           entry.onClose?.()
@@ -154,7 +157,8 @@ export function RecordStackProvider({ children }: { children: ReactNode }): Reac
               nav={nav}
               opener={entry.opener}
               inset={large ? largeUnder : 0}
-              // A large record shown over it: only this one's frame shows, around that one.
+              over={large ? largeOver : 0}
+              // A large record shown over it: only this one's edge shows, above that one.
               covered={entries.slice(index + 1).some((x) => x.shown && isLarge(x.resourceKey))}
               // Over another large record, it stands on that one's frame: no second dimming.
               dimmed={!(large && largeUnder > 0)}

@@ -132,10 +132,11 @@ there, not with inline styles on a screen.
     customer, documents).
   - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box,
     its scrollbar always shown while columns are cut.
-  - **Stacked** large records (a customer opened from an invoice): each sits 16px
-    further in on every side than the large one under it. A large record covered by
-    another shows only its frame around it, not its title or content, and is not
-    dimmed again.
+  - **Stacked** large records (a customer opened from an invoice) look like a stack of
+    cards: each starts 8px lower than the large one under it and is 12px wider on each
+    side, all ending at the same bottom. Of the ones under it, only a thin tinted strip
+    along the top shows, one per record (at most 3), never their title or content; they
+    are not dimmed again.
   - A small record (a currency) opens over the others as it is, leaving them in view
     and dimmed.
   - A click outside the front record closes it (saving first, as closing does).

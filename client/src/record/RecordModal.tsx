@@ -33,8 +33,15 @@ function RecordScroll(props: ScrollAreaAutosizeProps): React.JSX.Element {
   )
 }
 
-/** Each record in the stack sits this much further in than the one under it. */
-const INSET = 16
+/**
+ * Stacked large records, as a stack of cards: each one starts STEP lower than the one
+ * under it and is SIDE wider on each side, so of the ones under it only a strip along
+ * the top shows (the stack's depth, not their content). At most MAX_DEPTH steps: the
+ * deeper ones sit with the last.
+ */
+const STEP = 8
+const SIDE = 12
+const MAX_DEPTH = 3
 
 /** Tells once the record is in (the modal shows from then on). */
 function ReportShown({ shown, onShown }: { shown: boolean; onShown: () => void }): null {
@@ -67,6 +74,7 @@ export function RecordModal({
   onClose,
   opener = null,
   inset = 0,
+  over = 0,
   covered = false,
   dimmed = true,
   onShown,
@@ -78,8 +86,10 @@ export function RecordModal({
   onClose: () => void
   /** What had the focus when the record was opened. */
   opener?: Element | null
-  /** How many large records are open under this large one: it sits in by as many steps. */
+  /** How many large records are open under this large one: it sits as many steps lower. */
   inset?: number
+  /** How many large records are shown over this large one: it is as many steps narrower. */
+  over?: number
   /** A large record is open over this one: only its frame shows, around that one. */
   covered?: boolean
   /**
@@ -208,7 +218,11 @@ export function RecordModal({
             <Modal
               opened={shown || !loading}
               overlayProps={{ backgroundOpacity: dimmed ? 0.3 : 0 }}
-              style={{ '--record-inset': `${inset * INSET}px` } as React.CSSProperties}
+              style={
+                {
+                  '--record-down': `${Math.min(inset, MAX_DEPTH) * STEP}px`
+                } as React.CSSProperties
+              }
               className={covered ? classes.covered : undefined}
               onClose={() => void requestClose()}
               title={
@@ -224,10 +238,10 @@ export function RecordModal({
                 </div>
               }
               // Small: a lookup table. Large: the window less a margin (docs/STYLE.md).
-              // Stacked large records: each one further in (INSET per large one under it).
+              // Stacked large records: lower and wider than the ones under it (STEP, SIDE).
               // A small one opens over the others as it is, leaving them in view.
               size={large ? '100%' : 640}
-              xOffset={large ? 24 + inset * INSET : undefined}
+              xOffset={large ? 24 + Math.min(over, MAX_DEPTH) * SIDE : undefined}
               // Large: its margins are set out in RecordModal.module.css.
               yOffset={large ? 30 : undefined}
               classNames={

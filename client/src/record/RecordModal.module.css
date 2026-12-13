@@ -5,27 +5,40 @@
 /* A large record modal starts 12px under the application header (where its modal
    layer starts, theme.css) or, in a window without one, 12px under the 36px title band
    (the window's buttons and its drag area); it ends 12px above the bottom and keeps one
-   height so it does not grow as sections open. A record stacked over others sits
-   further in on every side (--record-inset, RecordModal). */
+   height so it does not grow as sections open. A record stacked over others starts
+   lower (--record-down) and is wider (RecordModal), all ending at the same bottom: of
+   the ones under it, only a strip along the top shows. */
 .largeInner {
   --record-top: max(var(--app-header-height, 0px), 36px);
   padding-top: calc(
-    var(--record-top) - var(--app-header-height, 0px) + 12px + var(--record-inset, 0px)
+    var(--record-top) - var(--app-header-height, 0px) + 12px + var(--record-down, 0px)
   );
-  padding-bottom: calc(12px + var(--record-inset, 0px));
+  padding-bottom: 12px;
 }
 
 .large {
-  height: calc(
-    100dvh - max(var(--app-header-height, 0px), 36px) - 24px - var(--record-inset, 0px) * 2
-  );
+  height: calc(100dvh - max(var(--app-header-height, 0px), 36px) - 24px - var(--record-down, 0px));
 }
 
-/* Another record is open over this one: its frame shows around that one, not its
-   content (kept mounted, with its state and scroll). */
+/* Another large record is open over this one: it shows as a plain card behind that one
+   (a tinted strip along the top), not its title or content (kept mounted, with its
+   state and scroll). */
 .covered :global(.mantine-Modal-header),
 .covered :global(.mantine-Modal-body) {
   visibility: hidden;
+}
+
+.covered :global(.mantine-Modal-content) {
+  border: 1px solid var(--mantine-color-default-border);
+  box-shadow: none;
+}
+
+[data-mantine-color-scheme='light'] .covered :global(.mantine-Modal-content) {
+  background-color: var(--mantine-color-gray-1);
+}
+
+[data-mantine-color-scheme='dark'] .covered :global(.mantine-Modal-content) {
+  background-color: var(--mantine-color-dark-6);
 }
 
 /* A record slides up as it first opens (once it is loaded); stepping to the previous or
