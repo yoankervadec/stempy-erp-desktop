@@ -52,6 +52,13 @@ test('it opens in place over its trigger, animates every time, and closes on a c
     // Its input is where the trigger was: the panel's top at the trigger's.
     const [box, at] = await Promise.all([palette(page).boundingBox(), trigger(page).boundingBox()])
     expect(Math.abs(box!.y - at!.y)).toBeLessThanOrEqual(2)
+    // Not part of the title bar's drag region, which would take the real mouse.
+    expect(
+      await palette(page)
+        .locator('[role=option]')
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))
+    ).toBe('no-drag')
     // No grey layer.
     await expect(page.locator('.mantine-Modal-overlay')).toHaveCount(0)
     if (i === 0) await page.keyboard.press('Escape')
