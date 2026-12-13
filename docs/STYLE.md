@@ -210,8 +210,14 @@ there, not with inline styles on a screen.
     show or hide filters)
   - **Go to:** every page from `/meta.menu`, with its module as a hint
   - **Application:** home, pin or unpin the menu, sign out
-- Matching ignores case and accents and needs every typed word. Labels that start with
-  the first word come first.
+- Matching ignores case and accents and needs every typed word, as typed or loosely (3
+  letters or more, in order, in one word starting with the same letter: "custmr" finds
+  Customers, "sls inv" Sales invoices). Matches as typed come before loose ones, then
+  labels that start with what was typed (`shell/commandBarMatch.ts`).
+- What was run for a text comes first the next time it, or its start, is typed (the
+  latest 50, kept with the user's preferences).
+- While it is open, the menu bar's menus open on a click only (a menu opening on hover
+  would take the bar's keys).
 - Arrow keys move, `Enter` runs and `Esc` closes. A disabled action is listed but does
   not run.
 - How a screen offers commands:

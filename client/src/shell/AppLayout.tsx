@@ -187,16 +187,29 @@ const HEADER_HEIGHT = 36
  */
 function MenuBar({
   pinned,
+  hoverOpens,
   onTogglePin,
   onNavigate,
   onCustomize
 }: {
   pinned: boolean
+  /**
+   * Whether a menu opens on hover. Not while the command bar is open: an opening menu
+   * takes the focus, and the keys typed in the bar would go to it.
+   */
+  hoverOpens: boolean
   onTogglePin: () => void
   onNavigate: () => void
   onCustomize: () => void
 }): React.JSX.Element {
   const t = useText()
+  // The open menu: they open one at a time, and the command bar closes it as it opens.
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
+  const [hoverWas, setHoverWas] = useState(hoverOpens)
+  if (hoverWas !== hoverOpens) {
+    setHoverWas(hoverOpens)
+    if (!hoverOpens) setOpenMenu(null)
+  }
   const menu = usePersonalMenu()
   const { pathname } = useLocation()
   const isOpen = (id: string): boolean => {
@@ -233,7 +246,9 @@ function MenuBar({
       position="bottom-start"
       offset={0}
       withinPortal={false}
-      trigger="click-hover"
+      trigger={hoverOpens ? 'click-hover' : 'click'}
+      opened={openMenu === id}
+      onChange={(open) => setOpenMenu((current) => (open ? id : current === id ? null : current))}
       openDelay={60}
       closeDelay={150}
     >
@@ -400,6 +415,7 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
     return () => void root.removeProperty('--app-header-height')
   }, [headerHeight])
   const [customizing, setCustomizing] = useState(false)
+  const [commandBarOpen, setCommandBarOpen] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [displaying, setDisplaying] = useState(false)
   const [settingWorkDate, setSettingWorkDate] = useState(false)
@@ -595,7 +611,7 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
                   {t('appName')}
                 </UnstyledButton>
               </Group>
-              <CommandBar appCommands={appCommands} />
+              <CommandBar appCommands={appCommands} onOpenChange={setCommandBarOpen} />
               <Group gap={2} wrap="nowrap">
                 <UpdateButton />
                 <WorkDateIndicator onOpen={() => setSettingWorkDate(true)} />
@@ -614,6 +630,7 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
               <div className={pinned ? undefined : classes.floatingBar}>
                 <MenuBar
                   pinned={pinned}
+                  hoverOpens={!commandBarOpen}
                   onTogglePin={() => {
                     setPinned((p) => !p)
                     setShown(false)
