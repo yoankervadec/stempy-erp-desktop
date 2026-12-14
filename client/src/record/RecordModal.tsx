@@ -1,4 +1,4 @@
-import { Group, Modal, ScrollArea, Text, type ScrollAreaAutosizeProps } from '@mantine/core'
+import { Group, Modal, Text } from '@mantine/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Id, MetaResource } from '../api/types'
 import { useCopyLink } from '../platform/links'
@@ -20,17 +20,22 @@ import classes from './RecordModal.module.css'
 import { RecordView } from './RecordView'
 
 /**
- * The modal's scroll area, vertical only. Mantine's lets its content grow as wide as
- * the widest child (a line grid, min-content), which scrolls the whole modal sideways; here the
- * content keeps the modal's width and only the grid scrolls (its own container).
+ * The modal's frame, in place of its scroll area: nothing in it scrolls as a whole.
+ * The title, the action bar and the tabs stay put; the record's content and its
+ * FactBox pane scroll each in their own box (RecordView). Mantine gives it the
+ * content's largest height, which a small record (as tall as its content) needs.
  */
-function RecordScroll(props: ScrollAreaAutosizeProps): React.JSX.Element {
+function RecordFrame({
+  style,
+  children
+}: {
+  style?: React.CSSProperties
+  children?: React.ReactNode
+}): React.JSX.Element {
   return (
-    <ScrollArea.Autosize
-      {...props}
-      scrollbars="y"
-      classNames={{ content: classes.scrollContent }}
-    />
+    <div className={classes.frame} style={style}>
+      {children}
+    </div>
   )
 }
 
@@ -254,14 +259,19 @@ export function RecordModal({
               yOffset={large ? 30 : undefined}
               classNames={
                 large
-                  ? { inner: classes.largeInner, content: `${classes.large} ${enter}` }
-                  : { content: enter }
+                  ? {
+                      inner: classes.largeInner,
+                      content: `${classes.large} ${enter}`,
+                      header: classes.header,
+                      body: classes.body
+                    }
+                  : { content: enter, header: classes.header, body: classes.body }
               }
               // The content's animation, bubbled up through the portal.
               onAnimationEnd={(e) => {
                 if ((e.target as Element).classList.contains(classes.enter)) setEntered(true)
               }}
-              scrollAreaComponent={RecordScroll}
+              scrollAreaComponent={RecordFrame}
               // Only the front modal: one Escape closes one modal.
               closeOnEscape={top && !asking}
             >
@@ -288,14 +298,16 @@ export function RecordModal({
               />
               {/* The same action bar as a record page, at the top. */}
               {actions.some((g) => g.length > 0) && (
-                <Group mb="md" pb={6} className={classes.bar}>
+                <Group mb="xs" pb={6} className={classes.bar}>
                   <ActionBar groups={actions} />
                 </Group>
               )}
               {/* A failing form leaves the modal's frame: its title, Escape, the close button. */}
-              <ErrorBoundary scope={`record:${resource.key}`} kind="record" resetKey={id}>
-                {body}
-              </ErrorBoundary>
+              <div className={classes.record}>
+                <ErrorBoundary scope={`record:${resource.key}`} kind="record" resetKey={id}>
+                  {body}
+                </ErrorBoundary>
+              </div>
             </Modal>
           </>
         )}

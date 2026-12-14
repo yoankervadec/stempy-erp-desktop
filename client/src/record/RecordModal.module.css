@@ -56,8 +56,41 @@
   }
 }
 
-/* Mantine's scroll content is at least as wide as its widest child (min-content): keep
-   it the modal's width, so only a grid scrolls sideways. */
-.scrollContent {
-  min-width: 0 !important;
+/* The modal's frame (RecordModal's RecordFrame): its title, the action bar, then the
+   record, which takes the rest. Nothing scrolls here: the record's content and its
+   FactBox pane scroll each in their own box (RecordView.module.css), so the title, the
+   action bar and the tabs stay in view. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.large .frame {
+  height: 100%;
+}
+
+.header {
+  flex: none;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.bar {
+  flex: none;
+}
+
+.record {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* What is not the record's own layout (an error in its place) scrolls here. */
+  overflow-y: auto;
 }

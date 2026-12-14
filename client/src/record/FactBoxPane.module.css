@@ -1,16 +1,14 @@
 /* NAV's FactBox pane: a column of bordered panels on the right of the record, ruled
-   off from it by a thin line the record's full height. */
+   off from it by a thin line the record's full height. It never moves with the record:
+   it scrolls in its own box when its panels run taller than the modal. */
 .side {
   flex: none;
-  align-self: stretch;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding-left: 12px;
+  padding-bottom: 16px;
   border-left: 1px solid var(--mantine-color-default-border);
-}
-
-/* The pane stays in view while the record scrolls (the top is measured in a modal). */
-.sticky {
-  position: sticky;
-  top: calc(var(--app-shell-header-height, 0px) + 8px);
 }
 
 /* The fold button, above the panels; alone in a thin strip while folded. */
@@ -67,14 +65,11 @@
 /* Narrow: the pane goes under the record (RecordView.module.css), ruled off above. */
 @media (max-width: 900px) {
   .side {
+    overflow-y: visible;
     padding-left: 0;
     padding-top: 8px;
     border-left: none;
     border-top: 1px solid var(--mantine-color-default-border);
-  }
-
-  .sticky {
-    position: static;
   }
 }
 
