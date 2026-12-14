@@ -120,8 +120,9 @@ there, not with inline styles on a screen.
   the server's keys. Favourites and recent pages follow.
 - **FactBoxes** (`record/FactBoxPane.tsx`): a 300px column of bordered panels, an
   accent rule on top, to the right of a saved record's tabs (under them when narrow),
-  ruled off by a thin line the record's full height. The pane stays in view while the
-  record scrolls (under the modal's title). A button at its top folds it to a thin
+  ruled off by a thin line the record's full height. The pane never moves with the
+  record: it scrolls in its own box when its panels run taller than the modal. A button
+  at its top folds it to a thin
   strip and back, remembered for every record (`record.factBoxesCollapsed`).
   A report's figures as label / value lines; a list's first rows, its first column a
   link, then "See all". Filled from the record as saved, asked again on each save. A
@@ -133,6 +134,10 @@ there, not with inline styles on a screen.
     bottom, a fixed height so it does not grow as sections open): everything else,
     several sections, collections, a summary, FactBoxes or a custom tab (product,
     customer, documents).
+  - A record modal never scrolls as a whole (`record/RecordModal.tsx`, `RecordView`): its
+    title, action bar and tabs stay put, and what is under the tabs scrolls in its own
+    box, its scrollbar left of the FactBox pane. Narrower than 900px, the record and the
+    pane under it scroll as one.
   - A modal never scrolls sideways: a grid wider than the modal scrolls in its own box,
     its scrollbar always shown while columns are cut.
   - **Stacked** large records (a customer opened from an invoice) look like a stack of
@@ -146,6 +151,8 @@ there, not with inline styles on a screen.
 - **Record sections** (NAV's FastTabs, `record/RecordSection.tsx`): with more than one
   section, each has a heading ruled under it that collapses and opens it (a triangle,
   no motion).
+  - The heading stays at the top of the record's scroll box while its section's fields
+    pass under it, until the next section's heading takes its place.
   - Collapsed, the heading shows the section's `promoted` fields' values on its right,
     dimmed.
   - `additional` fields wait behind a "Show more" link under the section.

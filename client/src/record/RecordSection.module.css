@@ -1,4 +1,12 @@
+/* The heading stays at the top of the record's scroll box while its section's fields
+   pass under it (RecordView.module.css), until the next section's takes its place. */
 .heading {
+  position: sticky;
+  /* At the box's very top, over its padding too (nothing shows above it). */
+  top: calc(-1 * var(--record-scroll-pad, 0px));
+  /* Over the fields and a line grid's own sticky header. */
+  z-index: 5;
+  background-color: var(--mantine-color-body);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -82,5 +90,13 @@
   to {
     grid-template-rows: 0fr;
     opacity: 0;
+  }
+}
+
+/* Narrow, the record and its FactBox pane scroll as one (RecordView.module.css): the
+   headings scroll with the fields. */
+@media (max-width: 900px) {
+  .heading {
+    position: static;
   }
 }

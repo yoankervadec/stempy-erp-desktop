@@ -879,8 +879,9 @@ function RecordEditor({
   const main = (
     <>
       {tabs.length > 0 ? (
-        <Tabs value={tab} onChange={setTab} keepMounted={false}>
-          <Tabs.List mb="md">
+        // The tabs stay put; what is under them scrolls in its own box.
+        <Tabs value={tab} onChange={setTab} keepMounted={false} className={classes.tabs}>
+          <Tabs.List mb="xs" className={classes.tabList}>
             <Tabs.Tab value="details">{t('details')}</Tabs.Tab>
             {tabs.map((x) => (
               <Tabs.Tab key={x.name} value={x.name}>
@@ -888,34 +889,36 @@ function RecordEditor({
               </Tabs.Tab>
             ))}
           </Tabs.List>
-          <Tabs.Panel value="details">{details}</Tabs.Panel>
-          {tabs.map((x) => {
-            const Panel = x.custom ? overrides[resource.key]?.tabs?.[x.name] : undefined
-            return (
-              <Tabs.Panel key={x.name} value={x.name}>
-                {/* A failing tab leaves the record and its other tabs usable. */}
-                <ErrorBoundary scope={`tab:${resource.key}.${x.name}`} resetKey={id}>
-                  {Panel ? (
-                    <Panel
-                      resource={resource}
-                      tab={x}
-                      record={base}
-                      dirty={dirty}
-                      onChanged={() => {
-                        changed()
-                        if (id != null) void getRecord(resource, id).then(rebase, failed)
-                      }}
-                    />
-                  ) : (
-                    <HistoryTab resource={resource} id={id!} />
-                  )}
-                </ErrorBoundary>
-              </Tabs.Panel>
-            )
-          })}
+          <div className={classes.scroll}>
+            <Tabs.Panel value="details">{details}</Tabs.Panel>
+            {tabs.map((x) => {
+              const Panel = x.custom ? overrides[resource.key]?.tabs?.[x.name] : undefined
+              return (
+                <Tabs.Panel key={x.name} value={x.name}>
+                  {/* A failing tab leaves the record and its other tabs usable. */}
+                  <ErrorBoundary scope={`tab:${resource.key}.${x.name}`} resetKey={id}>
+                    {Panel ? (
+                      <Panel
+                        resource={resource}
+                        tab={x}
+                        record={base}
+                        dirty={dirty}
+                        onChanged={() => {
+                          changed()
+                          if (id != null) void getRecord(resource, id).then(rebase, failed)
+                        }}
+                      />
+                    ) : (
+                      <HistoryTab resource={resource} id={id!} />
+                    )}
+                  </ErrorBoundary>
+                </Tabs.Panel>
+              )
+            })}
+          </div>
         </Tabs>
       ) : (
-        details
+        <div className={classes.scroll}>{details}</div>
       )}
     </>
   )
@@ -925,14 +928,12 @@ function RecordEditor({
 
   const body = (
     <>
-      {factboxes ? (
-        <div className={classes.withFactBoxes}>
-          <div className={classes.main}>{main}</div>
-          {factboxes}
-        </div>
-      ) : (
-        main
-      )}
+      {/* The record's content scrolls in its own box, its scrollbar left of the
+          FactBox pane, which scrolls on its own (RecordView.module.css). */}
+      <div className={classes.layout}>
+        <div className={classes.main}>{main}</div>
+        {factboxes}
+      </div>
       <ConfirmDialog
         opened={confirmDelete}
         title={t('deleteTitle')}
