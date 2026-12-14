@@ -1,12 +1,11 @@
 /* A record in its modal (RecordModal): the record, then its FactBox pane on the right,
-   filling the modal under its action bar. The tabs stay put; what is under them scrolls
-   in its own box (.scroll), its scrollbar left of the pane, which scrolls on its own
-   (FactBoxPane.module.css). The pane goes under the record when narrow. */
+   filling the modal under its action bar. The tabs stay put; what is under them
+   scrolls in its own box (.scroll), its scrollbar right against the pane's rule (no
+   gap), and the pane scrolls on its own (FactBoxPane.module.css). The pane goes under the record when narrow. */
 .layout {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 12px;
 }
 
 .main {
@@ -39,6 +38,16 @@
   /* A field brought into view (an error's "go to") lands under the sticky section
      heading, not behind it (RecordSection.module.css). */
   scroll-padding-top: 32px;
+}
+
+/* With no pane, the scrollbar goes to the modal's edge (over the body's padding), the
+   fields keeping their width. */
+@media (min-width: 901px) {
+  .main:last-child .scroll {
+    --record-edge: var(--mb-padding, var(--mantine-spacing-md));
+    margin-right: calc(-1 * var(--record-edge));
+    padding-right: calc(6px + var(--record-edge));
+  }
 }
 
 /* Narrow: the pane goes under the record and the two scroll as one. */
