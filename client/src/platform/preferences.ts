@@ -6,7 +6,7 @@ import { isPreferenceKey } from '../../../src/shared/bridge'
  * The user's preferences: layouts, views, menu choices. Plain JSON by key, read
  * once at sign-in and written back a moment after each change.
  *
- * Kept by the server (docs/PREFERENCES_API.md) under the user, so they follow
+ * Kept by the server (docs/PREFERENCES.md) under the user, so they follow
  * the user from one machine to another. While the server has no such routes
  * (404), they are kept on this machine by the main process; once it has them,
  * the local ones are sent up once and dropped.

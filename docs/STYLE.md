@@ -57,7 +57,9 @@ there, not with inline styles on a screen.
 - **Buttons:**
   - Page and modal commands go in the action bar (`shell/Page.tsx`, `PageAction` data,
     not buttons), drawn flat.
-  - Only the one commit action (Save) is filled.
+  - There is no Save button: records save by themselves (autosave). A record modal
+    shows how its changes stand with one dot in its title bar (saved, saving, not
+    saved). A `PageAction` marked `primary` is drawn filled; none is today.
   - Tools beside the bar and buttons inside forms are `variant="default"` bordered
     push buttons.
 - **Color scheme:** light and dark both follow the OS. Light is the reference: check it
@@ -94,7 +96,7 @@ there, not with inline styles on a screen.
     command) makes the page a favourite. The Home page shows favourites as bordered
     tiles; the command bar lists them first.
   - The pin button sits at the right end of the bar. The choice is a user preference
-    (`shell.menuPinned`, see `docs/PREFERENCES_API.md`).
+    (`shell.menuPinned`, see `docs/PREFERENCES.md`).
   - There is no side navigation.
 - **Page:** every signed-in screen renders `<Page>` (`client/src/shell/Page.tsx`), a
   sticky gray header band. In order, it holds:
@@ -105,8 +107,8 @@ there, not with inline styles on a screen.
 - **Action bar:** groups of `PageAction`, separated by a vertical rule. The groups are,
   in order:
   - lists: New, then the resource's actions, then Refresh
-  - records: Save and Cancel, then Delete, then the record's actions, then Refresh. A
-    record's Refresh (F5) reads it again with what is drawn from it: its lists of another
+  - records: Discard changes (only after a refused save), then Delete, then the
+    record's actions, then Print, then Navigate, then Refresh. A record's Refresh (F5) reads it again with what is drawn from it: its lists of another
     resource, its FactBoxes, its history. It waits for changes not saved yet.
 
   Domain actions always come from `/meta`; the client never invents one. A modal record
@@ -218,8 +220,11 @@ there, not with inline styles on a screen.
 - It lists three sections:
   - **This page:** the front-most action bar, plus a page's extra commands (such as
     show or hide filters)
-  - **Go to:** every page from `/meta.menu`, with its module as a hint
-  - **Application:** home, pin or unpin the menu, sign out
+  - **Go to:** every page from `/meta.menu`, with its module as a hint; recent pages
+    first while nothing is typed
+  - **Application:** the app's own commands (home, back / forward, new window, the
+    menu, display, work date, time zone, this computer, point of sale, shortcuts,
+    Copy Diagnostics, sign out; `shell/AppLayout.tsx`)
 - Matching ignores case and accents and needs every typed word, as typed or loosely (3
   letters or more, in order, in one word starting with the same letter: "custmr" finds
   Customers, "sls inv" Sales invoices). Matches as typed come before loose ones, then
@@ -250,20 +255,25 @@ Mantine's notation, and it is shown in the command bar and on hover.
 - Keys are matched on physical keys. `mod` is Cmd on a Mac and Ctrl elsewhere, and Alt is
   shown as Option on a Mac.
 
-| Key                                            | Command                                                       | Where        |
-| ---------------------------------------------- | ------------------------------------------------------------- | ------------ |
-| `Alt+Q`, `Ctrl+K` / `Cmd+K`                    | command bar                                                   | everywhere   |
-| `Ctrl+N` / `Cmd+N`                             | new                                                           | list         |
-| `F5`                                           | refresh                                                       | list, record |
-| `Shift+F3`                                     | show or hide the filter pane                                  | list         |
-| `Alt+F3`                                       | filter on the value of the cell the cursor is on              | list         |
-| `Ctrl+S` / `Cmd+S`                             | save                                                          | record       |
-| `Ctrl+Delete` / `Cmd+Backspace`                | delete (asks first)                                           | record       |
-| `Ctrl+Up` / `Cmd+Up`, `Ctrl+Down` / `Cmd+Down` | previous / next record of the list                            | record       |
-| `Ctrl+E`                                       | edit list (step 6)                                            | list         |
-| `Esc`                                          | close the command bar, a dialog or a modal                    | everywhere   |
-| `Esc` in a changed field                       | put back the value it had on entry (then `Esc` closes)        | fields       |
-| `Ctrl+W` / `Cmd+W`                             | close the command bar, else the front record, else the window | everywhere   |
+| Key (Windows / Mac)                            | Command                                                       | Where                |
+| ---------------------------------------------- | ------------------------------------------------------------- | -------------------- |
+| `Alt+Q`, `Ctrl+K` / `Cmd+K`                    | command bar                                                   | everywhere           |
+| `Ctrl+/` / `Cmd+/`                             | keyboard shortcuts                                            | everywhere           |
+| `Alt+Left`, `Alt+Right` / `Cmd+[`, `Cmd+]`     | back, forward                                                 | everywhere           |
+| `Ctrl+N` / `Cmd+N`                             | new                                                           | list                 |
+| `F5`                                           | refresh                                                       | everywhere           |
+| `Shift+F3`                                     | show or hide the filter pane                                  | list                 |
+| `Alt+F3`                                       | filter on the value of the cell the cursor is on              | list                 |
+| `Ctrl+E` / `Cmd+E`                             | edit list, view list                                          | list                 |
+| `Ctrl+P` / `Cmd+P`                             | print (a preview window)                                      | list, record, report |
+| `Ctrl+Delete` / `Cmd+Backspace`                | delete (asks first)                                           | record               |
+| `Ctrl+Up` / `Cmd+Up`, `Ctrl+Down` / `Cmd+Down` | previous / next record of the list                            | record               |
+| `Ctrl+Insert` / `Cmd+Shift+Enter`              | insert a line below the current one                           | lines                |
+| `Ctrl+Delete` / `Cmd+Shift+Backspace`          | remove the current line                                       | lines                |
+| `Ctrl+Enter` / `Cmd+Enter`                     | run the report                                                | report               |
+| `Esc`                                          | close the command bar, a dialog or a modal                    | everywhere           |
+| `Esc` in a changed field                       | put back the value it had on entry (then `Esc` closes)        | fields               |
+| `Ctrl+W` / `Cmd+W`                             | close the command bar, else the front record, else the window | everywhere           |
 
 On a Mac, `Cmd+Backspace` is ignored while you type in a field, where it deletes text.
 
@@ -274,7 +284,10 @@ The grid (`grid/DataGrid.tsx`) is one focusable element with a cell cursor:
   row.
 - `Enter` opens the row.
 - A click moves the cursor. A click on the first column's text (drawn as a link) opens
-  the row; a double click selects the cell's text.
+  the row, Cmd+click (Ctrl+click) in a window of its own; a double click selects the
+  cell's text.
+- Shift with the arrows, `PgUp` / `PgDn`, `Ctrl+Home` / `End` or a click selects a
+  range of rows.
 - A row whose first column is empty (a draft invoice has no number until it is posted)
   shows its id there instead, dimmed ("#42"), so it still opens.
 - `Ctrl+C` / `Cmd+C` copies the selected rows, else the cursor's row, with a header
@@ -299,8 +312,8 @@ As in NAV, the list's cells become inputs (`list/useListEditor.ts`, `list/ListCe
   list row has no `_meta`, so locks are not known here: the server refuses a locked
   field, and its error lands on the cell.
 - **Saving:** each changed row is one `PATCH` with the version it was read at and only
-  its changed fields. A row is saved when the cursor leaves it, on Save (`Ctrl+S`), and
-  before going back to view mode. Leaving the page with unsaved rows asks first.
+  its changed fields. A row is saved when the cursor leaves it and before going back
+  to view mode (View list, `Ctrl+E`). Leaving the page with unsaved rows asks first.
 - **Marks:** a bar at the start of a row marks it as changed (yellow), saving (gray) or
   refused (red).
 - **Errors:** field errors put a red edge on the cell (the message is on hover). Every
