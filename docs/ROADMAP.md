@@ -6,93 +6,18 @@ update it as items land or plans change.
 ## Next: app foundations
 
 How the app handles things, not business features. Decided 2026-12-11 to do these
-next, one session each, before new business screens. Each is cheaper now than once
-there are more screens, more installs and real data. 1 (error boundaries) is done.
-3 and 4 are done (2026-12-13): the server delivered what they need on 2026-12-12, and
-the client side was built in five sessions (`fix/no-pin-approvals` to
-`feature/pos-sign-in` in the git log). 2 waits (decided 2026-12-11); 5 to 8 need no
-server.
+before new business screens, one session each: each is cheaper now than once there
+are more screens, installs and real data. Items 1, 3 and 4 are done (error
+boundaries; settings on the server, with workstations and pairing; stay signed in and
+POS sign-in). 2 waits (decided 2026-12-11); 5 to 8 need no server.
 
 - [ ] **2. Minimum client version.** `/meta.apiVersion` above `SUPPORTED_API_VERSION`
       blocks a client too old for a breaking change (`shell/UpdateRequired.tsx`), but
       nothing says "this server needs client 1.0.3 or later" without one. Server ask: a
       minimum client version (e.g. `/meta.minClientVersion`, or a header on every
       answer); the client compares it with its own version and shows the same update
-      screen, with the updater's "Update now" (`src/main/updater.ts`). Write the ask in
+      screen, with its "Restart to update" (`src/main/updater.ts`). Write the ask in
       "Server asks", then build the client side to it.
-- [x] **3. Where settings live.** Decided 2026-12-11: on the server, as far as it can
-      go. Three layers: the user's (`/auth/me/preferences`, docs/PREFERENCES_API.md),
-      the company's (server resources), and each computer's, which is **also a server
-      resource**: a `workstation` row per computer (its printers, cash drawer, customer
-      display, payment terminal), drawn by the generic screens, set up centrally,
-      audited, kept when a computer is replaced (server: API_GUIDE 13h). Done
-      2026-12-13.
-      The computer keeps only what the server cannot hold:
-      - `machine.json` in the app's data folder (done 2026-12-11, `src/main/machine.ts`):
-        the server address (moved from `server.json`) and an `installId` (shown in
-        Copy Diagnostics).
-      - The device keys from pairing, one per server and company, encrypted with
-        `safeStorage` (a credential: never in the renderer, never in the log or
-        diagnostics). Sent as `X-Device-Key` on that company's requests. In
-        `machine.json` version 2 (done 2026-12-13, `src/main/deviceKeys.ts`); a version 1
-        app reading it keeps them. Without `safeStorage` pairing is refused before it
-        is asked.
-      - Window positions (`window-state.json`, a cache, not a setting).
-      Client side (done 2026-12-13): "Pair this computer" on a workstation (an action
-      override, `overrides/pairWorkstation.ts`: the main process adds `installId`, the
-      host name, the platform and its version to the body and keeps the key), "This
-      computer" in the user menu and the command bar (`GET .../current`: the paired
-      row, or "not paired"), the key dropped on `404 DEVICE_NOT_PAIRED` and kept on
-      `403`. The main process reads `current` at sign-in and on a company switch and
-      keeps the row (id, code, store, enabled) for the POS. Copy Diagnostics says
-      "Paired: yes, workstation CODE" or "no".
-- [x] **4. Session model.** Decided 2026-12-11:
-      - **Stay signed in**: a checkbox on the sign-in form, off by default. Ticked, the
-        token is kept across restarts, encrypted with `safeStorage` (the OS keychain /
-        DPAPI) in `session.json` beside `machine.json`, one per server; never written
-        when `safeStorage` is unavailable. Allowed on store computers too (decided
-        2026-12-12): on a paired store workstation both the account token and the POS
-        token are kept, so a till restart keeps its cashier. Dropped on sign-out, on any
-        account 401 and when the server is
-        changed. The server's lifetime stands (8 h idle, 7 days at most): it mostly
-        spares a sign-in after an update, a crash or a reopen during the day. At launch:
-        the stored token, then `GET /auth/session` (the login answer without the token)
-        for the user and companies; a 401 shows the sign-in form. Done 2026-12-13:
-        `src/main/keptSession.ts` and `sessionFile.ts`; the box
-        is not shown where `safeStorage` is unavailable; offline at launch, the token
-        stays kept for the next launch and the form shows. Opening the company menu
-        reads the list again (`GET /auth/session`), so a company created since the
-        sign-in shows; the menu is now shown for a single company too. The company a
-        restored session opens in is the default (or the only one), as at sign-in.
-      - **Employees sign in to the POS with their staff ID and PIN**, under the store
-        account (a user signed in on a paired store workstation): this opens a POS
-        session, not a user session (API_GUIDE 13i). "Switch cashier" ends it and asks
-        again. A POS-token 401 (30 min idle, the employee or workstation changed, a
-        re-pair) ends only the POS session, back to the PIN prompt; the account stays
-        signed in. Done 2026-12-13, plumbing and a bare POS shell: the main process
-        holds the POS token (`src/main/session.ts`, rules in `posSession.ts`) and sends
-        it on `api.request({ pos: true })` with `X-Device-Key` and its company; with
-        "Stay signed in" it is kept beside the account token in `session.json` and
-        restored at launch with `GET /pos/session` (401 or `404 NO_POS_SESSION`
-        drop it); it goes with the account token (sign-out, an account 401, another
-        sign-in, a server change), on "Switch cashier", on a company switch and when
-        this computer is paired again. The renderer's `client/src/pos/` (route `/pos`,
-        "Point of sale" in the user menu and the command bar, shown only when this
-        computer's workstation has a store): the staff ID and PIN prompt (the server's
-        message for each refusal), the cashier band and "Switch cashier". Copy
-        Diagnostics says "POS: EMPLOYEE at STORE, workstation CODE" or "no". The sale
-        screens, the kiosk window and the touch theme come later (Later: POS).
-        Till polish (2026-12-13): a launch that restored a POS session opens on the POS;
-        the main process asks `GET /pos/session` just past the idle timeout (and when the
-        computer wakes), so an idle cashier's band goes back to the prompt by itself; the
-        entry also needs the workstation enabled, and a save or action on a workstation
-        here reads this computer's again (`workstation.onChanged`), so it follows at once
-        (changed from another computer: at the next sign-in or company switch); a
-        refused sign-in logs its status and code, not the staff ID as typed. Open:
-        the store account's own session ends overnight (Server asks, "Store account
-        session on a till"), and the entry shows to any user on a store workstation
-        (Server asks, "Who is a store account").
-      - CLAUDE.md, Security, already allows the keychain for "stay signed in".
 - [ ] **5. Field gallery.** A dev-only screen (not in production builds) drawing every
       field type, format and state from fixtures: read-only, error, server-filled hint,
       locked, required, in a header and in a lines grid, light and dark density. Today's
@@ -128,9 +53,11 @@ server.
 
 - [ ] **Members screen on its `fields`** (`fields.member`): `roles` (`multiple`, a
       `lookup`) and `overrides` (`map`) are described now; FieldInput has no input
-      for `multiple` or `map` yet, so `MembersScreen` still draws them itself.
-- [ ] **Multi-window:** open a record in its own window (Shift+Enter / context menu),
-      sharing the main-process session. App and table windows exist already.
+      for `multiple` (a `map` it shows only as JSON text), so `MembersScreen` still
+      draws them itself.
+- [ ] **Multi-window from the keyboard:** open the cursor's row in a window of its
+      own with a key or a context menu. Cmd+click (Ctrl+click) on a link does it
+      already; app and table windows exist.
 - [ ] **Deep links:**
   - [ ] The user's own list filters in the link (only a drill-down's conditions are
         carried today, as `?filter=`; report parameters already are).
@@ -146,7 +73,6 @@ server.
       menu without signing in again: opening it reads the list from `GET /auth/session`.
 - [ ] **Access across companies** in the members screen: `POST /access/users/{id}/assign-role`
       (one role in several companies) and `copy-access` (API_GUIDE 12, "Across companies").
-- [ ] **Row selection in the document lines grid** (copy some lines, not all).
 - [ ] **Relative dates in report date params** (`t`, `cm`, `cy`, as in list filters),
       so a saved parameter set like "this month" stays current.
 - [ ] **Unsaved changes across windows:** another window switching the company makes
@@ -159,14 +85,11 @@ server.
 
 ## Client: needs a decision first
 
-- [ ] **Signing and auto-update.**
-  - macOS: Apple Developer Program, Developer ID certificate, notarization in
-    electron-builder.
-  - Windows: a code-signing certificate (Azure Trusted Signing is the cheapest current
-    route; an OV certificate otherwise). Unsigned builds trigger SmartScreen.
-  - `electron-updater` with a generic HTTP feed. Decide where the files live: a static
-    folder served next to the ERP server on the LAN, or GitHub Releases.
-  - The `UpdateRequired` screen gets an "Update now" button.
+- [ ] **Windows code signing.** macOS releases are signed, notarized and auto-updated
+      from GitHub Releases (docs/RELEASING.md). Windows needs a code-signing
+      certificate (Azure Trusted Signing is the cheapest current route; an OV
+      certificate otherwise): unsigned builds trigger SmartScreen. Then a
+      `release:win` beside `release:mac`, on the same feed.
 
 ## Client: waits on the server (see Server asks)
 
@@ -250,11 +173,9 @@ Always online, several stores, macOS and Windows.
   (cash, card, gift card, store credit), change, returns with and without receipt, void,
   suspend / recall, reprint, layaway.
 - Register session screens: open with float, cash drop, close with count, X / Z report.
-- Employees sign in with their staff ID and PIN under the store account, "Switch
-  cashier" to the next one: done 2026-12-13 as a bare shell in the main window
-  (`client/src/pos/`, ROADMAP item 4); the sale screens go under its band and use
-  `api.request({ pos: true })`. Manager override dialog (supervisor PIN for one
-  action) still to come.
+- The sale screens go under the bare shell's cashier band (`client/src/pos/`, staff
+  ID and PIN sign-in, "Switch cashier") and use `api.request({ pos: true })`.
+- Manager override dialog: a supervisor's PIN for one action.
 - Connection lost: full-screen block with retry, never a silent queue.
 
 **Hardware (main process, both OSes)**

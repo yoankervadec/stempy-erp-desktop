@@ -208,7 +208,7 @@ export interface PosSignInResult {
 /** A staff ID or a PIN may not be longer (the server's are much shorter). */
 export const MAX_POS_INPUT = 100
 
-/** A user's preferences by key: plain JSON values the client alone reads (docs/PREFERENCES_API.md). */
+/** A user's preferences by key: plain JSON values the client alone reads (docs/PREFERENCES.md). */
 export type PreferenceItems = Record<string, unknown>
 
 /** Keys: letters, digits and . _ : - @, up to 100 characters. */
