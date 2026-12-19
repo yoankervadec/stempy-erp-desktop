@@ -93,4 +93,11 @@
   flex-direction: column;
   /* What is not the record's own layout (an error in its place) scrolls here. */
   overflow-y: auto;
+  /* Its box reaches the modal's edge (over the body's padding), its content keeping its
+     width, so the record's scroll box, which takes that padding for its scrollbar
+     (RecordView.module.css), stays inside it: the modal never scrolls sideways, only a
+     table in it. */
+  --record-edge: var(--mb-padding, var(--mantine-spacing-md));
+  margin-right: calc(-1 * var(--record-edge));
+  padding-right: var(--record-edge);
 }
