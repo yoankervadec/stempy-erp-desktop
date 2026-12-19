@@ -133,6 +133,9 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   value and leaves the record open; a second Escape closes it.
 - `e2e/listposition.spec.ts` is read-only: Back to a list restores its search, cursor
   and scroll; a new visit starts afresh. Needs the sample categories of `infinite`.
+- `e2e/modalscroll.spec.ts` is read-only: a large record modal with a table does not
+  scroll sideways (only the table does), its scrollbar at the modal's edge. Needs
+  product PR0001 with a category.
 - `e2e/newwindow.spec.ts` is read-only: Cmd+click on a FactBox figure opens it in a
   new window, Shift+click does not. Needs customer CA000001 with posted invoices.
 - `e2e/recordstack.spec.ts` is read-only: stacked records show only as strips along
