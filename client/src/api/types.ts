@@ -935,6 +935,39 @@ export function isMaskedChange(c: unknown): c is MaskedChange {
 }
 
 // ---------------------------------------------------------------------------
+// Receipt printing (API_GUIDE 13n, 13h)
+// ---------------------------------------------------------------------------
+
+/** Where a print job goes: the workstation's receipt printer, one of the two set. */
+export interface ReceiptPrinter {
+  /** A print queue on this computer (lp -d <queue> -o raw). */
+  queue: string | null
+  /** host:port (9100 when none), written to over TCP. */
+  address: string | null
+}
+
+/** A receipt as it prints (`layout` of a print answer). */
+export interface ReceiptLayout {
+  columns: number
+  elements: { type: 'text' | 'barcode'; text: string; bold?: boolean; large?: boolean }[]
+  /** The whole receipt as text, for a preview on screen. */
+  plain: string
+}
+
+/**
+ * POST /devices/workstations/current/test-print, as the renderer gets it: the
+ * main process keeps `escpos` (the job) and sends it to `printer`.
+ */
+export interface TestPrintAnswer {
+  /** Null: the workstation has no receipt printer. */
+  printer: ReceiptPrinter | null
+  /** The printer's width in characters: the ruler on the page is that wide. */
+  columns: number
+  /** The test page as text. */
+  plain: string
+}
+
+// ---------------------------------------------------------------------------
 // Request headers the client sends
 // ---------------------------------------------------------------------------
 
