@@ -26,9 +26,12 @@ export const MAX_JOB_BYTES = 1024 * 1024
 /** lp or the connection gives up after this long. */
 export const PRINT_TIMEOUT_MS = 20_000
 
-/** A CUPS queue name: no spaces, slashes or "#", and not an option ("-x"). */
+/**
+ * A queue name as the server takes it (API_GUIDE 13h: up to 127 letters, digits
+ * and `_ . @ + -`), and never an option for lp ("-x").
+ */
 export function isQueueName(v: unknown): v is string {
-  return typeof v === 'string' && /^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,126}$/.test(v)
+  return typeof v === 'string' && /^[A-Za-z0-9_.@+][A-Za-z0-9_.@+-]{0,126}$/.test(v)
 }
 
 /** "host:port", "host" (port 9100) or "[v6]:port"; null when it is none of those. */
