@@ -111,6 +111,23 @@ const TEXTS = {
     fr: 'Les écrans de vente viendront ici.',
     en: 'The sale screens will come here.'
   },
+  testPrinter: { fr: "Tester l'imprimante", en: 'Test printer' },
+  testPrinterSent: {
+    fr: 'Page de test envoyée à {printer}.',
+    en: 'Test page sent to {printer}.'
+  },
+  testPrinterRuler: {
+    fr: "La règle doit tenir sur une seule ligne. Si elle passe à la ligne, la largeur d'imprimante du poste est mauvaise.",
+    en: "The ruler must fit on one line. If it wraps, the workstation's printer width is wrong."
+  },
+  testPrinterNone: {
+    fr: "Ce poste n'a pas d'imprimante de reçus. Voici la page telle qu'elle s'imprimerait.",
+    en: 'This workstation has no receipt printer. Here is the page as it would print.'
+  },
+  testPrinterFailed: {
+    fr: "L'impression vers {printer} a échoué.",
+    en: 'Printing to {printer} failed.'
+  },
   thisComputerNotPaired: {
     fr: "Cet ordinateur n'est jumelé à aucun poste de travail dans cette société.",
     en: 'This computer is not paired to a workstation in this company.'

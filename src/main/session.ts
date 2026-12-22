@@ -26,6 +26,8 @@ import {
   type PairResult,
   type PosSessionInfo,
   type PosSignInResult,
+  type PrintResult,
+  isPrintRequest,
   type SessionInfo,
   type SessionResult,
   MAX_PATH_LENGTH
@@ -42,6 +44,7 @@ import {
   type ServerHeaders
 } from './http'
 import { log } from './log'
+import { printJobOf, sendToPrinter } from './receiptPrinter'
 import { installId } from './machine'
 import { clearLocalPreferences, readLocalPreferences, writeLocalPreference } from './preferences'
 import { connect, serverInfo, serverUrl } from './server'
@@ -446,6 +449,34 @@ async function authorizedFile(request: ApiRequest): Promise<FileAnswer> {
   return answer
 }
 
+/**
+ * A print route (isPrintRequest): the server's answer, then its job handed to the
+ * printer it names. The renderer gets the answer without `escpos`, so the bytes
+ * and the printer's target never come from it.
+ */
+async function printThrough(request: ApiRequest): Promise<PrintResult> {
+  if (!isPrintRequest(request)) throw new Error('Not a print route')
+  const response = await authorized(request)
+  if (response.status < 200 || response.status >= 300) return { response }
+  const job = printJobOf(response.body)
+  const body = { ...(response.body as Record<string, unknown>) }
+  delete body.escpos
+  const shown = { ...response, body }
+  if (!job.printer) return { response: shown, print: { status: 'noPrinter' } }
+  const print = await sendToPrinter(job.printer, job.bytes)
+  const where = job.printer.queue ?? job.printer.address
+  if (print.status === 'failed') {
+    log(
+      'warn',
+      'printer',
+      `${request.path}: ${job.bytes.length} bytes to ${where} failed: ${print.error}`
+    )
+  } else {
+    log('info', 'printer', `${request.path}: ${job.bytes.length} bytes to ${where}`)
+  }
+  return { response: shown, print }
+}
+
 /** Staff ID and PIN as typed: short strings. */
 function checkPosInput(employeeNo: unknown, pin: unknown): asserts employeeNo is string {
   const ok = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_POS_INPUT
@@ -823,6 +854,7 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     await workstationRead
     return currentWorkstation()
   })
+  handle(IPC.printerPrint, (request: unknown) => printThrough(request as ApiRequest))
   handle(IPC.posGet, async () => {
     await restoreSession()
     return posInfo()

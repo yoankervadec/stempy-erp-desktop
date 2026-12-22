@@ -77,6 +77,9 @@ const bridge: StempyBridge = {
       return () => ipcRenderer.removeListener(IPC.workstationChanged, handler)
     }
   },
+  printer: {
+    print: (request) => ipcRenderer.invoke(IPC.printerPrint, request)
+  },
   pos: {
     get: () => ipcRenderer.invoke(IPC.posGet),
     signIn: (employeeNo, pin) => ipcRenderer.invoke(IPC.posSignIn, employeeNo, pin),

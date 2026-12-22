@@ -21,3 +21,24 @@
 .value {
   font-weight: 600;
 }
+
+/* A receipt as text (layout.plain): the paper's width in characters, its lines as they print. */
+.receipt {
+  box-sizing: content-box;
+  width: calc(var(--receipt-columns, 48) * 1ch);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-body);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* lp's or the connection's message, as it came. */
+.printError {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

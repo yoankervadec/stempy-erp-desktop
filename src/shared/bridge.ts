@@ -184,6 +184,32 @@ export interface CurrentWorkstation {
   isEnabled: boolean
 }
 
+/**
+ * The routes that answer a receipt printer's job (`escpos` and `printer`,
+ * API_GUIDE 13n, 13h): only these may print, and only to the printer the server
+ * names. The test page goes with the account's token, a receipt with the POS's.
+ */
+export function isPrintRequest(request: ApiRequest): boolean {
+  if (request?.method !== 'POST' || typeof request.path !== 'string') return false
+  if (request.path === '/devices/workstations/current/test-print') return request.pos !== true
+  return /^\/pos\/carts\/\d{1,18}\/receipts$/.test(request.path) && request.pos === true
+}
+
+/** What became of a print job the server answered. */
+export type PrintOutcome =
+  /** Handed on: queued with lp (`queue`) or written to the printer (`address`). */
+  | { status: 'printed'; via: 'queue' | 'address'; target: string }
+  /** The workstation has no receipt printer: show `plain`. */
+  | { status: 'noPrinter' }
+  /** The queue or the printer refused it; `error` is lp's stderr or the connection's. */
+  | { status: 'failed'; target: string; error: string }
+
+/** printer.print(): the server's answer (its `escpos` left out) and, with a 2xx, the print's outcome. */
+export interface PrintResult {
+  response: ApiResponse
+  print?: PrintOutcome
+}
+
 /** A POS session (API_GUIDE 13i): POST /pos/sign-in's answer without its token. */
 export interface PosSessionInfo {
   expiresAt: string
@@ -397,6 +423,14 @@ export interface StempyBridge {
      */
     onChanged(listener: () => void): () => void
   }
+  /** The receipt printer (API_GUIDE 13n): the main process hands the server's bytes on. */
+  printer: {
+    /**
+     * A print route (isPrintRequest): the main process sends it, then the answer's
+     * `escpos` to the answer's `printer`. The bytes stay in the main process.
+     */
+    print(request: ApiRequest): Promise<PrintResult>
+  }
   /**
    * The POS session (API_GUIDE 13i): an employee signed in with staff ID and PIN,
    * under the account's session, on this paired workstation. Its token stays in
@@ -465,6 +499,7 @@ export const IPC = {
   workstationPair: 'stempy:workstation:pair',
   workstationCurrent: 'stempy:workstation:current',
   workstationChanged: 'stempy:workstation:changed',
+  printerPrint: 'stempy:printer:print',
   posGet: 'stempy:pos:get',
   posSignIn: 'stempy:pos:signIn',
   posSignOut: 'stempy:pos:signOut',

@@ -8,6 +8,7 @@ import { ErrorBoundary } from '../shell/ErrorBoundary'
 import { Page } from '../shell/Page'
 import classes from './Pos.module.css'
 import { PosSignIn } from './PosSignIn'
+import { useTestPrinter } from './useTestPrinter'
 
 type PosState =
   | { status: 'loading' }
@@ -25,6 +26,7 @@ export function PosPage(): React.JSX.Element {
   const t = useText()
   const [state, setState] = useState<PosState>({ status: 'loading' })
   const [switching, setSwitching] = useState(false)
+  const testPrinter = useTestPrinter()
 
   useEffect(() => {
     let alive = true
@@ -52,19 +54,20 @@ export function PosPage(): React.JSX.Element {
     }
   }
 
-  const actions =
+  // The printer is the workstation's, not the cashier's: tested signed in or not.
+  const actions = [
     state.status === 'signedIn'
       ? [
-          [
-            {
-              key: 'switchCashier',
-              label: t('posSwitchCashier'),
-              onClick: () => void switchCashier(),
-              loading: switching
-            }
-          ]
+          {
+            key: 'switchCashier',
+            label: t('posSwitchCashier'),
+            onClick: () => void switchCashier(),
+            loading: switching
+          }
         ]
-      : undefined
+      : [],
+    [testPrinter.action]
+  ]
 
   return (
     <Page title={t('pos')} actions={actions}>
@@ -82,6 +85,7 @@ export function PosPage(): React.JSX.Element {
         )}
         {state.status === 'signedIn' && <SignedIn info={state.info} />}
       </ErrorBoundary>
+      {testPrinter.dialog}
     </Page>
   )
 }
