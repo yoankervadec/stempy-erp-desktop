@@ -38,8 +38,13 @@ describe('printJobOf', () => {
 })
 
 describe('names and addresses', () => {
-  it('accepts CUPS queue names, never an option or a path', () => {
+  it("accepts the server's queue names, never an option or a path", () => {
     expect(isQueueName('EPSON_TM_T88V')).toBe(true)
+    expect(isQueueName('Receipt@till-2')).toBe(true)
+    expect(isQueueName('TM+T88.v5')).toBe(true)
+    expect(isQueueName('Q'.repeat(127))).toBe(true)
+    expect(isQueueName('Q'.repeat(128))).toBe(false)
+    expect(isQueueName('a#b')).toBe(false)
     expect(isQueueName('-oraw')).toBe(false)
     expect(isQueueName('a b')).toBe(false)
     expect(isQueueName('a/b')).toBe(false)
