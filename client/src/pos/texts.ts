@@ -8,7 +8,6 @@ import { useLanguage } from '../platform/meta'
  * tender types, reasons and products, and every refusal, are the server's.
  */
 const TEXTS = {
-  accept: { fr: 'Accepté', en: 'Approved' },
   actions: { fr: 'Actions', en: 'Actions' },
   add: { fr: 'Ajouter', en: 'Add' },
   addToCart: { fr: 'Ajouter au panier', en: 'Add to the cart' },
@@ -16,11 +15,8 @@ const TEXTS = {
   againstLast: { fr: 'Contre la dernière fermeture', en: 'Against the last closing' },
   allCategories: { fr: 'Toutes', en: 'All' },
   amount: { fr: 'Montant', en: 'Amount' },
-  amountThenTender: { fr: 'Montant, puis le mode', en: 'Amount, then how it is paid' },
-  amountToGiveBack: { fr: 'Montant à rembourser', en: 'Amount to give back' },
   apply: { fr: 'Appliquer', en: 'Apply' },
   approval: { fr: "Approbation d'un responsable", en: 'Manager approval' },
-  approvalCode: { fr: "Code d'autorisation", en: 'Approval code' },
   approvalLimit: {
     fr: 'Demandé : {value} %. Limite : {limit} %.',
     en: 'Asked: {value} %. Limit: {limit} %.'
@@ -33,9 +29,11 @@ const TEXTS = {
   backToSale: { fr: 'Revenir à la vente', en: 'Back to the sale' },
   balance: { fr: 'Solde', en: 'Balance' },
   bank: { fr: 'Banque', en: 'Bank' },
+  arrowsEnter: { fr: 'Flèches, puis Entrée', en: 'Arrows, then Enter' },
   billsOf: { fr: 'Combien de billets de {value}', en: 'How many {value} bills' },
   broughtBack: { fr: 'Retourné', en: 'Brought back' },
-  cardLast4: { fr: '4 derniers chiffres', en: 'Last 4 digits' },
+  cancel: { fr: 'Annuler', en: 'Cancel' },
+  card: { fr: 'Crédit/débit', en: 'Credit/debit' },
   cart: { fr: 'Panier', en: 'Cart' },
   cartDiscount: { fr: 'Rabais sur le panier', en: 'Cart discount' },
   cartHeld: {
@@ -50,12 +48,15 @@ const TEXTS = {
   cashOverShort: { fr: 'Écart de comptant', en: 'Cash over / short' },
   cashWhole: { fr: 'Taper plutôt le total', en: 'Type the cash total instead' },
   cashByPiece: { fr: 'Compter billets et pièces', en: 'Count bills and coins' },
+  changeCustomer: { fr: 'Changer de client', en: 'Change the customer' },
+  changeQuantity: { fr: 'Changer la quantité', en: 'Change the quantity' },
   change: { fr: 'Monnaie à rendre', en: 'Change' },
   checkThenClose: { fr: 'Vérifiez, puis F9 pour fermer.', en: 'Check, then F9 to close.' },
   checkThenOpen: { fr: 'Vérifiez le total, puis F9.', en: 'Check the total, then F9.' },
   chequeNumber: { fr: 'Numéro du chèque', en: 'Cheque number' },
+  chosen: { fr: 'Choisis ({count})', en: 'Selected ({count})' },
   chooseCustomer: { fr: 'Choisir ce client', en: 'Choose this customer' },
-  chooseTender: { fr: 'Choisissez maintenant le mode.', en: 'Now choose how it is paid.' },
+  chooseTender: { fr: 'Mode de paiement', en: 'How it is paid' },
   closeTill: { fr: 'Fermer la caisse', en: 'Close the till' },
   closeCount: { fr: 'Fermeture : compter', en: 'Close: count' },
   closeCountHint: {
@@ -72,6 +73,7 @@ const TEXTS = {
   complete: { fr: 'Terminer', en: 'Complete' },
   counted: { fr: 'Compté', en: 'Counted' },
   customer: { fr: 'Client', en: 'Customer' },
+  customerNo: { fr: 'Numéro', en: 'Number' },
   customers: { fr: 'Clients', en: 'Customers' },
   customerSearchHint: {
     fr: 'Tapez au moins 2 caractères du nom, du téléphone ou du numéro.',
@@ -111,10 +113,6 @@ const TEXTS = {
   inStock: { fr: 'En stock', en: 'In stock' },
   inDrawer: { fr: 'Dans le tiroir', en: 'In the drawer' },
   items: { fr: 'Lignes', en: 'Lines' },
-  keyOnTerminal: {
-    fr: 'Entrez {amount} sur le terminal, puis inscrivez sa réponse.',
-    en: 'Key {amount} on the terminal, then enter its answer.'
-  },
   lastReport: { fr: 'Dernier rapport de fermeture', en: 'Last closing report' },
   lastLeft: {
     fr: 'La dernière fermeture a laissé {amount}.',
@@ -134,6 +132,7 @@ const TEXTS = {
     fr: "Rien n'est perdu : la dernière action reprendra d'elle-même, une seule fois.",
     en: 'Nothing is lost: the last action goes on by itself, once only.'
   },
+  name: { fr: 'Nom', en: 'Name' },
   newUnitPrice: { fr: 'Nouveau prix unitaire', en: 'New unit price' },
   nextReceipt: { fr: 'Prochain arrivage', en: 'Next receipt' },
   nextReceiptDays: {
@@ -141,11 +140,16 @@ const TEXTS = {
     en: '{days} day(s) if ordered today'
   },
   next: { fr: 'Suivant : NIP', en: 'Next: PIN' },
+  nextOne: { fr: 'Suivant', en: 'Next' },
   nextCustomer: { fr: 'Client suivant', en: 'Next customer' },
   nextFloat: { fr: 'Suivant : le fonds', en: 'Next: the float' },
   noReturnLeft: { fr: 'Déjà tout retourné', en: 'All returned already' },
   noSale: { fr: 'Ouvrir le tiroir', en: 'Open the drawer' },
   none: { fr: 'Aucun', en: 'None' },
+  notANumber: {
+    fr: "Ce n'est pas un nombre valide ici. Rien n'a changé.",
+    en: 'Not a valid number here. Nothing changed.'
+  },
   notCounted: { fr: 'Non compté', en: 'Not counted' },
   notOnReceipt: { fr: 'Pas sur ce reçu : {code}', en: 'Not on this receipt: {code}' },
   nothingMatches: { fr: 'Aucun résultat.', en: 'Nothing matches.' },
@@ -200,7 +204,15 @@ const TEXTS = {
     fr: '{shown} sur {total} : précisez la recherche.',
     en: '{shown} of {total}: search for more.'
   },
+  productsHint: {
+    fr: 'Touchez un produit pour le choisir, de nouveau pour le retirer (Maj+Entrée au clavier).',
+    en: 'Tap a product to select it, again to deselect it (Shift+Enter on the keyboard).'
+  },
   quantity: { fr: 'Quantité', en: 'Quantity' },
+  quantityFixed: {
+    fr: "La quantité d'une commande existante ne change pas : retirez la ligne et ajoutez-en une autre.",
+    en: 'The quantity on an existing order does not change: remove the line and add another.'
+  },
   reason: { fr: 'Motif', en: 'Reason' },
   reasonNone: { fr: 'Aucun motif actif de ce type.', en: 'No enabled reason of this kind.' },
   receipt: { fr: 'Reçu', en: 'Receipt' },
@@ -274,6 +286,10 @@ const TEXTS = {
   voidHint: {
     fr: "Pour servir quelqu'un d'autre d'abord, utilisez En attente : le panier reste tel quel.",
     en: 'To serve someone else first, use Hold: the cart is kept as it is.'
+  },
+  tenderFirst: {
+    fr: "Choisissez d'abord le mode : le montant est demandé ensuite.",
+    en: 'Choose how it is paid first: the amount is asked next.'
   },
   voidPaymentsFirst: { fr: "Annulez d'abord les paiements.", en: 'Void the payments first.' },
   walkIn: { fr: 'Client de passage', en: 'Walk-in customer' },

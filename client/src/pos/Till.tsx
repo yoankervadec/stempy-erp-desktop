@@ -7,8 +7,16 @@ import { useCatalog } from './catalog'
 import { Frame } from './Frame'
 import { useFrame } from './frameContext'
 import { isAmount } from './cents'
-import { CustomerList, FindList, ProductList, ReceiptList } from './lists'
-import { DiscountPane, HomePane, LinePane, NotePane, PricePane, VoidPane } from './cartPanes'
+import { CustomerList, CustomerProfile, FindList, ProductList, ReceiptList } from './lists'
+import {
+  DiscountPane,
+  HomePane,
+  LinePane,
+  NotePane,
+  PricePane,
+  QuantityPad,
+  VoidPane
+} from './cartPanes'
 import { DonePane, PayPane } from './payPanes'
 import { ScanBox } from './ScanBox'
 import { usePosPermissions, useSetupReady } from './setup'
@@ -17,6 +25,7 @@ import { usePosText } from './texts'
 import {
   isForClosed,
   isList,
+  isQuantityFixed,
   isTillList,
   NO_COUNT,
   TillContext,
@@ -58,6 +67,8 @@ export function Till({
   const [approving, setApproving] = useState<ApprovalRequest | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [cursor, setCursor] = useState<number | null>(null)
+  /** The line whose quantity is asked. */
+  const [asking, setAsking] = useState<number | null>(null)
   const [count, setCount] = useState<CountEntry>(NO_COUNT)
   const [store] = useState(() => new CartStore(posCall))
   const state = useSyncExternalStore(store.subscribe, store.getState)
@@ -155,6 +166,8 @@ export function Till({
           return true
         }
         setNotice(null)
+        // The sale goes on: what was open on a line or the customer is done with.
+        setPanes((p) => (['line', 'profile'].includes(p.at(-1)?.name ?? '') ? [] : p))
         attempt(
           `${t('addToCart')} : ${known?.name ?? code}`,
           (approval) =>
@@ -164,6 +177,13 @@ export function Till({
         return true
       },
       lineOf: (id) => state.cart?.lines.find((x) => x.id === id),
+      askQuantity: (id) => {
+        const line = state.cart?.lines.find((x) => x.id === id)
+        if (!line) return
+        if (paying) return say(t('voidPaymentsFirst'))
+        if (isQuantityFixed(line)) return say(t('quantityFixed'))
+        setAsking(id)
+      },
       complete: () => {
         attempt(
           t('complete'),
@@ -231,13 +251,28 @@ export function Till({
   function moveCursor(step: 1 | -1): void {
     const at = lines.findIndex((x) => x.id === cursor)
     const next = lines[at < 0 ? (step > 0 ? 0 : lines.length - 1) : at + step] ?? lines[at]
-    if (next) setCursor(next.id)
+    if (!next) return
+    setCursor(next.id)
+    // The line open follows.
+    if (pane?.name === 'line') setPanes([{ name: 'line', id: next.id }])
+  }
+
+  /** Who the cart is for, or the search when it is nobody yet or someone else. */
+  const openCustomer = (): void =>
+    till.open({ name: cart?.customerId && pane?.name !== 'profile' ? 'profile' : 'customer' })
+
+  /** Enter with nothing typed: one step further into what is open. */
+  function goOn(): void {
+    if (pane?.name === 'profile') till.home()
+    else if (pane?.name === 'line') till.askQuantity(pane.id)
+    else if (cursor !== null && till.lineOf(cursor)) openLine(cursor)
   }
 
   const keys: Record<string, () => void> = {
     F1: () => till.open({ name: 'products' }),
-    F2: () => till.open({ name: 'customer' }),
+    F2: openCustomer,
     F3: () => till.open({ name: 'find' }),
+    F4: () => cursor !== null && !(pane && isList(pane)) && till.askQuantity(cursor),
     F6: () => lines.length > 0 && till.open({ name: 'discount' }),
     F8: hold
   }
@@ -251,6 +286,7 @@ export function Till({
   }
 
   const customer = cart?._refs?.customerId
+  const asked = asking === null ? undefined : till.lineOf(asking)
   const shown = `${panes.length}-${pane?.name ?? 'cart'}-${approving ? 'approval' : ''}-${hasSession}`
 
   return (
@@ -281,11 +317,7 @@ export function Till({
               {drawer.session && <Opened session={drawer.session} />}
             </>
           ) : (
-            <button
-              type="button"
-              className={classes.who}
-              onClick={() => till.open({ name: 'customer' })}
-            >
+            <button type="button" className={classes.who} onClick={openCustomer}>
               <span className={classes.dim}>{t('customer')} (F2)</span>
               <b>{cart?.customerId ? (customer?.subtitle ?? customer?.title) : t('walkIn')}</b>
             </button>
@@ -299,10 +331,11 @@ export function Till({
             onQuantity={(quantity) => {
               const line = till.lineOf(cursor ?? -1)
               if (paying) say(t('voidPaymentsFirst'))
+              else if (line && isQuantityFixed(line)) say(t('quantityFixed'))
               else if (line) store.patchLine(line.id, { quantity }).catch(report)
             }}
             onMove={moveCursor}
-            onOpen={() => till.lineOf(cursor ?? -1) && openLine(cursor ?? -1)}
+            onOpen={goOn}
           />
         }
         totals={!atTill && <Totals />}
@@ -332,6 +365,7 @@ export function Till({
         ) : (
           <CartLines cursor={cursor} onOpen={openLine} />
         )}
+        {asked && <QuantityPad line={asked} onClose={() => setAsking(null)} />}
       </Frame>
     </TillContext.Provider>
   )
@@ -434,6 +468,8 @@ function ListBody({ pane }: { pane: ListPane }): React.JSX.Element {
       return <ProductList pane={pane} />
     case 'customer':
       return <CustomerList />
+    case 'profile':
+      return <CustomerProfile />
     case 'find':
       return <FindList pane={pane} />
     case 'receipt':

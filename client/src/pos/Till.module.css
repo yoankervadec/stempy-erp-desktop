@@ -959,6 +959,117 @@ button.who:hover,
   font-weight: 600;
 }
 
+/* A number asked over the till, under its title bar. */
+.over {
+  position: fixed;
+  z-index: 5;
+  inset: 44px 0 0;
+  display: grid;
+  place-items: center;
+  background-color: rgb(0 0 0 / 45%);
+}
+
+.numberPad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 440px;
+  max-height: 100%;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  background-color: var(--mantine-color-body);
+  box-shadow: 2px 2px 0 var(--line);
+}
+
+.numberPad h2,
+.numberPad header p {
+  margin: 0;
+}
+
+.numberPad h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.numberPad input {
+  flex: 1;
+  min-width: 0;
+  height: 68px;
+  padding: 0 12px;
+  border: 2px solid var(--accent);
+  background-color: var(--mantine-color-body);
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.numberPad .numberKey {
+  min-height: 64px;
+}
+
+/* A number on the right side that opens the pad. */
+.numberButton {
+  min-width: 0;
+  min-height: 60px;
+  gap: 8px;
+  background: none;
+  text-align: left;
+}
+
+.numberButton:hover:not(:disabled) {
+  background-color: var(--soft);
+}
+
+/* Several rows may be chosen: tinted when they are; the arrows' row has only the bar. */
+.lines[data-multi] .line[data-selected] {
+  background-color: transparent;
+}
+
+.lines[data-multi] .line:hover {
+  background-color: var(--soft);
+}
+
+.lines[data-multi] .line[aria-pressed='true'] {
+  background-color: var(--accent-soft);
+}
+
+.box {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+}
+
+.line[aria-pressed='true'] .box {
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
+
+.line[aria-pressed='true'] .box::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 7px;
+  width: 7px;
+  height: 13px;
+  border: solid var(--mantine-color-white);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+
+.chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.chosen > * {
+  flex: none;
+}
+
 /* The smallest window: the customer goes under the three ways, the top keeps its buttons. */
 @media (max-width: 1100px) {
   .strip {

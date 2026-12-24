@@ -247,15 +247,30 @@ test('a sale: scans, a code nobody knows, an approved discount, card and cash', 
 
   await page.keyboard.press('F9')
   await expect(page.locator('[data-pos-due]')).toBeVisible()
-  await page.keyboard.type('20')
-  await button('Visa').click()
-  await enter('A1B2C3')
+  const pad = page.getByRole('dialog')
+  // One button for every card; the terminal is a mock.
+  await button('Credit/debit').click()
+  await expect(pad).toContainText('Left to pay')
+  await page.keyboard.press('Escape')
+  await expect(pad).toHaveCount(0)
+  await button('Credit/debit').click()
+  await enter('20')
+  await expect(page.getByText('**** 0000')).toBeVisible()
+  // A cheque wants its number and bank after the amount.
+  await button('Cheque').click()
+  await enter('10')
+  await enter('123')
   await page.keyboard.press('Enter')
   // Refused by the server, said beside the field.
-  await expect(page.getByRole('alert')).toContainText('Last 4 digits')
-  await enter('4242')
-  await expect(page.getByText('**** 4242')).toBeVisible()
-  await button('Cash').last().click()
+  await expect(page.getByRole('alert')).toContainText('Bank')
+  await enter('E2E Bank')
+  await expect(page.getByText('123 - E2E Bank')).toBeVisible()
+  // By the keyboard: the arrows, Enter, and the rest in cash.
+  await expect(bar('How it is paid')).toBeFocused()
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(pad).toContainText('Cash')
+  await page.keyboard.press('Enter')
   await expect(bar('Paid: Enter to complete')).toBeFocused()
   await page.keyboard.press('Enter')
 
@@ -291,6 +306,100 @@ test('products show a price and the stock; customers are found by name or number
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(bar('Scan or search')).toBeFocused()
+})
+
+test('several products chosen, each quantity asked in the pad, then the cart', async () => {
+  const pad = page.getByRole('dialog')
+  await page.keyboard.press('F1')
+  const chosen = page.locator('section [aria-pressed="true"]', { hasText: /PR000/ })
+  const row = (no: string): ReturnType<Page['locator']> =>
+    page.locator('main').getByRole('button', { name: new RegExp(no) })
+  await expect(button(/^Add to the cart/)).toBeDisabled()
+  // Chosen, and let go.
+  await row('PR0001').click()
+  await expect(chosen).toHaveCount(1)
+  await row('PR0001').click()
+  await expect(chosen).toHaveCount(0)
+  await row('PR0002').click()
+  // Kept through another search.
+  await page.keyboard.type('PR0001')
+  await expect(row('PR0002')).toHaveCount(0)
+  await page.keyboard.press('Shift+Enter')
+  await button('Add to the cart (2)').click()
+  await expect(pad).toContainText('1 / 2 - PR0002')
+  // Given up: nothing is added, the choice stays.
+  await page.keyboard.press('Escape')
+  await expect(pad).toHaveCount(0)
+  await button('Add to the cart (2)').click()
+  await pad.getByRole('button', { name: '3', exact: true }).click()
+  await pad.getByRole('button', { name: 'Next' }).click()
+  await expect(pad).toContainText('2 / 2 - PR0001')
+  await enter('2')
+  await expect(pad).toHaveCount(0)
+  await expect(cart().locator('> *')).toHaveCount(2)
+  await expect(line('PR0002').locator('span').first()).toHaveText('3')
+  await expect(line('PR0001').locator('span').first()).toHaveText('2')
+
+  // One product, found by typing over the cart: Enter asks how many.
+  await expect(bar('Scan or search')).toBeFocused()
+  await page.keyboard.type('PR000')
+  await expect(bar('Search products')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(pad).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(bar('Scan or search')).toBeFocused()
+
+  // The quantity of a line: its button, then a barcode scanned by mistake.
+  await line('PR0001').click()
+  await button(/^Change the quantity/).click()
+  await enter('620004123456')
+  await expect(pad.getByRole('alert')).toBeVisible()
+  await expect(pad.getByRole('textbox')).toHaveValue('2')
+  await enter('5')
+  await expect(pad).toHaveCount(0)
+  await expect(line('PR0001').locator('span').first()).toHaveText('5')
+  // By the keyboard: Enter on the open line.
+  await expect(bar('Scan or search')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(pad).toBeVisible()
+  await page.keyboard.press('Escape')
+  // A scan goes on with the sale, from the line.
+  await scan('PR0002')
+  await expect(line('PR0002').locator('span').first()).toHaveText('4')
+  await expect(button(/^Change the quantity/)).toHaveCount(0)
+})
+
+test('the customer chosen shows in the place of the cart', async () => {
+  const customer = await findOne(admin, '/masterdata/customers', 'isEnabled', true)
+  const no = String(customer?.customerNo)
+  const profile = page.getByRole('region', { name: 'Customer', exact: true }).first()
+  await page.keyboard.press('F2')
+  await page.keyboard.type(no)
+  await expect(button('Choose this customer')).toBeEnabled()
+  await page.keyboard.press('Enter')
+  await expect(profile).toContainText(no)
+  await expect(profile).toContainText(String(customer?.name))
+  // Enter goes back to the cart; F2 shows them again.
+  await expect(bar('Scan or search')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(cart()).toBeVisible()
+  await page.keyboard.press('F2')
+  await expect(profile).toContainText(no)
+  await button(/^Walk-in customer/)
+    .last()
+    .click()
+  await expect(cart()).toBeVisible()
+
+  // The next test starts on an empty cart.
+  for (const name of ['PR0001', 'PR0002']) {
+    await line(name).click()
+    await button(/^Remove/).click()
+    await expect(line(name)).toHaveCount(0)
+  }
+  await button(/^Void/).click()
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
 })
 
 test('a paid out needs a supervisor; its slip and the movement show', async () => {
@@ -369,6 +478,7 @@ test('a return: one unit a scan, never more than was bought, cash given back', a
   await expect(line('PR0002')).toContainText('-1')
   await page.keyboard.press('F9')
   await button(/^Cash$/).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Refund' }).click()
   await expect(bar('Paid: Enter to complete')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(done()).toContainText('Refund complete')

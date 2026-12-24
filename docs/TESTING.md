@@ -51,6 +51,7 @@ Paths are under `client/src/` unless they start with `src/main/`.
 | `src/main/posSession.test.ts` | the token a request goes with (`pos: true`: the POS session's, with its company and `X-Device-Key`, never the account's), what a 401 ends (a POS request: the POS session only), the sign-in's `INVALID_CREDENTIALS`, the POS session the renderer sees (no token), when the idle check runs, which writes read this computer's workstation again |
 | `client/src/pos/cartStore.test.ts` | the till's cart: writes one at a time, each on the last version, scans sent together, refused ones kept in sight and sent again with an approval, a cart that moved read again |
 | `client/src/pos/catalog.test.ts` | the catalog kept at the till: pages then changes, search by words, by category, by code or barcode, a disabled product no longer sold |
+| `client/src/pos/NumberPad.test.tsx` | the till's number pad: the first key replaces, zero and nothing refused, a barcode scanned by mistake changes nothing |
 | `client/src/pos/cents.test.ts` | amounts and quantities as typed, the next round notes, `3*code` |
 | `src/main/http.test.ts` | `X-Device-Key`: sent only with its company, never set by the renderer |
 
@@ -249,8 +250,9 @@ Without the variable these skip, or run only their read-only part.
   the first time, another register (its cash account is reused). It sets up the register
   `E2E-POS`, the reasons `E2E_IN` and `E2E_OUT`, the POS role
   `E2E_SUPERVISOR` and the employees `9001` and `9002`. Then a day at the till: open on
-  a count, scans, an unknown code, a discount approved by the supervisor, card and cash,
-  the receipt, the product list's price and stock, a customer search, a paid out approved
+  a count, scans, an unknown code, a discount approved by the supervisor, card (the mock), cheque and cash,
+  the receipt, the product list's price and stock, several products chosen and their
+  quantities asked in the pad, a line's quantity, a customer search and profile, a paid out approved
   and a paid in (their slips), hold and resume, an answer lost on the network (the scan counted once), a
   return of one unit, the X report, the blind count and the closing report. A run that fails leaves the
   till open; the next one picks it up and voids its cart.

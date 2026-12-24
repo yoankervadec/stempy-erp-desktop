@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { isAmount, isQuantity, plain, step, toCents, toWire } from './cents'
+import { isAmount, plain, step, toCents, toWire } from './cents'
 import { useFrame } from './frameContext'
-import { BarInput, Big, Keys, PaneFrame, Tile } from './parts'
+import { NumberButton, NumberField, NumberPad } from './NumberPad'
+import { BarInput, Big, PaneFrame, Tile } from './parts'
 import { useReason, useReasons } from './setup'
-import { useTill } from './tillContext'
+import { isQuantityFixed, useTill } from './tillContext'
 import type { Approval, CartLine } from './types'
 import classes from './Till.module.css'
 import { messageOf } from './wire'
@@ -80,58 +81,77 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   )
 }
 
-/** The selected line: its quantity at hand, and a tile for everything else about it. */
-export function LinePane({ line }: { line: CartLine }): React.JSX.Element {
-  const { store, catalog, open, back, home, attempt, report } = useTill()
-  const { t, money, count } = useFrame()
-  const [typed, setTyped] = useState<string | null>(null)
-  const sale = line.lineKind === 'SALE'
-  const shown = typed ?? plain(line.quantity)
-  const units = catalog.get(line.productId)?.units.filter((u) => u.isEnabled) ?? []
-  const type = (v: string): void => {
-    if (isQuantity(v)) setTyped(v)
-  }
-  /** Returning more may take a supervisor, as bringing it back did. */
-  const set = (quantity: string, then?: () => void): void =>
-    attempt(
-      `${line.description}: ${count(quantity)}`,
-      (approval) => store.patchLine(line.id, { quantity }, approval),
-      () => {
-        setTyped(null)
-        then?.()
-      }
+/** Returning more may take a supervisor, as bringing it back did. */
+function useSetQuantity(line: CartLine): (quantity: string) => void {
+  const { attempt, store } = useTill()
+  const { count } = useFrame()
+  return (quantity) =>
+    attempt(`${line.description}: ${count(quantity)}`, (approval) =>
+      store.patchLine(line.id, { quantity }, approval)
     )
-  const done = (): void => {
-    const quantity = typed === null ? null : toWire(typed)
-    if (quantity === null || quantity === plain(line.quantity)) back()
-    else set(quantity, back)
-  }
-  const by = (n: 1 | -1): void => {
-    const quantity = step(toWire(shown) ?? line.quantity, n)
-    if (quantity) set(quantity)
-  }
+}
+
+export function QuantityPad({
+  line,
+  onClose
+}: {
+  line: CartLine
+  onClose: () => void
+}): React.JSX.Element {
+  const { t } = useFrame()
+  const set = useSetQuantity(line)
+  const now = plain(line.quantity)
+  return (
+    <NumberPad
+      title={t('quantity')}
+      detail={line.description}
+      kind="quantity"
+      positive
+      value={now}
+      onDone={(quantity) => {
+        onClose()
+        if (quantity !== now) set(quantity)
+      }}
+      onClose={onClose}
+    />
+  )
+}
+
+/** The selected line: its quantity, and a tile for everything else about it. */
+export function LinePane({ line }: { line: CartLine }): React.JSX.Element {
+  const { store, catalog, open, home, askQuantity, report } = useTill()
+  const { t, money, count } = useFrame()
+  const set = useSetQuantity(line)
+  const sale = line.lineKind === 'SALE'
+  const fixed = isQuantityFixed(line)
+  const units = catalog.get(line.productId)?.units.filter((u) => u.isEnabled) ?? []
+  const less = step(line.quantity, -1)
+  const more = step(line.quantity, 1)
   return (
     <PaneFrame
       title={line.description}
       footer={
-        <Big primary onClick={done}>
+        <Big primary onClick={home}>
           {t('done')}
         </Big>
       }
     >
-      <BarInput select label={t('quantity')} value={shown} onChange={type} onEnter={done} />
       <div className={classes.amountLine}>
-        <Big onClick={() => by(-1)} disabled={step(toWire(shown) ?? '0', -1) === null}>
+        <Big onClick={() => less && set(less)} disabled={fixed || less === null}>
           -
         </Big>
-        <div className={classes.amount}>
-          <span className={classes.dim}>{t('quantity')}</span>
-          <b>{shown}</b>
-        </div>
-        <Big onClick={() => by(1)}>+</Big>
+        <NumberButton
+          label={`${t('changeQuantity')} (F4)`}
+          shown={count(line.quantity)}
+          disabled={fixed}
+          onClick={() => askQuantity(line.id)}
+        />
+        <Big onClick={() => more && set(more)} disabled={fixed}>
+          +
+        </Big>
       </div>
-      <Keys value={shown} fresh={typed === null} onChange={type} />
-      {sale && units.length > 1 && (
+      {fixed && <p className={classes.notice}>{t('quantityFixed')}</p>}
+      {sale && !fixed && units.length > 1 && (
         <>
           <h3 className={classes.heading}>{t('unit')}</h3>
           <div className={classes.tiles4}>
@@ -249,7 +269,13 @@ export function PricePane({ line }: { line: CartLine }): React.JSX.Element {
       {line.listPrice !== null && (
         <p className={classes.notice}>{t('listPrice', { amount: money(line.listPrice) })}</p>
       )}
-      <Keys value={shown} fresh={typed === null} onChange={type} />
+      <NumberField
+        label={t('newUnitPrice')}
+        shown={money(toWire(shown) ?? '0')}
+        kind="amount"
+        value={shown}
+        onDone={setTyped}
+      />
       {line.priceOverrideReasonCode !== null && (
         <Big
           onClick={() =>
@@ -328,7 +354,14 @@ export function DiscountPane({ line }: { line?: CartLine }): React.JSX.Element {
         onEnter={() => apply(shown)}
       />
       {line && <p className={classes.notice}>{line.description}</p>}
-      <Keys value={shown} fresh={typed === null} onChange={type} />
+      <NumberField
+        key={`${kind}-pad`}
+        label={t(kind)}
+        shown={kind === 'percent' ? `${shown || '0'} %` : money(toWire(shown) ?? '0')}
+        kind="amount"
+        value={shown}
+        onDone={setTyped}
+      />
       <div className={classes.tiles4}>
         {(kind === 'percent' ? ['5', '10', '15', '0'] : ['10', '25', '50', '0']).map((v) => (
           <Tile

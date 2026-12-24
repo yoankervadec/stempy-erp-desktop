@@ -9,6 +9,8 @@ export interface FrameValue {
   /** The totals' place, under the table. */
   footSlot: HTMLElement | null
   back: () => void
+  /** Gives the input bar the focus back, unless something typed in has it. */
+  focusBar: () => void
   t: PosTranslate
   /** A server decimal as an amount of money. */
   money: (decimal: string) => string

@@ -1,9 +1,10 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Unreadable } from './cartPanes'
 import type { CatalogProduct } from './catalog'
 import { daysBetween, parseEntry, plain, scaled, unscaled } from './cents'
 import { useFrame } from './frameContext'
+import { NumberPad } from './NumberPad'
 import { BarInput, Big, Choice, Figure, Tag, Tile } from './parts'
 import { PrintOutcome } from './payPanes'
 import { matches } from './search'
@@ -46,6 +47,7 @@ function ListView<T>({
   draw,
   onEnter,
   marked,
+  chosen,
   onTap,
   loading,
   nothing,
@@ -62,9 +64,11 @@ function ListView<T>({
   rows: T[]
   keyOf: (row: T) => string
   draw: (row: T) => Row
-  onEnter: (row: T | undefined) => void
+  onEnter: (row: T | undefined, shift: boolean) => void
   /** Several may be chosen (a return): how many of each, '' for none. */
   marked?: (row: T) => string
+  /** Several may be chosen, each once: a box on every row. */
+  chosen?: (row: T) => boolean
   onTap?: (row: T) => void
   loading?: boolean
   /** Said when there are no rows, instead of that nothing matches. */
@@ -84,7 +88,7 @@ function ListView<T>({
         value={text}
         onChange={onText}
         onClear={() => onText('')}
-        onEnter={() => onEnter(current)}
+        onEnter={(shift) => onEnter(current, shift)}
         onMove={(step) => {
           const next = rows[index + step]
           if (next) setAt(keyOf(next))
@@ -95,12 +99,14 @@ function ListView<T>({
         heading={heading ?? title}
         columns={columns}
         at={current && keyOf(current)}
+        multi={!!chosen}
         empty={loading ? '...' : nothing}
         rows={rows.map((r) => {
           const row = draw(r)
           const key = keyOf(r)
-          return marked
-            ? { ...row, key, lead: marked(r), pressed: marked(r) !== '' }
+          if (marked) return { ...row, key, lead: marked(r), pressed: marked(r) !== '' }
+          return chosen
+            ? { ...row, key, lead: <span className={classes.box} />, pressed: chosen(r) }
             : { ...row, key }
         })}
         onTap={(key) => {
@@ -153,7 +159,11 @@ function useAvailability(products: CatalogProduct[]): {
   return { of: (id) => byId.get(id), workDate: data?.workDate ?? '', error }
 }
 
-/** Browsing the catalog kept here: tapping chooses, the green button adds. */
+/**
+ * Browsing the catalog kept here: a tap chooses a product, another lets it go, and the
+ * green button asks how many of each, one after the other, then shows the cart. Nothing
+ * is added before the last answer.
+ */
 export function ProductList({
   pane
 }: {
@@ -163,6 +173,10 @@ export function ProductList({
   const { t, count, money } = useFrame()
   const [text, setText] = useState(pane.text ?? '')
   const [category, setCategory] = useState<number>()
+  /** In the order chosen; kept from one search or category to the next. */
+  const [chosen, setChosen] = useState<number[]>([])
+  const [asking, setAsking] = useState<{ products: CatalogProduct[]; answers: string[] }>()
+  const picked = chosen.flatMap((id) => catalog.get(id) ?? [])
   const { quantity, code } = parseEntry(text)
   const { rows, total } = catalog.search(code, SHOWN, category)
   const stock = useAvailability(rows)
@@ -176,89 +190,149 @@ export function ProductList({
   const salesUnit = (p: CatalogProduct): string =>
     p.units.find((u) => u.unitOfMeasureId === p.salesUnitId)?.code ?? p.unitCode
 
-  /** Typed over the cart: back to it. Browsing: the list stays for the next one. */
-  function take(p: CatalogProduct): void {
+  const toggle = (p: CatalogProduct): void =>
+    setChosen((ids) => (ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]))
+  const add = (products: CatalogProduct[]): void => setAsking({ products, answers: [] })
+  function answer(given: string): void {
+    if (!asking) return
+    const { products } = asking
+    const answers = [...asking.answers, given]
+    if (answers.length < products.length) return setAsking({ products, answers })
+    setAsking(undefined)
     // Its number is a code the server reads as a scan, in the product's sales unit.
-    if (!resolve(p.productNo, quantity)) return
-    if (pane.typed) return home()
-    setText('')
-    say(t('added', { quantity: count(quantity), name: p.name }))
+    products.forEach((p, i) => resolve(p.productNo, answers[i]))
+    home()
   }
-  function enter(p: CatalogProduct | undefined): void {
-    // A code scanned here is taken as it would be over the cart.
-    if (code && catalog.find(code)) {
-      resolve(code, quantity)
-      return pane.typed ? home() : setText('')
+  function enter(p: CatalogProduct | undefined, shift: boolean): void {
+    if (shift) return p && toggle(p)
+    // A code scanned here is taken as it would be over the cart, or marked if unknown.
+    const known = code ? catalog.find(code) : undefined
+    if (code && (known || !p)) {
+      if (!resolve(code, quantity)) return
+      if (chosen.length === 0 && (pane.typed || !known)) return home()
+      if (known) say(t('added', { quantity: count(quantity), name: known.name }))
+      return setText('')
     }
-    if (p) return take(p)
-    if (resolve(code, quantity)) home()
+    if (picked.length > 0) add(picked)
+    else if (p) add([p])
+  }
+  const asked = asking?.products[asking.answers.length]
+  /** "2 / 3 - PR0002 - $4.50 / UN - In stock: 12 UN" */
+  function about(p: CatalogProduct): string {
+    const here = stock.of(p.id)?.available
+    const of = asking && asking.products.length > 1
+    return [
+      of && `${asking.answers.length + 1} / ${asking.products.length}`,
+      p.productNo,
+      p.unitPrice !== null ? `${money(p.unitPrice)} / ${salesUnit(p)}` : salesUnit(p),
+      here !== undefined && `${t('inStock')}: ${count(here)} ${p.unitCode}`
+    ]
+      .filter(Boolean)
+      .join(' - ')
   }
   return (
-    <ListView
-      title={t('products')}
-      heading={total > rows.length ? t('productsShown', { shown: rows.length, total }) : undefined}
-      columns={[t('inStock'), t('price')]}
-      ask={t('productSearch')}
-      text={text}
-      onText={(v) => (pane.typed && !v ? home() : setText(v))}
-      rows={rows}
-      keyOf={(p) => String(p.id)}
-      draw={(p) => {
-        const here = stock.of(p.id)?.available
-        return {
-          title: p.name,
-          detail: (
-            <>
-              <span>{p.productNo}</span>
-              {inCart(p) > 0 && <Tag strong>{t('cart')}</Tag>}
-            </>
-          ),
-          mid: here !== undefined && `${count(here)} ${p.unitCode}`,
-          warn: here !== undefined && scaled(here, 4) <= 0,
-          end: p.unitPrice !== null && money(p.unitPrice)
+    <>
+      <ListView
+        title={t('products')}
+        heading={
+          total > rows.length ? t('productsShown', { shown: rows.length, total }) : undefined
         }
-      }}
-      onEnter={enter}
-      footer={(p) => (
-        <Big primary disabled={!p} onClick={() => p && take(p)}>
-          {t('addToCart')}
-          {quantity !== '1' && ` (${count(quantity)})`}
-        </Big>
-      )}
-    >
-      {(p) => (
-        <>
-          {categories.length > 1 && (
-            <div className={`${classes.tiles3} ${classes.categories}`}>
-              <Tile
-                label={t('allCategories')}
-                active={category === undefined}
-                onClick={() => setCategory(undefined)}
-              />
-              {categories.map((c) => (
+        columns={[t('inStock'), t('price')]}
+        ask={t('productSearch')}
+        text={text}
+        onText={(v) => (pane.typed && !v && chosen.length === 0 ? home() : setText(v))}
+        rows={rows}
+        keyOf={(p) => String(p.id)}
+        draw={(p) => {
+          const here = stock.of(p.id)?.available
+          return {
+            title: p.name,
+            detail: (
+              <>
+                <span>{p.productNo}</span>
+                {inCart(p) > 0 && <Tag strong>{t('cart')}</Tag>}
+              </>
+            ),
+            mid: here !== undefined && `${count(here)} ${p.unitCode}`,
+            warn: here !== undefined && scaled(here, 4) <= 0,
+            end: p.unitPrice !== null && money(p.unitPrice)
+          }
+        }}
+        chosen={(p) => chosen.includes(p.id)}
+        onTap={toggle}
+        onEnter={enter}
+        footer={() => (
+          <Big primary disabled={picked.length === 0} onClick={() => add(picked)}>
+            {t('addToCart')}
+            {picked.length > 1 && ` (${picked.length})`}
+          </Big>
+        )}
+      >
+        {(p) => (
+          <>
+            {picked.length === 0 && <p className={classes.notice}>{t('productsHint')}</p>}
+            {(picked.length > 1 || picked.some((c) => !rows.includes(c))) && (
+              <>
+                <h3 className={classes.heading}>{t('chosen', { count: picked.length })}</h3>
+                <div className={classes.chosen}>
+                  {picked.map((c) => (
+                    <Choice
+                      key={c.id}
+                      active
+                      title={c.name}
+                      detail={c.productNo}
+                      onClick={() => toggle(c)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            {categories.length > 1 && (
+              <div className={`${classes.tiles3} ${classes.categories}`}>
                 <Tile
-                  key={c.id}
-                  label={c.name}
-                  active={category === c.id}
-                  onClick={() => setCategory(c.id)}
+                  label={t('allCategories')}
+                  active={category === undefined}
+                  onClick={() => setCategory(undefined)}
                 />
-              ))}
-            </div>
-          )}
-          {p && (
-            <>
-              <h3 className={classes.heading}>{p.productNo}</h3>
-              <p className={classes.notice}>{p.name}</p>
-              {p.unitPrice !== null && (
-                <Figure name={`${t('unitPrice')} (${salesUnit(p)})`} value={money(p.unitPrice)} />
-              )}
-              {stock.error != null && <Unreadable error={stock.error} />}
-              <Stock product={p} stock={stock.of(p.id)} workDate={stock.workDate} />
-            </>
-          )}
-        </>
+                {categories.map((c) => (
+                  <Tile
+                    key={c.id}
+                    label={c.name}
+                    active={category === c.id}
+                    onClick={() => setCategory(c.id)}
+                  />
+                ))}
+              </div>
+            )}
+            {p && (
+              <>
+                <h3 className={classes.heading}>{p.productNo}</h3>
+                <p className={classes.notice}>{p.name}</p>
+                {p.unitPrice !== null && (
+                  <Figure name={`${t('unitPrice')} (${salesUnit(p)})`} value={money(p.unitPrice)} />
+                )}
+                {stock.error != null && <Unreadable error={stock.error} />}
+                <Stock product={p} stock={stock.of(p.id)} workDate={stock.workDate} />
+              </>
+            )}
+          </>
+        )}
+      </ListView>
+      {asking && asked && (
+        <NumberPad
+          key={asking.answers.length}
+          title={asked.name}
+          detail={about(asked)}
+          kind="quantity"
+          positive
+          // "3*" typed before the search is for one product.
+          value={asking.products.length === 1 ? quantity : '1'}
+          action={t(asking.answers.length < asking.products.length - 1 ? 'nextOne' : 'addToCart')}
+          onDone={answer}
+          onClose={() => setAsking(undefined)}
+        />
       )}
-    </ListView>
+    </>
   )
 }
 
@@ -304,7 +378,8 @@ function Stock({
 const MIN_CUSTOMER_SEARCH = 2
 
 export function CustomerList(): React.JSX.Element {
-  const { state, store, home, report } = useTill()
+  const { state, store, home, open, report } = useTill()
+  const queryClient = useQueryClient()
   const { t } = useFrame()
   const [text, setText] = useState('')
   const search = useSettled(text)
@@ -323,8 +398,13 @@ export function CustomerList(): React.JSX.Element {
     staleTime: 0,
     placeholderData: keepPreviousData
   })
-  const choose = (customerId: number | null): void => {
-    store.patch({ customerId }).then(home, report)
+  /** Chosen, they show in the cart's place: checked before going on. */
+  const choose = (c: CustomerRow): void => {
+    store.patch({ customerId: c.id }).then(() => {
+      queryClient.setQueryData(customerKey(c.id), c)
+      home()
+      open({ name: 'profile' })
+    }, report)
   }
   // Enter right after typing: what it would choose is not what was typed yet.
   const stale = tooShort || isFetching || search !== text.trim()
@@ -340,9 +420,9 @@ export function CustomerList(): React.JSX.Element {
       nothing={tooShort ? t('customerSearchHint') : undefined}
       keyOf={(c) => String(c.id)}
       draw={(c) => ({ title: c.name, detail: c.customerNo, mid: c.phone, end: c.city })}
-      onEnter={(c) => c && !stale && choose(c.id)}
+      onEnter={(c) => c && !stale && choose(c)}
       footer={(c) => (
-        <Big primary disabled={!c || stale} onClick={() => c && choose(c.id)}>
+        <Big primary disabled={!c || stale} onClick={() => c && choose(c)}>
           {t('chooseCustomer')}
         </Big>
       )}
@@ -354,12 +434,68 @@ export function CustomerList(): React.JSX.Element {
             <Tile
               label={t('walkIn')}
               disabled={!state.cart?.customerId}
-              onClick={() => choose(null)}
+              onClick={() => store.patch({ customerId: null }).then(home, report)}
             />
           </div>
         </>
       )}
     </ListView>
+  )
+}
+
+const customerKey = (id: number | null | undefined): unknown[] => ['pos', 'customer', id]
+
+/**
+ * Who the cart is for, in the cart's place. The input bar still scans: a scan goes on
+ * with the sale. To read only: the server lets a till find customers, not change them
+ * (docs/ROADMAP.md, POS server asks).
+ */
+export function CustomerProfile(): React.JSX.Element {
+  const { state, store, home, open, report } = useTill()
+  const { t } = useFrame()
+  const id = state.cart?.customerId
+  const ref = state.cart?._refs?.customerId
+  const { data, error } = useQuery({
+    queryKey: customerKey(id),
+    // The search is the only route; the customer with exactly that number comes first.
+    queryFn: async () =>
+      (
+        await posCall<{ data: CustomerRow[] }>({
+          method: 'GET',
+          path: '/pos/customers',
+          query: { search: ref?.title, limit: 1 }
+        })
+      ).data.find((c) => c.id === id) ?? null,
+    enabled: !!ref,
+    staleTime: 0
+  })
+  const rows: [string, string | null | undefined][] = [
+    [t('name'), data?.name ?? ref?.subtitle],
+    [t('customerNo'), data?.customerNo ?? ref?.title],
+    [t('phone'), data?.phone],
+    [t('city'), data?.city]
+  ]
+  return (
+    <Sheet
+      form
+      title={t('customer')}
+      columns={['', '']}
+      rows={rows.map(([title, value]) => ({ key: title, title, end: value || '-' }))}
+      footer={
+        <Big primary onClick={home}>
+          {t('backToSale')} <small>F9</small>
+        </Big>
+      }
+    >
+      {error && <Unreadable error={error} />}
+      <div className={classes.tiles2}>
+        <Tile label={t('changeCustomer')} hotkey="F2" onClick={() => open({ name: 'customer' })} />
+        <Tile
+          label={t('walkIn')}
+          onClick={() => store.patch({ customerId: null }).then(home, report)}
+        />
+      </div>
+    </Sheet>
   )
 }
 

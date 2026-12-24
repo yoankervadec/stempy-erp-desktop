@@ -28,6 +28,7 @@ export function Sheet({
   onTap,
   form,
   low,
+  multi,
   empty,
   footer,
   side,
@@ -46,6 +47,8 @@ export function Sheet({
   form?: boolean
   /** Lower rows: many short ones. */
   low?: boolean
+  /** Several rows may be pressed: the row chosen is only where the arrows are. */
+  multi?: boolean
   empty?: string
   footer?: ReactNode
   /** The whole right side, instead of a pane around the children. */
@@ -64,6 +67,7 @@ export function Sheet({
       aria-label={title}
       data-low={low || undefined}
       data-form={form || undefined}
+      data-multi={multi || undefined}
     >
       <h2 className={`${classes.group} ${classes.columns}`}>
         <span>{heading}</span>

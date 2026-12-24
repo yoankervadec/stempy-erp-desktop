@@ -156,7 +156,7 @@ export function BarInput({
   label: string
   value: string
   onChange: (value: string) => void
-  onEnter: () => void
+  onEnter: (shift: boolean) => void
   /** Up and down: through the table under it. */
   onMove?: (step: 1 | -1) => void
   /** Escape with something typed; absent, Escape goes back at once. */
@@ -187,7 +187,8 @@ export function BarInput({
           const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
           if (e.key === 'Enter') {
             e.preventDefault()
-            onEnter()
+            // Held down from the pad, it would answer the next question too.
+            if (!e.repeat) onEnter(e.shiftKey)
           } else if (step !== 0 && onMove) {
             e.preventDefault()
             onMove(step)
@@ -202,14 +203,13 @@ export function BarInput({
   )
 }
 
-/** The digits as big keys. They write in the input bar, as the keyboard does. */
+/** The digits as big keys: a number pad's, a staff ID's and a PIN's. */
 export function Keys({
   value,
   fresh,
   onChange,
   whole,
-  code,
-  side
+  code
 }: {
   value: string
   /** The first key replaces the value. */
@@ -218,8 +218,6 @@ export function Keys({
   whole?: boolean
   /** Digits as they come, zeros included: a staff ID, a PIN. */
   code?: boolean
-  /** Up to four shortcuts, a fourth column beside the digits. */
-  side?: ReactNode
 }): React.JSX.Element {
   const { t } = useFrame()
   return (
@@ -251,7 +249,6 @@ export function Keys({
             )
         )}
       </div>
-      {side && <div className={classes.side}>{side}</div>}
     </div>
   )
 }
