@@ -1,5 +1,6 @@
 import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /** Where the repository is: the app is launched from it (package.json main: out/main). */
@@ -8,6 +9,18 @@ export const ROOT = join(__dirname, '..')
 export const isMac = process.platform === 'darwin'
 /** Cmd on a Mac, Ctrl elsewhere, as the app's "mod". */
 export const MOD = isMac ? 'Meta' : 'Control'
+
+/**
+ * A profile (user data folder) of its own, kept across relaunches: this computer's
+ * session, pairing and preferences are left alone.
+ */
+export function ownProfile(): { arg: string; remove: () => void } {
+  const dir = mkdtempSync(join(tmpdir(), 'stempy-e2e-'))
+  return {
+    arg: `--user-data-dir=${dir}`,
+    remove: () => rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 /** The server the build points at: .env's MAIN_VITE_SERVER_URL (as electron-vite reads it). */
 export function serverUrl(): string {
@@ -53,11 +66,18 @@ export function e2eUser(): { userNo: string; password: string } {
   return { userNo: user!, password: password! }
 }
 
-/** Starts the built app and signs in, as STEMPY_E2E_USER unless told otherwise. */
+/**
+ * Starts the built app and signs in, as STEMPY_E2E_USER unless told otherwise. In a
+ * profile of its own, removed once the app closes.
+ */
 export async function launch(
   as: { userNo: string; password: string } = e2eUser()
 ): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [ROOT], cwd: ROOT })
+  const profile = ownProfile()
+  const app = await electron.launch({ args: [ROOT, profile.arg], cwd: ROOT })
+  app.on('close', profile.remove)
+  // Again at the end: the app, still shutting down, may have made the folder anew.
+  process.once('exit', profile.remove)
   const page = await app.firstWindow()
   page.setDefaultTimeout(8_000)
   await page.locator('input[type=password], h1').first().waitFor()

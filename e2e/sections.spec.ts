@@ -31,11 +31,11 @@ async function openPostedInvoice(p: Page): Promise<void> {
   )
   await app.evaluate(
     async ({ clipboard }, link) => clipboard.writeText(link),
-    `stempy://${company}/r/salesInvoice?filter=${filter}`
+    `stempy://${company}/r/postedSalesInvoice?filter=${filter}`
   )
   await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await p.keyboard.press(`${MOD}+v`)
-  await expect(p.locator('h1').first()).toHaveText(/Sales invoices/)
+  await expect(p.locator('h1').first()).toHaveText('Posted sales invoices')
   await grid(p).locator('tbody tr').first().locator('td').first().locator('span').first().click()
   await expect(modal(p)).toContainText('Bill to')
 }
@@ -60,21 +60,22 @@ test('additional fields wait behind "Show more"', async () => {
 
 test('a collapsed section shows its promoted fields in its heading', async () => {
   await openPostedInvoice(page)
-  const posting = modal(page).locator('[data-section="posting"]')
-  const heading = posting.getByRole('button', { name: /^Posting/ })
+  const general = modal(page).locator('[data-section="general"]')
+  const heading = general.getByRole('button', { name: /^General/ })
   await expect(heading).toHaveAttribute('aria-expanded', /true|false/)
   // A remembered state (someone collapsed it in the app): start expanded.
   if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'true')
   await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'false')
-  await expect(posting.locator('[data-field="invoiceNo"]')).toHaveCount(0)
+  await expect(general.locator('[data-field="invoiceNo"]')).toHaveCount(0)
   await expect(heading).toContainText('Posted')
+  await expect(heading).toContainText(/(INV|CN)-\d+/)
   // Remembered: the next invoice opens with it collapsed.
   await page.keyboard.press('Escape')
   await openPostedInvoice(page)
   await expect(heading).toHaveAttribute('aria-expanded', 'false')
   await heading.click()
-  await expect(posting.locator('[data-field="invoiceNo"]')).toBeVisible()
+  await expect(general.locator('[data-field="invoiceNo"]')).toBeVisible()
   await page.keyboard.press('Escape')
 })

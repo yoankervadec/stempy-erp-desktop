@@ -74,8 +74,7 @@ test('a list saves as a PDF', async () => {
 })
 
 test('an invoice prints in the language chosen, in the preview window', async () => {
-  await goTo(page, 'Sales invoices')
-  // A numbered invoice: a draft has no number yet, so nothing to click in its first cell.
+  await goTo(page, 'Posted sales invoices')
   await grid(page)
     .locator('tbody tr', { hasText: /INV-\d+/ })
     .first()
