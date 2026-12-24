@@ -237,6 +237,10 @@ const TEXTS = {
   remaining: { fr: 'Reste', en: 'Left' },
   remove: { fr: 'Retirer', en: 'Remove' },
   resume: { fr: 'Reprendre ce panier', en: 'Resume this cart' },
+  retakeOnAccount: {
+    fr: "Annulez le paiement au compte, puis reprenez-le avec l'approbation d'un superviseur.",
+    en: "Void the payment on account, then take it again with a supervisor's approval."
+  },
   returnItems: { fr: 'Retourner des articles', en: 'Return items' },
   returnLines: { fr: 'Retourner {count} ligne(s)', en: 'Return {count} line(s)' },
   returnTooMany: {

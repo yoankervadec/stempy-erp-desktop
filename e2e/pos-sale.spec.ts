@@ -424,6 +424,58 @@ test('the customer chosen shows in the place of the cart', async () => {
   await expect(page.getByText('Scan a product to start.')).toBeVisible()
 })
 
+test('credit gone since the payment on account: it is taken again, with an approval', async () => {
+  const other = await findOne(admin, '/masterdata/customers', 'isEnabled', true)
+  const account = {
+    name: 'E2E Account',
+    currencyId: other?.currencyId,
+    countryCode: 'CA',
+    isEnabled: true
+  }
+  const limit = (creditLimit: string): Promise<Json> =>
+    upsert(admin, '/masterdata/customers', 'name', { ...account, creditLimit })
+  const no = String((await limit('100000.00')).customerNo)
+  // Who may not go over a limit.
+  await switchTo(CLERK)
+  await scan('PR0001')
+  await expect(line('PR0001')).toContainText('$')
+  await page.keyboard.press('F2')
+  await page.keyboard.type(no)
+  await expect(button('Choose this customer')).toBeEnabled()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Customer', exact: true }).first()).toContainText(
+    no
+  )
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('F9')
+  const onAccount = async (): Promise<void> => {
+    await button('On account').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click()
+    // No purchase order.
+    await expect(bar("Customer's purchase order")).toBeFocused()
+    await page.keyboard.press('Enter')
+  }
+  await onAccount()
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+
+  // The back office lowers it meanwhile: no PIN would help the sale now.
+  await limit('1.00')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Void the payment on account, then take it again')).toBeVisible()
+  await expect(bar("Approver's staff ID")).toHaveCount(0)
+  await button(/^Void$/).click()
+  await onAccount()
+  await expect(bar("Approver's staff ID")).toBeFocused()
+
+  // Not sold: the next test starts on an empty cart.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  await line('PR0001').click()
+  await button(/^Remove/).click()
+  await expect(line('PR0001')).toHaveCount(0)
+  await button(/^Void/).click()
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+})
+
 test('a paid out needs a supervisor; its slip and the movement show', async () => {
   await button('Drawer and reports').click()
   // The clerk reads the drawer's day, but may not pay in, drop nor read reports.

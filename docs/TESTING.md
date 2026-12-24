@@ -253,7 +253,8 @@ Without the variable these skip, or run only their read-only part.
   a count, scans, an unknown code, a discount approved by the supervisor, card (declined, called off,
   approved after a restart), cheque and cash,
   the receipt, the product list's price and stock, several products chosen and their
-  quantities asked in the pad, a line's quantity, a customer search and profile, a paid out approved
+  quantities asked in the pad, a line's quantity, a customer search and profile, a sale on
+  account whose customer (`E2E Account`, made by the test) loses their credit before it is completed, a paid out approved
   and a paid in (their slips), hold and resume, an answer lost on the network (the scan counted once), a
   return of one unit, the X report, the blind count and the closing report. A run that fails leaves the
   till open; the next one picks it up and voids its cart.
