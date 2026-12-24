@@ -1,10 +1,11 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { grid, launch, MOD, needsServer } from './app'
+import { grid, launch, needsServer, openLink } from './app'
 
 /**
- * Rows selected in a list: an action on all of them (posting invoices that are
- * already posted, so every one is refused and nothing changes) and printing them
- * as one PDF. Read-only. Needs two posted invoices and the server's PDF service.
+ * Rows selected in a list: an action on all of them (approving price changes the
+ * server does not have, so every one is refused and nothing changes) and printing
+ * posted invoices as one PDF. Read-only. Needs two posted invoices and the server's
+ * PDF service.
  */
 needsServer()
 
@@ -13,6 +14,7 @@ let page: Page
 
 test.beforeAll(async () => {
   ;({ app, page } = await launch())
+  await listMissingPriceChanges()
 })
 test.afterAll(async () => {
   await app?.close()
@@ -20,22 +22,38 @@ test.afterAll(async () => {
 
 const rows = (p: Page): ReturnType<Page['locator']> => grid(p).locator('tbody tr')
 
-/** The posted invoices, as a link would open them, with the first two rows selected. */
-async function selectTwoPosted(p: Page): Promise<void> {
-  const company = await p.evaluate(async () => {
-    const info = await window.stempy.session.get()
-    return info?.companies.find((c) => c.id === info.companyId)?.code
+/**
+ * The price changes list answered with two rows the server does not have. Only the
+ * list is made up: the action goes to the server, which refuses both ids. Were this
+ * not in place, the list would hold no such rows and the test would stop there.
+ */
+async function listMissingPriceChanges(): Promise<void> {
+  await app.evaluate(() => {
+    const real = globalThis.fetch
+    globalThis.fetch = async (...args) => {
+      const path = new URL(String(args[0])).pathname
+      if (args[1]?.method !== 'QUERY' || path !== '/pricing/price-changes') return real(...args)
+      const data = [1, 2].map((n) => ({
+        id: 999_999_900 + n,
+        version: 1,
+        changeNo: `PC-MISSING-${n}`,
+        status: 'DRAFT',
+        effectiveDate: '2099-12-31',
+        description: null
+      }))
+      return new Response(
+        JSON.stringify({ data, page: { limit: 100, offset: 0, hasMore: false } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
   })
-  const filter = encodeURIComponent(
-    JSON.stringify([{ field: 'status', op: 'equals', value: 'POSTED' }])
-  )
-  await app.evaluate(
-    async ({ clipboard }, link) => clipboard.writeText(link),
-    `stempy://${company}/r/salesInvoice?filter=${filter}`
-  )
-  await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await p.keyboard.press(`${MOD}+v`)
-  await expect(p.locator('h1').first()).toHaveText(/Sales invoices/)
+}
+
+/** Opens a list as a link would, and selects its first two rows. */
+async function selectTwo(p: Page, route: string, title: string, first: RegExp): Promise<void> {
+  await openLink(app, p, route)
+  await expect(p.locator('h1').first()).toHaveText(title)
+  await expect(rows(p).nth(0)).toContainText(first)
   await expect(rows(p).nth(1)).toBeVisible()
   // The second column: the first one's text opens the row.
   await rows(p).nth(0).locator('td').nth(1).click()
@@ -46,22 +64,27 @@ async function selectTwoPosted(p: Page): Promise<void> {
     .click({ modifiers: ['Shift'] })
 }
 
+const selectTwoMissing = (p: Page): Promise<void> =>
+  selectTwo(p, '/r/priceChange', 'Price changes', /PC-MISSING-1/)
+const selectTwoPosted = (p: Page): Promise<void> =>
+  selectTwo(p, '/r/postedSalesInvoice', 'Posted sales invoices', /(INV|CN)-\d+/)
+
 test('without a selection, the bulk actions say to select rows', async () => {
-  await selectTwoPosted(page)
+  await selectTwoMissing(page)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Print selected...' })).toBeDisabled()
 })
 
 test('an action on selected rows asks first, then reports each refusal', async () => {
-  await selectTwoPosted(page)
-  await page.getByRole('button', { name: 'Post (2)' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Post' })
-  await expect(dialog).toContainText('Post these 2 documents?')
-  await dialog.getByRole('button', { name: 'Post', exact: true }).click()
+  await selectTwoMissing(page)
+  await page.getByRole('button', { name: 'Approve (2)' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Approve' })
+  await expect(dialog).toContainText('Approve these 2 price changes?')
+  await dialog.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(dialog).toContainText('0 done, 2 refused')
   await expect(dialog.getByRole('listitem')).toHaveCount(2)
-  await expect(dialog.getByRole('listitem').first()).toContainText(/INV-\d+/)
+  await expect(dialog.getByRole('listitem').first()).toContainText('PC-MISSING-1')
   await dialog.getByRole('button', { name: 'Close' }).click()
   await expect(dialog).toHaveCount(0)
 })

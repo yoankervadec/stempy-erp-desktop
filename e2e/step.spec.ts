@@ -105,8 +105,8 @@ test('a record opened from another one does not step', async () => {
   const posted = encodeURIComponent(
     JSON.stringify([{ field: 'status', op: 'equals', value: 'POSTED' }])
   )
-  await openLink(app, page, `/r/salesInvoice?filter=${posted}`)
-  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await openLink(app, page, `/r/postedSalesInvoice?filter=${posted}`)
+  await expect(page.locator('h1').first()).toHaveText('Posted sales invoices')
   test.skip((await rows(page).count()) < 2, 'needs two posted invoices')
   await rows(page).first().locator('td').first().locator('span').first().click()
   const invoice = await title(page).innerText()

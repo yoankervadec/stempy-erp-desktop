@@ -62,13 +62,13 @@ test('a ledger line opens its journal entry, and its source document the invoice
 
   await line.getByText(/^INV-\d+$/).click()
   await expect(modals(page)).toHaveCount(1)
-  await expect(modals(page).first()).toContainText('Sales invoice')
+  await expect(modals(page).first()).toContainText('Posted sales invoice')
   await page.keyboard.press('Escape')
   await expect(modals(page)).toHaveCount(0)
 })
 
 test("an invoice's Navigate opens its journal entries, counted", async () => {
-  await openLink(page, '/r/salesInvoice/1')
+  await openLink(page, '/r/postedSalesInvoice/1')
   await expect(modals(page)).toHaveCount(1)
   await modals(page).getByRole('button', { name: 'Navigate' }).click()
   const item = page.getByRole('menuitem', { name: /^Journal entries \(\d+\)$/ })
@@ -86,14 +86,14 @@ test("a journal entry's source no. opens its document", async () => {
   await expect(modals(page)).toHaveCount(1)
   await modals(page).getByRole('button', { name: 'Show' }).click()
   await expect(modals(page)).toHaveCount(2)
-  await expect(modals(page).last()).toContainText('Sales invoice')
+  await expect(modals(page).last()).toContainText('Posted sales invoice')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(modals(page)).toHaveCount(0)
 })
 
 test("an invoice's lines select and copy as a list's rows do", async () => {
-  await openLink(page, '/r/salesInvoice/1')
+  await openLink(page, '/r/postedSalesInvoice/1')
   await expect(modals(page)).toHaveCount(1)
   const line = modals(page).locator('table[data-collection] tbody tr').first()
   await line
@@ -113,7 +113,7 @@ test("an invoice's lines select and copy as a list's rows do", async () => {
   await expect(modals(page)).toHaveCount(0)
 })
 
-test('a draft invoice, with no number yet, opens from its id', async () => {
+test('a draft invoice, with no number yet, opens from its first column', async () => {
   const filter = encodeURIComponent(
     JSON.stringify([{ field: 'status', op: 'equals', value: 'DRAFT' }])
   )
@@ -121,8 +121,9 @@ test('a draft invoice, with no number yet, opens from its id', async () => {
   await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
   await expect(rows(page).first().or(page.getByText('No rows'))).toBeVisible()
   test.skip((await rows(page).count()) === 0, 'No draft invoice in the dev data')
-  const link = rows(page).first().locator('td').first().locator('span[data-fallback]')
-  await expect(link).toHaveText(/^#\d+$/)
+  // Its kind: a column with a value, so no "#42" in its place.
+  const link = rows(page).first().locator('td').first().locator('span').first()
+  await expect(link).toHaveText(/^(Invoice|Credit note)$/)
   await link.click()
   await expect(modals(page)).toHaveCount(1)
   await expect(modals(page).first()).toContainText('Sales invoice')
@@ -165,21 +166,21 @@ test('a figure opens the list it counts', async () => {
   await openLink(page, '/reports/salesStatistics?from=2026-01-01&to=2026-12-31')
   await expect(page.locator('h1').first()).toHaveText(/Sales statistics/)
   await page.getByText('Invoices', { exact: true }).locator('..').getByRole('button').click()
-  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await expect(page.locator('h1').first()).toHaveText('Posted sales invoices')
   await expect(rows(page).first()).toBeVisible()
 })
 
 test('a link to the page under the records, filtered another way, closes them', async () => {
   // A customer's "posted invoices" FactBox link, opened from an invoice over the
-  // invoices list: the same page, another query string.
-  await openLink(page, '/r/salesInvoice')
-  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  // posted invoices list: the same page, another query string.
+  await openLink(page, '/r/postedSalesInvoice')
+  await expect(page.locator('h1').first()).toHaveText('Posted sales invoices')
   await rows(page).first().locator('td').first().locator('span').first().click()
   await expect(modals(page)).toHaveCount(1)
   const filter = encodeURIComponent(
     JSON.stringify([{ field: 'status', op: 'equals', value: 'POSTED' }])
   )
-  await openLink(page, `/r/salesInvoice?filter=${filter}`)
+  await openLink(page, `/r/postedSalesInvoice?filter=${filter}`)
   await expect(modals(page)).toHaveCount(0)
   await expect(page).toHaveURL(/filter=/)
 })

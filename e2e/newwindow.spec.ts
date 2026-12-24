@@ -45,7 +45,7 @@ test('Cmd+click on a FactBox figure opens it in a new window, Shift+click does n
   await figure.click({ modifiers: [MOD] })
   const other = await opened
   await other.waitForLoadState()
-  expect(other.url()).toContain('salesInvoice')
+  expect(other.url()).toContain('/r/postedSalesInvoice')
   // The record stays open here.
   await expect(modals).toHaveCount(1)
   await other.close()
@@ -54,6 +54,6 @@ test('Cmd+click on a FactBox figure opens it in a new window, Shift+click does n
   // Shift+click opens it here, as a plain click does.
   await figure.click({ modifiers: ['Shift'] })
   await expect(modals).toHaveCount(0)
-  await expect(page.locator('h1').first()).toHaveText(/Sales invoices/)
+  await expect(page.locator('h1').first()).toHaveText('Posted sales invoices')
   expect(await windowCount()).toBe(before)
 })

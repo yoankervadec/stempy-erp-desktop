@@ -66,11 +66,18 @@ export function e2eUser(): { userNo: string; password: string } {
   return { userNo: user!, password: password! }
 }
 
-/** Starts the built app and signs in, as STEMPY_E2E_USER unless told otherwise. */
+/**
+ * Starts the built app and signs in, as STEMPY_E2E_USER unless told otherwise. In a
+ * profile of its own, removed once the app closes.
+ */
 export async function launch(
   as: { userNo: string; password: string } = e2eUser()
 ): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [ROOT], cwd: ROOT })
+  const profile = ownProfile()
+  const app = await electron.launch({ args: [ROOT, profile.arg], cwd: ROOT })
+  app.on('close', profile.remove)
+  // Again at the end: the app, still shutting down, may have made the folder anew.
+  process.once('exit', profile.remove)
   const page = await app.firstWindow()
   page.setDefaultTimeout(8_000)
   await page.locator('input[type=password], h1').first().waitFor()

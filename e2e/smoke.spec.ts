@@ -34,8 +34,7 @@ test('a list: rows from the server, selection and copy as a table', async () => 
 })
 
 test('a record opens in a modal; a reference opens over it; Escape closes one', async () => {
-  await goTo(page, 'Sales invoices')
-  // A numbered invoice: a draft has no number yet, so nothing to click in its first cell.
+  await goTo(page, 'Posted sales invoices')
   await grid(page)
     .locator('tbody tr', { hasText: /INV-\d+/ })
     .first()

@@ -73,6 +73,15 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   working company with `python3 scripts/seed-dev-data.py [company id]` (the same
   `STEMPY_E2E_USER` / `STEMPY_E2E_PASSWORD`, the server from `.env`): the customers,
   products, fiscal year and invoices the tests below read. Run again, it adds nothing.
+- Posted invoices are their own resource, `postedSalesInvoice` ("Posted sales invoices",
+  `/r/postedSalesInvoice`); `salesInvoice` ("Sales invoices") lists drafts only, which
+  have no number.
+- `launch()` (`e2e/app.ts`) starts the app in a profile of its own (`ownProfile`), removed
+  when it closes: this computer's session and pairing are left alone. The user's
+  preferences are on the server, so those still are the test user's own.
+  `connect` and `staysignedin` start the app themselves, in the computer's own profile.
+  Leave the test windows open: closing one fails its test ("browser has
+  been closed").
 - They launch the built app and sign in against the server the build points at
   (`MAIN_VITE_SERVER_URL` in `.env`). Without credentials, or with the server
   unreachable, every test is skipped, never failed.
@@ -88,9 +97,10 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `e2e/smoke.spec.ts` is read-only: sign-in and menu, a list with selection and
   copy, a record and a stacked reference, a report with totals in its currency, a
   report param's picker, back / forward, a pasted deep link. It needs the dev data (customers, invoices, GL postings).
-- `e2e/bulk.spec.ts` is read-only: bulk actions disabled without a selection, posting
-  two invoices already posted (both refused, each named), two invoices printed as one
-  PDF in the preview window. Needs two posted invoices and the PDF service.
+- `e2e/bulk.spec.ts` is read-only: bulk actions disabled without a selection, approving
+  two price changes the server does not have (the list's answer is made up by the test,
+  the refusals are the server's, each named), two posted invoices printed as one PDF in
+  the preview window. Needs two posted invoices and the PDF service.
 - `e2e/drilldown.spec.ts` is read-only: trial balance row to account ledger, ledger
   line to journal entry and to its source invoice, an invoice's Navigate (counted) to
   its journal entries, a journal entry's source no. to its document, a figure to the
@@ -100,7 +110,7 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   customer's FactBoxes (sales figures, latest invoices, "See all"). Needs open GL
   periods and a customer with posted invoices.
 - `e2e/sections.spec.ts` is read-only: on a posted invoice, "Show more" and "Show less"
-  in Bill to, the Posting section collapsed (its status in the heading, remembered on
+  in Bill to, the General section collapsed (its number and status in the heading, remembered on
   the next invoice) and opened again. It leaves the user's preference as it found it.
 - `e2e/numbering.spec.ts` is read-only: the series on the generic list (document
   types named), a used series' pattern locked, its counters and the "Set the next
