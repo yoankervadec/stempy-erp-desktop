@@ -1,0 +1,347 @@
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page
+} from '@playwright/test'
+import { randomBytes } from 'crypto'
+import type { ApiRequest } from '../src/shared/bridge'
+import { call, findOne, signIn, upsert, type Json } from './api'
+import { e2eUser, needsServer, ownProfile, ROOT } from './app'
+
+/**
+ * A day at the till (API_GUIDE 13k to 13p), typed as a cashier and a scanner would:
+ * open, sell (scan, refused code, discount approved by a supervisor, card and cash),
+ * hold and resume, an answer lost on the network, a return, close.
+ *
+ * Writes to the server: runs only with STEMPY_E2E_WRITE=1, and posts for real (two
+ * sales' worth of stock, sales and cash entries in the company). As STEMPY_E2E_USER
+ * (who must hold every permission) it sets up, and reuses on later runs, at the
+ * company's first store: the workstation, the register and the user E2E-POS /
+ * E2E_STORE of pos-signin.spec.ts, the user role E2E_TILL (what a store account must
+ * read today), the POS roles E2E_CASHIER and E2E_SUPERVISOR, and the employees 9001
+ * and 9002. It needs another register to take the till's cash account from the first
+ * time, and the products PR0001 and PR0002 with a price.
+ */
+needsServer()
+test.skip(process.env.STEMPY_E2E_WRITE !== '1', 'set STEMPY_E2E_WRITE=1 to run tests that write')
+test.describe.configure({ mode: 'serial' })
+
+const CLERK = { no: '9001', pin: '135790' }
+const SUPERVISOR = { no: '9002', pin: '246802' }
+const STORE_USER = 'E2E_STORE'
+const profile = ownProfile()
+const storePassword = `E2e-${randomBytes(9).toString('base64url')}`
+
+let admin: string
+let workstationId: number
+let app: ElectronApplication | undefined
+let page: Page
+let receiptNo: string
+
+const bar = (label: string | RegExp): ReturnType<Page['locator']> =>
+  page.getByRole('textbox', { name: label, exact: true })
+const button = (name: string | RegExp): ReturnType<Page['locator']> =>
+  page.getByRole('button', { name })
+const cart = (): ReturnType<Page['locator']> => page.locator('[data-pos-cart]')
+const line = (name: string): ReturnType<Page['locator']> =>
+  cart().locator('> *', { hasText: name }).first()
+const done = (): ReturnType<Page['locator']> => page.locator('[data-pos-done]')
+
+/** Types in the input bar, wherever it is, and Enter. */
+async function enter(text: string): Promise<void> {
+  await page.keyboard.type(text)
+  await page.keyboard.press('Enter')
+}
+
+async function staff(who: { no: string; pin: string }, id: string): Promise<void> {
+  await bar(id).fill(who.no)
+  await bar(id).press('Enter')
+  await bar('PIN').fill(who.pin)
+  await bar('PIN').press('Enter')
+}
+
+async function switchTo(who: { no: string; pin: string }): Promise<void> {
+  await button('Switch cashier').click()
+  await staff(who, 'Staff ID')
+  await expect(page.locator('[data-pos-band]')).toContainText(`(${who.no})`)
+}
+
+/** Scans as soon as the bar takes them. */
+async function scan(code: string): Promise<void> {
+  await expect(bar('Scan or search')).toBeFocused()
+  await enter(code)
+}
+
+const pos = async (request: ApiRequest): Promise<Json> =>
+  (await page.evaluate((r) => window.stempy.api.request({ ...r, pos: true }), request)) as Json
+
+/** What a run that failed half-way left open on the register. */
+async function clearCart(): Promise<void> {
+  const current = await pos({ method: 'GET', path: '/pos/carts/current' })
+  if (current.status !== 200) return
+  const { cart: open, checkout } = current.body as {
+    cart: { id: number }
+    checkout: { payments: { id: number; status: string }[] }
+  }
+  const at = `/pos/carts/${open.id}`
+  for (const p of checkout.payments.filter((x) => x.status === 'APPROVED')) {
+    await pos({ method: 'POST', path: `${at}/payments/${p.id}/void` })
+  }
+  const reason = await findOne(admin, '/pricing/reason-codes', 'kind', 'VOID')
+  await pos({ method: 'POST', path: `${at}/void`, body: { reasonCode: reason?.code } })
+}
+
+test.beforeAll(async () => {
+  admin = await signIn(e2eUser().userNo, e2eUser().password)
+  const store = await findOne(admin, '/inventory/sites', 'kind', 'STORE')
+  if (!store) throw new Error('the company has no store (scripts/seed-dev-data.py makes one)')
+
+  const cashier = await upsert(admin, '/staff/pos-roles', 'code', {
+    code: 'E2E_CASHIER',
+    name: 'E2E cashier role',
+    allPermissions: false,
+    isEnabled: true,
+    permissions: ['pos.sale.make']
+  })
+  const supervisor = await upsert(admin, '/staff/pos-roles', 'code', {
+    code: 'E2E_SUPERVISOR',
+    name: 'E2E supervisor role',
+    allPermissions: true,
+    isEnabled: true
+  })
+  for (const [who, name, role] of [
+    [CLERK, 'E2E Clerk', cashier],
+    [SUPERVISOR, 'E2E Supervisor', supervisor]
+  ] as const) {
+    const employee = await upsert(admin, '/staff/employees', 'employeeNo', {
+      employeeNo: who.no,
+      name,
+      homeSiteId: store.id,
+      posRoleId: role.id,
+      isEnabled: true
+    })
+    await call(admin, 'POST', `/staff/employees/${String(employee.id)}/pin`, { pin: who.pin })
+  }
+
+  const role = await upsert(admin, '/access/roles', 'code', {
+    code: 'E2E_TILL',
+    name: 'E2E till reads',
+    isEnabled: true,
+    permissions: ['masterdata.customer.read', 'posAdmin.tenderType.read', 'pricing.reasonCode.read']
+  })
+  const user =
+    (await findOne(admin, '/access/users', 'userNo', STORE_USER)) ??
+    (await call(admin, 'POST', '/access/users', { userNo: STORE_USER, name: 'E2E store' }))
+  await call(admin, 'POST', `/access/users/${String(user.id)}/password`, {
+    password: storePassword
+  })
+  await call(admin, 'PUT', `/access/members/${String(user.id)}`, {
+    isEnabled: true,
+    roles: [role.code]
+  })
+  await upsert(admin, '/devices/store-accounts', 'userId', {
+    userId: user.id,
+    siteId: store.id,
+    isEnabled: true
+  })
+  let workstation = await upsert(admin, '/devices/workstations', 'code', {
+    code: 'E2E-POS',
+    description: 'E2E POS',
+    siteId: store.id,
+    isEnabled: true
+  })
+  workstationId = workstation.id as number
+  if (!(await findOne(admin, '/pos/registers', 'code', 'E2E-POS'))) {
+    const other = await findOne(admin, '/pos/registers', 'isEnabled', true)
+    if (!other?.cashAccountId) throw new Error('no register to take a cash account from')
+    await call(admin, 'POST', '/pos/registers', {
+      code: 'E2E-POS',
+      name: 'E2E till',
+      storeId: store.id,
+      workstationId,
+      hasCashDrawer: true,
+      cashAccountId: other.cashAccountId,
+      isEnabled: true
+    })
+  }
+  if (workstation.paired) {
+    await call(admin, 'POST', `/devices/workstations/${workstationId}/unpair`)
+    workstation = await call(admin, 'GET', `/devices/workstations/${workstationId}`)
+  }
+
+  app = await electron.launch({ args: [ROOT, profile.arg], cwd: ROOT })
+  page = await app.firstWindow()
+  page.setDefaultTimeout(10_000)
+  const signInAs = async (userNo: string, password: string): Promise<void> => {
+    await page.locator('input[type=password]').waitFor()
+    await page.locator('input').first().fill(userNo)
+    await page.locator('input[type=password]').fill(password)
+    await page.keyboard.press('Enter')
+    await page.locator('h1').first().waitFor()
+  }
+  // Paired as STEMPY_E2E_USER (a store account may not pair), then signed out.
+  await signInAs(e2eUser().userNo, e2eUser().password)
+  const paired = await page.evaluate(
+    ([path, version]) => window.stempy.workstation.pair(path, version),
+    [`/devices/workstations/${workstationId}/pair`, workstation.version as number] as const
+  )
+  if (paired.failure) throw new Error(`cannot pair here: ${paired.failure}`)
+  expect(paired.response.status).toBe(200)
+  await page.evaluate(() => window.stempy.session.logout())
+  await page.reload()
+  await signInAs(STORE_USER, storePassword)
+  await button('E2E store').click()
+  await page.getByRole('menuitem', { name: 'Point of sale' }).click()
+})
+
+test.afterAll(async () => {
+  await app?.close()
+  profile.remove()
+  if (!admin || !workstationId) return
+  const row = await call(admin, 'GET', `/devices/workstations/${workstationId}`)
+  if (row.paired) await call(admin, 'POST', `/devices/workstations/${workstationId}/unpair`)
+})
+
+test('the supervisor opens the till on a counted float', async () => {
+  await staff(SUPERVISOR, 'Staff ID')
+  await expect(page.locator('[data-pos-band]')).toContainText('E2E Supervisor (9002)')
+  await clearCart()
+  const drawer = (await pos({ method: 'GET', path: '/pos/drawer' })).body as Json
+  if (drawer.session) return // left open by a run that failed
+  await button(/^Open the till/).click()
+  // Two 50s, typed and Enter; then what is counted opens it.
+  await page.keyboard.press('Enter')
+  await enter('2')
+  await expect(page.getByText('$100.00').first()).toBeVisible()
+  await page.keyboard.press('F9')
+  await expect(bar('Scan or search')).toBeFocused()
+})
+
+test('a sale: scans, a code nobody knows, an approved discount, card and cash', async () => {
+  await switchTo(CLERK)
+  await scan('PR0001')
+  await scan('2*PR0002')
+  await scan('999999999')
+  await expect(cart().locator('[data-rejected]')).toContainText('999999999')
+  await cart().locator('[data-rejected]').click()
+  await expect(cart().locator('> *')).toHaveCount(2)
+  await expect(line('PR0002')).toContainText('2')
+
+  // Above the clerk's limit: a supervisor, at the same till; the clerk stays.
+  await page.keyboard.press('F6')
+  await enter('10')
+  await staff(SUPERVISOR, "Approver's staff ID")
+  await expect(page.getByText('Approved.', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-pos-band]')).toContainText('E2E Clerk (9001)')
+  await expect(button(/^Discount/)).toContainText('-10 %')
+
+  await page.keyboard.press('F9')
+  await expect(page.locator('[data-pos-due]')).toBeVisible()
+  await page.keyboard.type('20')
+  await button('Visa').click()
+  await enter('A1B2C3')
+  await page.keyboard.press('Enter')
+  // Refused by the server, said beside the field.
+  await expect(page.getByRole('alert')).toContainText('Last 4 digits')
+  await enter('4242')
+  await expect(page.getByText('**** 4242')).toBeVisible()
+  await button('Cash').last().click()
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect(done()).toContainText('Sale complete')
+  const receipt =
+    (await done()
+      .getByRole('heading', { name: /^Receipt/ })
+      .textContent()) ?? ''
+  receiptNo = receipt.replace('Receipt', '').trim()
+  expect(receiptNo).toMatch(/^\d+-\d+$/)
+  // No printer here: what it would have printed.
+  await expect(done().locator('pre')).toContainText(receiptNo)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+})
+
+test('a cart on hold is found again', async () => {
+  await scan('PR0001')
+  await expect(line('PR0001')).toContainText('$')
+  await page.keyboard.press('F8')
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+  await page.keyboard.press('F3')
+  await expect(page.getByText('E2E Clerk').nth(1)).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(line('PR0001')).toContainText('$')
+})
+
+test('an answer lost on the network: the same scan goes again, and counts once', async () => {
+  // The server does the work; the till never hears of it.
+  await app!.evaluate(() => {
+    const g = globalThis as unknown as { fetch: typeof fetch; realFetch?: typeof fetch }
+    const real = g.fetch
+    g.realFetch = real
+    g.fetch = async (...args) => {
+      await real(...args).catch(() => null)
+      throw new TypeError('fetch failed')
+    }
+  })
+  await scan('PR0002')
+  await expect(page.locator('[data-pos-lost]')).toBeVisible()
+  await app!.evaluate(() => {
+    const g = globalThis as unknown as { fetch: typeof fetch; realFetch?: typeof fetch }
+    if (g.realFetch) g.fetch = g.realFetch
+  })
+  await button('Try again').click()
+  await expect(page.locator('[data-pos-lost]')).toHaveCount(0)
+  await expect(line('PR0002')).toContainText('$')
+  await expect(line('PR0002').locator('span').first()).toHaveText('1')
+})
+
+test('a return: one unit a scan, never more than was bought, cash given back', async () => {
+  await switchTo(SUPERVISOR)
+  // The cart the clerk left open is the register's.
+  await expect(line('PR0002')).toContainText('$')
+  await button(/^Void/).click()
+  await button('Void the cart').click()
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+
+  await scan(receiptNo)
+  await expect(page.getByText(receiptNo).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  const back = page.getByRole('button', { name: /^Return \d/ })
+  await expect(button(/PR0002/)).toBeVisible()
+  await expect(back).toBeDisabled()
+  await enter('NOTTHERE1')
+  await expect(page.getByText('Not on this receipt: NOTTHERE1')).toBeVisible()
+  await enter('PR0002')
+  await enter('5*PR0002')
+  await expect(page.getByText('2 left to return', { exact: false })).toBeVisible()
+  await back.click()
+  await expect(line('PR0002')).toContainText('-1')
+  await page.keyboard.press('F9')
+  await button(/^Cash$/).click()
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Refund complete')
+  await page.keyboard.press('Enter')
+})
+
+test('closing: a blind count, then the report', async () => {
+  await button('Drawer and reports').click()
+  await button('Close the till').click()
+  await button('Type the cash total instead').click()
+  await enter('200')
+  // Every other tender counted, one after the other, until the float is asked.
+  while (!(await bar('Left in the drawer').count())) {
+    await expect(page.getByText(/^Expected/)).toHaveCount(0)
+    await enter('0')
+  }
+  await page.keyboard.type('100')
+  await page.keyboard.press('F9')
+  await expect(page.getByText(/Closing report \(Z\) - E2E-POS-\d+/)).toBeVisible()
+  await expect(page.getByText(/^Expected/).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  // The closed till, not the count again.
+  await expect(button(/^Open the till/)).toBeVisible()
+})

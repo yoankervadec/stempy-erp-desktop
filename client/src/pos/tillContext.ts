@@ -1,0 +1,121 @@
+import { createContext, useContext } from 'react'
+import type { PosSessionInfo } from '../../../src/shared/bridge'
+import type { CartState, CartStore } from './cartStore'
+import type { Catalog } from './catalog'
+import type { Approval, Cart, CartLine, Checkout, Drawer, MoveKind, Report } from './types'
+
+/** What the right side shows over the cart's actions, one deep or more. */
+export type Pane =
+  | { name: 'line'; id: number }
+  | { name: 'price'; id: number }
+  | { name: 'lineDiscount'; id: number }
+  | { name: 'discount' }
+  | { name: 'note' }
+  | { name: 'pay' }
+  | { name: 'void' }
+  | { name: 'done'; cart: Cart; checkout: Checkout }
+
+/** A table on the left in the cart's place, its actions on the right. */
+export type ListPane =
+  /** `typed`: opened by typing over the cart, and closed again by erasing it. */
+  | { name: 'products'; text?: string; typed?: boolean }
+  | { name: 'customer' }
+  | { name: 'find'; kind?: 'held' | 'receipt'; text?: string }
+  | { name: 'receipt'; id: number }
+  /** The drawer's day; with `move`, one more is being recorded. */
+  | { name: 'drawer'; move?: MoveKind }
+  | { name: 'count'; to: 'open' | 'close' }
+  /** What stays in the drawer once counted. */
+  | { name: 'float' }
+  | { name: 'report'; report: Report }
+
+const TILL_LISTS = ['drawer', 'count', 'float', 'report']
+const LISTS = ['products', 'customer', 'find', 'receipt', ...TILL_LISTS]
+export const isList = (pane: Pane | ListPane): pane is ListPane => LISTS.includes(pane.name)
+/** The tables of the till itself: no customer nor cart while they show. */
+export const isTillList = (pane: Pane | ListPane): boolean => TILL_LISTS.includes(pane.name)
+/** What opens while the till is closed. */
+export const isForClosed = (pane: Pane | ListPane): boolean =>
+  ['count', 'report'].includes(pane.name)
+
+/** POS permissions the till looks at to show a button; the server checks them all again. */
+export type PosPermission =
+  'pos.session.open' | 'pos.session.close' | 'pos.report.read' | 'pos.cash.drop' | 'pos.return.make'
+
+/** Something a supervisor is asked for: the request refused, to send again. */
+export interface ApprovalRequest {
+  title: string
+  /** What the server said about it. */
+  details: string[]
+  /** Sends it again; settles once it is done, rejects when the approver is refused. */
+  submit: (approval: Approval) => Promise<void>
+}
+
+/** Cash as typed while counting, by note and coin (cents) or as one total; the others by id. */
+export interface CountEntry {
+  whole: boolean
+  values: Record<string, string>
+}
+
+export interface Till {
+  info: PosSessionInfo
+  drawer: Drawer
+  setDrawer: (drawer: Drawer) => void
+  store: CartStore
+  state: CartState
+  catalog: Catalog
+  can: (permission: PosPermission) => boolean
+  open: (pane: Pane | ListPane) => void
+  back: () => void
+  home: () => void
+  say: (message: string) => void
+  /** Says a refusal, and reads the drawer again when it is the drawer that moved. */
+  report: (error: unknown) => void
+  /**
+   * Sends something, then `done`. Refused for want of a permission or above a limit,
+   * a supervisor is asked, and the same is sent again with their approval.
+   */
+  attempt: <T>(
+    title: string,
+    send: (approval?: Approval) => Promise<T>,
+    done?: (answer: T) => void,
+    /** Shows the refusal itself (true) instead of the notice. */
+    refused?: (error: unknown) => boolean
+  ) => void
+  /** Adds a scanned or typed code; false: it reads as words, to be searched. */
+  resolve: (code: string, quantity: string) => boolean
+  lineOf: (id: number) => CartLine | undefined
+  complete: () => void
+  /** The receipt of the sale just completed, or a copy of an older one. */
+  print: Printing
+  count: CountEntry
+  setCount: (count: CountEntry) => void
+  signOut: () => void
+}
+
+/** What became of a receipt sent to the printer. */
+export type PrintState =
+  | { status: 'none' }
+  | { status: 'printing' }
+  | { status: 'printed'; printer: string }
+  /** `error` null: the workstation has no printer. `plain`: the receipt as text. */
+  | { status: 'failed'; error: string | null; plain: string; again: () => void }
+
+export interface Printing {
+  state: PrintState
+  /** The original, right after the sale. */
+  original: (cartId: number) => void
+  /** A copy: a supervisor may have to agree. `gift`: without prices. */
+  copy: (cartId: number, receiptNo: string, gift?: boolean) => void
+  clear: () => void
+}
+
+export const NO_COUNT: CountEntry = { whole: false, values: {} }
+
+export const TillContext = createContext<Till | null>(null)
+
+export function useTill(): Till {
+  const till = useContext(TillContext)
+  if (!till) throw new Error('useTill outside the till')
+  return till
+}

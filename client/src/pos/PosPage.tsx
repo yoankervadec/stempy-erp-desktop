@@ -1,14 +1,16 @@
-import { Center, Loader, Stack, Text } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { PosSessionInfo } from '../../../src/shared/bridge'
-import { call } from '../api/client'
-import { useText } from '../platform/useText'
-import { ErrorAlert } from '../shell/ErrorAlert'
-import { ErrorBoundary } from '../shell/ErrorBoundary'
-import { Page } from '../shell/Page'
-import classes from './Pos.module.css'
-import { PosSignIn } from './PosSignIn'
-import { useTestPrinter } from './useTestPrinter'
+import { ApiError } from '../api/client'
+import { Frame } from './Frame'
+import { Big } from './parts'
+import { StaffPin } from './StaffPin'
+import { usePosText } from './texts'
+import { Till } from './Till'
+import type { Drawer } from './types'
+import classes from './Till.module.css'
+import { messageOf, posCall } from './wire'
 
 type PosState =
   | { status: 'loading' }
@@ -17,16 +19,14 @@ type PosState =
   | { status: 'signedIn'; info: PosSessionInfo }
 
 /**
- * The bare POS shell (API_GUIDE 13i): the staff ID and PIN prompt, then a band
- * with the cashier and "Switch cashier". The sale screens come later. A POS
- * session the server ends (the main process saw a 401 on its token) brings the
- * prompt back; the account stays signed in.
+ * The POS (API_GUIDE 13i to 13p), over the whole window: the staff ID and PIN, then
+ * the till. A POS session the server ends (the main process saw a 401 on its token)
+ * brings the prompt back; the account stays signed in, and the cart is on the server.
  */
 export function PosPage(): React.JSX.Element {
-  const t = useText()
+  const navigate = useNavigate()
   const [state, setState] = useState<PosState>({ status: 'loading' })
-  const [switching, setSwitching] = useState(false)
-  const testPrinter = useTestPrinter()
+  const exit = (): void => void navigate({ to: '/' })
 
   useEffect(() => {
     let alive = true
@@ -44,94 +44,137 @@ export function PosPage(): React.JSX.Element {
     }
   }, [])
 
-  async function switchCashier(): Promise<void> {
-    setSwitching(true)
-    try {
-      await window.stempy.pos.signOut()
-    } finally {
-      setSwitching(false)
-      setState({ status: 'prompt', ended: false })
-    }
+  function switchCashier(): void {
+    void window.stempy.pos.signOut().finally(() => setState({ status: 'prompt', ended: false }))
   }
 
-  // The printer is the workstation's, not the cashier's: tested signed in or not.
-  const actions = [
-    state.status === 'signedIn'
-      ? [
-          {
-            key: 'switchCashier',
-            label: t('posSwitchCashier'),
-            onClick: () => void switchCashier(),
-            loading: switching
-          }
-        ]
-      : [],
-    [testPrinter.action]
-  ]
-
+  if (state.status === 'signedIn') {
+    // Keyed: another cashier starts from what the server says, not the last one's panes.
+    return (
+      <Register
+        key={state.info.employee.id}
+        info={state.info}
+        onSignOut={switchCashier}
+        onExit={exit}
+      />
+    )
+  }
   return (
-    <Page title={t('pos')} actions={actions}>
-      <ErrorBoundary scope="pos" resetKey={state.status}>
-        {state.status === 'loading' && (
-          <Center p="md">
-            <Loader size="sm" />
-          </Center>
-        )}
-        {state.status === 'prompt' && (
-          <PosSignIn
-            ended={state.ended}
-            onSignedIn={(info) => setState({ status: 'signedIn', info })}
-          />
-        )}
-        {state.status === 'signedIn' && <SignedIn info={state.info} />}
-      </ErrorBoundary>
-      {testPrinter.dialog}
-    </Page>
+    <SignIn
+      loading={state.status === 'loading'}
+      ended={state.status === 'prompt' && state.ended}
+      onSignedIn={(info) => setState({ status: 'signedIn', info })}
+      onExit={exit}
+    />
   )
 }
 
-/**
- * Signed in: the band, and the session checked with the server as it stands now
- * (GET /pos/session with the POS token). A 401 there ends it: the main process
- * says so and the prompt comes back.
- */
-function SignedIn({ info }: { info: PosSessionInfo }): React.JSX.Element {
-  const t = useText()
-  const [error, setError] = useState<unknown>(null)
-  useEffect(() => {
-    let alive = true
-    call({ method: 'GET', path: '/pos/session', pos: true }).catch((e: unknown) => {
-      if (alive && (e as { status?: number }).status !== 401) setError(e)
-    })
-    return () => {
-      alive = false
-    }
-  }, [info.employee.id])
-  const role = info.employee.posRole
+const nothing = (): void => undefined
+
+function ExitButton({ onExit }: { onExit: () => void }): React.JSX.Element {
+  const t = usePosText()
   return (
-    <Stack gap="sm">
-      <div className={classes.band} data-pos-band>
-        <Field
-          label={t('posCashier')}
-          value={`${info.employee.name} (${info.employee.employeeNo})`}
-        />
-        {role && <Field label={t('posRole')} value={role.name} />}
-        <Field label={t('posStore')} value={`${info.store.code} - ${info.store.name}`} />
-        <Field label={t('posWorkstation')} value={info.workstation.code} />
+    <button type="button" className={classes.topEnd} onClick={onExit}>
+      {t('exit')}
+    </button>
+  )
+}
+
+/** An employee's staff ID and PIN. The PIN goes to the main process and the server only. */
+function SignIn({
+  loading,
+  ended,
+  onSignedIn,
+  onExit
+}: {
+  loading: boolean
+  ended: boolean
+  onSignedIn: (info: PosSessionInfo) => void
+  onExit: () => void
+}): React.JSX.Element {
+  const t = usePosText()
+  return (
+    <Frame
+      bar={<ExitButton onExit={onExit} />}
+      shown={loading ? 'loading' : 'signIn'}
+      notice={null}
+      onNoticeEnd={nothing}
+      onBack={nothing}
+      right={
+        !loading && (
+          <StaffPin
+            first
+            title={t('signIn')}
+            idLabel={t('staffId')}
+            action={t('signIn')}
+            onSubmit={async (employeeNo, pin) => {
+              try {
+                const { response, pos } = await window.stempy.pos.signIn(employeeNo, pin)
+                if (!pos) return messageOf(new ApiError(response))
+                onSignedIn(pos)
+                return null
+              } catch (e) {
+                return messageOf(e)
+              }
+            }}
+          >
+            {ended && <p className={classes.notice}>{t('sessionEnded')}</p>}
+          </StaffPin>
+        )
+      }
+    >
+      <div className={classes.empty} data-pos-prompt={!loading || undefined}>
+        <p>{loading ? '...' : t('staffIdHint')}</p>
       </div>
-      {error !== null && <ErrorAlert error={error} onClose={() => setError(null)} />}
-      <Text size="sm" c="dimmed">
-        {t('posNoScreens')}
-      </Text>
-    </Stack>
+    </Frame>
   )
 }
 
-function Field({ label, value }: { label: string; value: string }): React.JSX.Element {
+/** The register standing on this workstation, and its drawer: read before the till shows. */
+function Register({
+  info,
+  onSignOut,
+  onExit
+}: {
+  info: PosSessionInfo
+  onSignOut: () => void
+  onExit: () => void
+}): React.JSX.Element {
+  const t = usePosText()
+  const { data, error, refetch } = useQuery({
+    queryKey: ['pos', 'drawer', info.employee.id],
+    queryFn: () => posCall<Drawer>({ method: 'GET', path: '/pos/drawer' }),
+    staleTime: 0,
+    gcTime: 0,
+    // Read once: from then on the till keeps it (a remount would lose its panes).
+    refetchOnMount: true,
+    refetchOnReconnect: false
+  })
+  if (data) return <Till info={info} drawer={data} onSignOut={onSignOut} onExit={onExit} />
   return (
-    <div>
-      <span className={classes.label}>{label}</span>
-      <span className={classes.value}>{value}</span>
-    </div>
+    <Frame
+      bar={<ExitButton onExit={onExit} />}
+      shown={error ? 'noRegister' : 'loading'}
+      notice={null}
+      onNoticeEnd={nothing}
+      onBack={nothing}
+      right={
+        error && (
+          <section className={classes.pane}>
+            <div className={classes.paneBody}>
+              <p className={classes.refused} role="alert">
+                {messageOf(error)}
+              </p>
+              <Big onClick={() => void refetch()}>{t('tryAgain')}</Big>
+              <Big onClick={onSignOut}>{t('switchCashier')}</Big>
+            </div>
+          </section>
+        )
+      }
+    >
+      <div className={classes.empty}>
+        <p>{error ? '' : '...'}</p>
+      </div>
+    </Frame>
   )
 }

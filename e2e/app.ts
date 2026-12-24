@@ -1,5 +1,6 @@
 import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /** Where the repository is: the app is launched from it (package.json main: out/main). */
@@ -8,6 +9,18 @@ export const ROOT = join(__dirname, '..')
 export const isMac = process.platform === 'darwin'
 /** Cmd on a Mac, Ctrl elsewhere, as the app's "mod". */
 export const MOD = isMac ? 'Meta' : 'Control'
+
+/**
+ * A profile (user data folder) of its own, kept across relaunches: this computer's
+ * session, pairing and preferences are left alone.
+ */
+export function ownProfile(): { arg: string; remove: () => void } {
+  const dir = mkdtempSync(join(tmpdir(), 'stempy-e2e-'))
+  return {
+    arg: `--user-data-dir=${dir}`,
+    remove: () => rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 /** The server the build points at: .env's MAIN_VITE_SERVER_URL (as electron-vite reads it). */
 export function serverUrl(): string {

@@ -12,6 +12,8 @@ import { decodeListFilter, LIST_FILTER_PARAM } from './platform/drillDown'
 import type { PreferenceStore } from './platform/preferences'
 import { queryClient } from './platform/queryClient'
 import { reportAsked, reportQueryOptions, reportRunsFromUrl } from './report/reportQuery'
+import { PosDraft } from './pos/draft/PosDraft'
+import { POS_DRAFT_PATH } from './pos/draft/path'
 import { PosPage } from './pos/PosPage'
 import { HOME_KEY, HomePage } from './screens/HomePage'
 import { RecordPage } from './screens/RecordPage'
@@ -135,9 +137,17 @@ const screenRoute = createRoute({
 /** The POS (API_GUIDE 13i), in the main window for now: a kiosk window comes with the sale screens. */
 const posRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pos', component: PosPage })
 
+/** DRAFT: the sale screen's layout on sample data, over the whole window (AppLayout). */
+const posDraftRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: POS_DRAFT_PATH,
+  component: PosDraft
+})
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   posRoute,
+  posDraftRoute,
   resourceRoute,
   recordRoute,
   reportRoute,
