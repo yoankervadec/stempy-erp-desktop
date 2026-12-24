@@ -1,0 +1,229 @@
+import type { FieldError } from '../api/types'
+
+/**
+ * The till's wire types (API_GUIDE 13k to 13p), the keys this client reads only.
+ * Decimals are strings, as everywhere.
+ */
+
+export interface Employee {
+  id: number
+  employeeNo: string
+  name: string
+}
+
+export interface DrawerSession {
+  id: number
+  sessionNo: string
+  businessDate: string
+  openedAt: string
+  openedBy: Employee
+  openingFloat: string
+}
+
+export interface Drawer {
+  register: { id: number; code: string; name: string }
+  hasCashDrawer: boolean
+  store: { id: number; code: string; name: string }
+  /** The open session; null: the till is closed. */
+  session: DrawerSession | null
+  /** What the last closing left in the drawer. */
+  lastClosingFloat: string
+  warnings: FieldError[]
+}
+
+/** GET /pos/drawer/..., a float or a tender: a total, or by note and coin. */
+export type Count = { amount: string } | { denominations: { value: string; count: number }[] }
+
+export type MoveKind = 'DROP' | 'PAID_IN' | 'PAID_OUT' | 'NO_SALE'
+
+export interface Movement {
+  id: number
+  movementNo: string
+  kind: MoveKind
+  amount: string
+  reasonCode: string | null
+  note: string | null
+  employee: Employee
+  approvedBy: Employee | null
+  createdAt: string
+}
+
+export interface Tally {
+  transactions: number
+  total: string
+}
+
+export interface Report {
+  report: 'X' | 'Z'
+  sessionNo: string
+  openedAt: string
+  openedBy: Employee
+  closedAt: string | null
+  closedBy: Employee | null
+  openingFloat: string
+  movements: Movement[]
+  totals: {
+    drops: number
+    dropTotal: string
+    paidInTotal: string
+    paidOutTotal: string
+    noSales: number
+  }
+  sales: Tally & { returns: Tally }
+  tenders: {
+    tenderTypeId: number
+    name: string
+    expected: string
+    counted: string | null
+    overShort: string | null
+  }[]
+  cashExpected: string | null
+  cashOverShort: string | null
+  closingFloat: string | null
+  cashToSafe: string | null
+}
+
+export interface CartLine {
+  id: number
+  lineNo: number
+  lineKind: 'SALE' | 'RETURN' | 'PRICE_ADJUSTMENT'
+  productId: number
+  description: string
+  quantity: string
+  unitOfMeasureId: number
+  listPrice: string | null
+  unitPrice: string
+  priceOverrideReasonCode: string | null
+  discountPercent: string | null
+  discountAmount: string | null
+  discountReasonCode: string | null
+  approvedByEmployeeId: number | null
+  lineAmount: string
+}
+
+export interface Cart {
+  id: number
+  version: number
+  status: 'OPEN' | 'SUSPENDED' | 'COMPLETED' | 'VOIDED' | 'QUOTE'
+  receiptNo: string | null
+  customerId: number | null
+  note: string | null
+  discountPercent: string | null
+  discountAmount: string | null
+  discountReasonCode: string | null
+  subtotal: string
+  lineDiscountTotal: string
+  orderDiscountTotal: string
+  gstAmount: string
+  hstAmount: string
+  qstAmount: string
+  pstAmount: string
+  total: string
+  lines: CartLine[]
+  _refs?: Record<string, { id: number; title: string; subtitle?: string | null } | undefined>
+}
+
+export type TenderKind = 'CASH' | 'CHEQUE' | 'CARD' | 'GIFT_CARD' | 'STORE_CREDIT' | 'ON_ACCOUNT'
+
+export interface TenderType {
+  id: number
+  code: string
+  name: string
+  kind: TenderKind
+  isCounted: boolean
+  mayRefund: boolean
+  sortOrder: number
+}
+
+export interface Payment {
+  id: number
+  tenderType: { id: number; code: string; name: string; kind: TenderKind }
+  amount: string
+  reference: string | null
+  bank: string | null
+  cardLast4: string | null
+  status: 'APPROVED' | 'VOIDED'
+}
+
+export interface Checkout {
+  total: string
+  paid: string
+  /** Left to pay exactly; below zero: to give back. */
+  balance: string
+  /** The same in cash, to the nickel. */
+  cashDue: string
+  change: string
+  settled: boolean
+  payments: Payment[]
+}
+
+export interface CartAnswer {
+  cart: Cart
+  checkout: Checkout
+  warnings: FieldError[]
+  /** Scans only: the ones not added. */
+  rejected?: FieldError[]
+}
+
+export interface SuspendedCart {
+  id: number
+  customer: { id: number; customerNo: string; name: string } | null
+  note: string | null
+  total: string
+  lines: number
+  suspendedAt: string
+  suspendedBy: Employee
+}
+
+export interface ReceiptRow {
+  id: number
+  receiptNo: string
+  businessDate: string
+  store: { id: number; code: string }
+  customer: { id: number; customerNo: string; name: string } | null
+  total: string
+  lines: number
+}
+
+export interface ReceiptLine {
+  id: number
+  productNo: string
+  description: string
+  quantity: string
+  remaining: string
+  refundable: string
+}
+
+export interface ReceiptDetail {
+  receipt: ReceiptRow
+  late: boolean
+  lines: ReceiptLine[]
+}
+
+export interface ReasonCode {
+  id: number
+  code: string
+  name: string
+  kind: string
+}
+
+export interface CustomerRow {
+  id: number
+  customerNo: string
+  name: string
+  phone: string | null
+  email: string | null
+  addressLine1: string | null
+  city: string | null
+}
+
+/** A supervisor's staff ID and PIN, sent again with the request refused (13o). */
+export interface Approval {
+  employeeNo: string
+  pin: string
+}
+
+/** POST /pos/carts/{id}/receipts, without the bytes (the main process keeps them). */
+export interface PrintAnswer {
+  layout: { columns: number; plain: string }
+}

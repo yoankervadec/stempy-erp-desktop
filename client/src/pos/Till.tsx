@@ -1,0 +1,443 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { PosSessionInfo } from '../../../src/shared/bridge'
+import { CartLines } from './CartLines'
+import { CartStore } from './cartStore'
+import { useCatalog } from './catalog'
+import { Frame } from './Frame'
+import { useFrame } from './frameContext'
+import { isAmount } from './cents'
+import { CustomerList, FindList, ProductList, ReceiptList } from './lists'
+import { DiscountPane, HomePane, LinePane, NotePane, PricePane, VoidPane } from './cartPanes'
+import { DonePane, PayPane } from './payPanes'
+import { ScanBox } from './ScanBox'
+import { usePosPermissions, useSetupReady } from './setup'
+import { StaffPin } from './StaffPin'
+import { usePosText } from './texts'
+import {
+  isForClosed,
+  isList,
+  isTillList,
+  NO_COUNT,
+  TillContext,
+  useTill,
+  type ApprovalRequest,
+  type CountEntry,
+  type ListPane,
+  type Pane,
+  type Till as TillValue
+} from './tillContext'
+import { ClosedPane, CountList, DrawerList, FloatList, ReportList } from './tillPanes'
+import { Totals } from './Totals'
+import type { Approval, Drawer } from './types'
+import classes from './Till.module.css'
+import { usePrinting } from './usePrinting'
+import { hasCode, isApproverRefused, messageOf, posCall, wantsApproval } from './wire'
+
+/**
+ * The till, a cashier signed in: the cart on the left, what may be done with it on the
+ * right. The cart and the drawer live on the server; this shows its answers and sends
+ * the changes. A pane opens on the right or, for a table, in the cart's place; Escape
+ * goes one back.
+ */
+export function Till({
+  info,
+  drawer: opened,
+  onSignOut,
+  onExit
+}: {
+  info: PosSessionInfo
+  drawer: Drawer
+  onSignOut: () => void
+  onExit: () => void
+}): React.JSX.Element {
+  const t = usePosText()
+  const queryClient = useQueryClient()
+  const [drawer, setDrawer] = useState(opened)
+  const [panes, setPanes] = useState<(Pane | ListPane)[]>([])
+  const [approving, setApproving] = useState<ApprovalRequest | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [cursor, setCursor] = useState<number | null>(null)
+  const [count, setCount] = useState<CountEntry>(NO_COUNT)
+  const [store] = useState(() => new CartStore(posCall))
+  const state = useSyncExternalStore(store.subscribe, store.getState)
+  const permissions = usePosPermissions(info.employee.id).data
+  useSetupReady()
+  const scan = useRef<HTMLInputElement>(null)
+  const say = setNotice
+
+  const report = useCallback(
+    (error: unknown): void => {
+      setNotice(messageOf(error))
+      // Closed or opened meanwhile (an earlier try, the back office): show it as it is.
+      if (!hasCode(error, 'NO_OPEN_SESSION', 'SESSION_ALREADY_OPEN')) return
+      posCall<Drawer>({ method: 'GET', path: '/pos/drawer' })
+        .then((d) => {
+          setDrawer(d)
+          setPanes([])
+        })
+        .catch((e: unknown) => setNotice(messageOf(e)))
+    },
+    [setNotice]
+  )
+  const catalog = useCatalog(info.companyId, report)
+  const attempt = useCallback<TillValue['attempt']>(
+    (title, send, done, refused) => {
+      send().then(done, (error: unknown) => {
+        if (!wantsApproval(error)) return refused?.(error) ? undefined : report(error)
+        setNotice(null)
+        setApproving({
+          title,
+          details: detailsOf(error, t),
+          submit: async (approval: Approval) => {
+            const answer = await send(approval)
+            setApproving(null)
+            setNotice(t('approved'))
+            done?.(answer)
+          }
+        })
+      })
+    },
+    [report, t]
+  )
+  const print = usePrinting(attempt, report)
+
+  const hasSession = drawer.session !== null
+  useEffect(() => {
+    // The cart this register left open, whoever was at the till.
+    if (hasSession) store.reload().catch(report)
+  }, [store, hasSession, report])
+
+  const pane = panes[panes.length - 1] as Pane | ListPane | undefined
+  const { cart, checkout } = state
+  const paying = !!checkout?.payments.some((p) => p.status === 'APPROVED')
+  const back = useCallback(() => {
+    if (approving) return setApproving(null)
+    setPanes((p) => (p.at(-1)?.name === 'done' ? p : p.slice(0, -1)))
+  }, [approving])
+
+  const till = useMemo<TillValue>(() => {
+    const home = (): void => setPanes([])
+    const open: TillValue['open'] = (next) => {
+      if (!drawer.session && !isForClosed(next)) return say(t('openTillFirst'))
+      // As the server: a cart with payments does not change until they are voided.
+      if (paying && !['pay', 'done'].includes(next.name)) return say(t('voidPaymentsFirst'))
+      setNotice(null)
+      setPanes((p) => [...p, next])
+    }
+    return {
+      info,
+      drawer,
+      setDrawer,
+      store,
+      state,
+      catalog,
+      can: (permission) => !!permissions?.includes(permission),
+      open,
+      back,
+      home,
+      say,
+      report,
+      attempt,
+      resolve: (code, quantity) => {
+        if (paying) {
+          say(t('voidPaymentsFirst'))
+          return true
+        }
+        const known = catalog.find(code)
+        // Words are searched; anything else may be a code this copy does not know yet.
+        if (!known && (/\s/.test(code) || !/\d/.test(code))) return false
+        if (!known && /^\d{4,}-\d{6,}$/.test(code)) {
+          open({ name: 'find', kind: 'receipt', text: code })
+          return true
+        }
+        setNotice(null)
+        store
+          .scan(code, quantity, known?.name)
+          .then(() => setCursor(null))
+          .catch(report)
+        return true
+      },
+      lineOf: (id) => state.cart?.lines.find((x) => x.id === id),
+      complete: () => {
+        attempt(
+          t('complete'),
+          () => store.post('complete', {}, { versioned: true, key: crypto.randomUUID() }),
+          ({ cart: sold, checkout: paid }) => {
+            setPanes([{ name: 'done', cart: sold, checkout: paid }])
+            setCursor(null)
+            print.original(sold.id)
+            // What the next customer may buy, brought up to date between two of them.
+            catalog.sync().catch(report)
+          }
+        )
+      },
+      print,
+      count,
+      setCount,
+      signOut: () => {
+        void queryClient.removeQueries({ queryKey: ['pos', 'permissions'] })
+        onSignOut()
+      }
+    }
+  }, [
+    info,
+    drawer,
+    store,
+    state,
+    catalog,
+    permissions,
+    paying,
+    back,
+    say,
+    report,
+    attempt,
+    print,
+    count,
+    queryClient,
+    onSignOut,
+    t
+  ])
+
+  /** The till itself is shown, or closed: no cart, no customer, no selling keys. */
+  const atTill = !drawer.session || (!!pane && isTillList(pane))
+  const lines = cart?.lines ?? []
+
+  function hold(): void {
+    if (lines.length === 0) return
+    if (paying) return say(t('voidPaymentsFirst'))
+    store
+      .post('suspend', {}, { versioned: true })
+      .then(() => {
+        setPanes([])
+        say(t('cartHeld'))
+      })
+      .catch(report)
+  }
+
+  function openLine(id: number): void {
+    setCursor(id)
+    if (paying) return say(t('voidPaymentsFirst'))
+    setPanes([{ name: 'line', id }])
+  }
+
+  function moveCursor(step: 1 | -1): void {
+    const at = lines.findIndex((x) => x.id === cursor)
+    const next = lines[at < 0 ? (step > 0 ? 0 : lines.length - 1) : at + step] ?? lines[at]
+    if (next) setCursor(next.id)
+  }
+
+  const keys: Record<string, () => void> = {
+    F1: () => till.open({ name: 'products' }),
+    F2: () => till.open({ name: 'customer' }),
+    F3: () => till.open({ name: 'find' }),
+    F6: () => lines.length > 0 && till.open({ name: 'discount' }),
+    F8: hold
+  }
+  function onKey(key: string): boolean {
+    if (!(key in keys)) return false
+    // What a supervisor is looking at does not change under them.
+    if (approving) return true
+    if (!drawer.session) say(t('openTillFirst'))
+    else if (!atTill && pane?.name !== 'done') keys[key]()
+    return true
+  }
+
+  const customer = cart?._refs?.customerId
+  const shown = `${panes.length}-${pane?.name ?? 'cart'}-${approving ? 'approval' : ''}-${hasSession}`
+
+  return (
+    <TillContext.Provider value={till}>
+      <Frame
+        bar={
+          <>
+            <span className={classes.topEnd}>
+              {info.store.code} - {info.workstation.code}
+            </span>
+            <span>
+              {info.employee.name} ({info.employee.employeeNo})
+              {info.employee.posRole && ` - ${info.employee.posRole.name}`}
+            </span>
+            <button type="button" onClick={till.signOut}>
+              {t('switchCashier')}
+            </button>
+            <button type="button" onClick={onExit}>
+              {t('exit')}
+            </button>
+          </>
+        }
+        top={
+          atTill ? (
+            <>
+              <Who label={t('till')} value={`${drawer.register.code} - ${drawer.register.name}`} />
+              <Who label={t('session')} value={drawer.session?.sessionNo ?? t('tillClosed')} />
+              {drawer.session && <Opened session={drawer.session} />}
+            </>
+          ) : (
+            <button
+              type="button"
+              className={classes.who}
+              onClick={() => till.open({ name: 'customer' })}
+            >
+              <span className={classes.dim}>{t('customer')} (F2)</span>
+              <b>{cart?.customerId ? (customer?.subtitle ?? customer?.title) : t('walkIn')}</b>
+            </button>
+          )
+        }
+        scanRef={scan}
+        scan={
+          <ScanBox
+            inputRef={scan}
+            disabled={!drawer.session}
+            onQuantity={(quantity) => {
+              const line = till.lineOf(cursor ?? -1)
+              if (paying) say(t('voidPaymentsFirst'))
+              else if (line) store.patchLine(line.id, { quantity }).catch(report)
+            }}
+            onMove={moveCursor}
+            onOpen={() => till.lineOf(cursor ?? -1) && openLine(cursor ?? -1)}
+          />
+        }
+        totals={!atTill && <Totals />}
+        shown={shown}
+        notice={notice}
+        onNoticeEnd={() => setNotice(null)}
+        onBack={back}
+        onKey={onKey}
+        over={approving && <ApprovalPane request={approving} />}
+        right={
+          // Keyed: a pane opened again starts from the cart as it is now.
+          pane && isList(pane) ? null : pane ? (
+            <PaneBody key={`${panes.length}-${pane.name}`} pane={pane} />
+          ) : !drawer.session ? (
+            <ClosedPane />
+          ) : (
+            <HomePane onHold={hold} />
+          )
+        }
+      >
+        {pane && isList(pane) ? (
+          <ListBody key={`${panes.length}-${pane.name}`} pane={pane} />
+        ) : !drawer.session ? (
+          <div className={classes.empty}>
+            <p>{t('tillIsClosed')}</p>
+          </div>
+        ) : (
+          <CartLines cursor={cursor} onOpen={openLine} />
+        )}
+      </Frame>
+    </TillContext.Provider>
+  )
+}
+
+/** "Asked: 20 %. Limit: 10 %." when the server gave the figures, else its message. */
+function detailsOf(error: unknown, t: ReturnType<typeof usePosText>): string[] {
+  const errors = (error as { problem?: { errors?: { message: string; params?: object }[] } })
+    .problem?.errors
+  // Without the permission there is nothing to add: the title says what is asked.
+  return [
+    ...new Set(
+      (errors ?? []).map(({ message, params }) => {
+        const { value, limit } = (params ?? {}) as { value?: string; limit?: string }
+        return value !== undefined && limit !== undefined && isAmount(value)
+          ? t('approvalLimit', { value, limit })
+          : message
+      })
+    )
+  ]
+}
+
+function Who({ label, value }: { label: string; value: string }): React.JSX.Element {
+  return (
+    <div className={classes.who}>
+      <span className={classes.dim}>{label}</span>
+      <b>{value}</b>
+    </div>
+  )
+}
+
+function Opened({ session }: { session: NonNullable<Drawer['session']> }): React.JSX.Element {
+  const { t, time } = useFrame()
+  return <Who label={t('opened')} value={`${time(session.openedAt)}, ${session.openedBy.name}`} />
+}
+
+/** A supervisor allows one thing at the cashier's till; the cashier stays signed in. */
+function ApprovalPane({ request }: { request: ApprovalRequest }): React.JSX.Element {
+  const { back, report } = useTill()
+  const t = usePosText()
+  return (
+    <StaffPin
+      title={t('approval')}
+      idLabel={t('approverId')}
+      action={t('approve')}
+      onSubmit={async (employeeNo, pin) => {
+        try {
+          await request.submit({ employeeNo, pin })
+          return null
+        } catch (e) {
+          if (isApproverRefused(e) || wantsApproval(e)) return messageOf(e)
+          // Something else is wrong with it: no approval would help.
+          back()
+          report(e)
+          return null
+        }
+      }}
+    >
+      <div className={classes.ask}>
+        <b>{request.title}</b>
+        {request.details.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+    </StaffPin>
+  )
+}
+
+function PaneBody({ pane }: { pane: Pane }): React.JSX.Element | null {
+  const { lineOf, state } = useTill()
+  if ('id' in pane) {
+    const line = lineOf(pane.id)
+    if (!line) return null
+    switch (pane.name) {
+      case 'line':
+        return <LinePane line={line} />
+      case 'price':
+        return <PricePane line={line} />
+      case 'lineDiscount':
+        return <DiscountPane line={line} />
+    }
+  }
+  switch (pane.name) {
+    case 'discount':
+      return <DiscountPane />
+    case 'note':
+      return <NotePane value={state.cart?.note ?? ''} />
+    case 'pay':
+      return <PayPane />
+    case 'void':
+      return <VoidPane />
+    case 'done':
+      return <DonePane cart={pane.cart} checkout={pane.checkout} />
+  }
+}
+
+function ListBody({ pane }: { pane: ListPane }): React.JSX.Element {
+  switch (pane.name) {
+    case 'products':
+      return <ProductList pane={pane} />
+    case 'customer':
+      return <CustomerList />
+    case 'find':
+      return <FindList pane={pane} />
+    case 'receipt':
+      return <ReceiptList id={pane.id} />
+    case 'drawer':
+      return <DrawerList move={pane.move} />
+    case 'count':
+      return <CountList to={pane.to} />
+    case 'float':
+      return <FloatList />
+    case 'report':
+      return <ReportList report={pane.report} />
+  }
+}

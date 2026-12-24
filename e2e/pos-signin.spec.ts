@@ -8,11 +8,11 @@ import {
 import { randomBytes } from 'crypto'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { call, findOne, signIn, type Json } from './api'
-import { clipboardText, e2eUser, MOD, needsServer, ROOT, serverUrl } from './app'
+import { call, findOne, signIn, upsert, type Json } from './api'
+import { clipboardText, e2eUser, needsServer, ownProfile, ROOT, serverUrl } from './app'
 
 /**
- * POS sign-in and the bare POS shell (API_GUIDE 13i, ROADMAP item 4): on a
+ * POS sign-in (API_GUIDE 13i): on a
  * paired store workstation, signed in as a store account, an employee's staff ID and PIN open a POS session; the
  * band shows the cashier; "Switch cashier" asks again; a wrong PIN shows the
  * server's message; with "Stay signed in" a relaunch keeps the cashier and opens
@@ -40,6 +40,8 @@ const PIN = '482913'
 const STORE_USER = 'E2E_STORE'
 const STORE_USER_NAME = 'E2E store'
 const WORKSTATION = 'E2E-POS'
+/** Not this computer's own: pairing it would unpair the workstation it really is. */
+const profile = ownProfile()
 const storePassword = `E2e-${randomBytes(9).toString('base64url')}`
 
 let admin: string
@@ -48,14 +50,6 @@ let employeeId: number
 let workstationId: number
 let app: ElectronApplication | undefined
 let page: Page
-
-/** Creates the row, or brings the existing one (found by `key`) to these values. */
-async function upsert(token: string, path: string, key: string, values: Json): Promise<Json> {
-  const row = await findOne(token, path, key, values[key])
-  if (!row) return call(token, 'POST', path, values)
-  const rest = Object.fromEntries(Object.entries(values).filter(([k]) => k !== key))
-  return call(token, 'PATCH', `${path}/${String(row.id)}`, { version: row.version, ...rest })
-}
 
 async function setEmployeeEnabled(isEnabled: boolean): Promise<void> {
   const row = await call(admin, 'GET', `/staff/employees/${employeeId}`)
@@ -73,7 +67,7 @@ async function unpairIfPaired(): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  app = await electron.launch({ args: [ROOT], cwd: ROOT })
+  app = await electron.launch({ args: [ROOT, profile.arg], cwd: ROOT })
   page = await app.firstWindow()
   page.setDefaultTimeout(10_000)
   // The sign-in form, or a restored session's first page.
@@ -111,12 +105,16 @@ async function openPos(): Promise<void> {
 }
 
 const prompt = (): ReturnType<Page['locator']> => page.locator('[data-pos-prompt]')
+const bar = (label: string): ReturnType<Page['locator']> =>
+  page.getByRole('textbox', { name: label, exact: true })
 const band = (): ReturnType<Page['locator']> => page.locator('[data-pos-band]')
 
 async function signInToPos(employeeNo: string, pin: string): Promise<void> {
-  await prompt().getByLabel('Staff ID').fill(employeeNo)
-  await prompt().getByLabel('PIN').fill(pin)
-  await prompt().getByRole('button', { name: 'Sign in' }).click()
+  // The input bar has the focus: typed as a cashier would.
+  await bar('Staff ID').fill(employeeNo)
+  await bar('Staff ID').press('Enter')
+  await bar('PIN').fill(pin)
+  await bar('PIN').press('Enter')
 }
 
 /** The entry session.json holds for this server. */
@@ -201,6 +199,7 @@ test.afterAll(async () => {
     }
     await stop()
   }
+  profile.remove()
   if (!admin) return
   if (employeeId) {
     await setEmployeeEnabled(true)
@@ -213,9 +212,10 @@ test.afterAll(async () => {
 test("a wrong PIN shows the server's message, and the PIN is cleared", async () => {
   await openPos()
   await signInToPos(EMPLOYEE, '000000')
-  await expect(prompt().locator('.mantine-Alert-root')).toBeVisible()
-  await expect(prompt().getByLabel('PIN')).toHaveValue('')
-  await expect(prompt().getByLabel('PIN')).toHaveAttribute('type', 'password')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(bar('PIN')).toHaveValue('')
+  await expect(bar('PIN')).toHaveAttribute('type', 'password')
+  await page.getByRole('button', { name: 'Staff ID' }).click()
   // The account is still signed in.
   expect(await signedInAs()).toBe(STORE_USER)
 })
@@ -235,10 +235,7 @@ test('staff ID and PIN open a POS session: the band shows the cashier', async ()
   expect(pos.token).not.toMatch(/^[A-Za-z0-9_-]{43}$/)
 
   // Diagnostics name the cashier, never the PIN.
-  await page.keyboard.press(`${MOD}+k`)
-  await page.keyboard.insertText('Copy diagnostics')
-  await page.keyboard.press('Enter')
-  await expect(page.getByText('Diagnostics copied', { exact: false })).toBeVisible()
+  await page.evaluate(() => window.stempy.diagnostics.copy())
   const text = await clipboardText(app!)
   expect(text).toMatch(new RegExp(`\\nPOS: +${EMPLOYEE} \\(id ${employeeId}\\)`))
   expect(text).not.toContain(PIN)
@@ -254,8 +251,8 @@ test('with "Stay signed in", a relaunch keeps the cashier and opens on the POS',
 })
 
 test('"Switch cashier" ends the POS session and asks again', async () => {
-  await page.getByRole('button', { name: 'Switch cashier' }).click()
-  await expect(prompt().getByLabel('Staff ID')).toBeVisible()
+  await page.getByRole('banner').getByRole('button', { name: 'Switch cashier' }).click()
+  await expect(bar('Staff ID')).toBeVisible()
   expect(await page.evaluate(() => window.stempy.pos.get())).toBeNull()
   expect((await keptEntry()).pos).toBeUndefined()
   expect((await keptEntry()).account).toBeDefined()
@@ -268,15 +265,15 @@ test('"Switch cashier" ends the POS session and asks again', async () => {
 
 test('the employee disabled: the next POS call returns to the prompt, the account stays', async () => {
   await signInToPos(EMPLOYEE, PIN)
-  await expect(band()).toBeVisible()
+  await expect(band()).toContainText(EMPLOYEE_NAME)
   await setEmployeeEnabled(false)
   // The next call made with the POS token (the sale screens will make them).
   const answer = await page.evaluate(() =>
     window.stempy.api.request({ method: 'GET', path: '/pos/session', pos: true })
   )
   expect(answer.status).toBe(401)
-  await expect(prompt().getByText('The POS session has ended', { exact: false })).toBeVisible()
-  await expect(band()).toHaveCount(0)
+  await expect(page.getByText('The POS session has ended', { exact: false })).toBeVisible()
+  await expect(band()).not.toContainText(EMPLOYEE_NAME)
   // The account session is untouched: signed in, and its calls still work.
   expect(await signedInAs()).toBe(STORE_USER)
   const me = await page.evaluate(() =>

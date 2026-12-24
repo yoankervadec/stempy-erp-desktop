@@ -1,0 +1,137 @@
+import { useEffect, useRef } from 'react'
+import type { FieldError } from '../api/types'
+import { toCents } from './cents'
+import { useFrame } from './frameContext'
+import { Big, Tag } from './parts'
+import { useTill } from './tillContext'
+import type { CartLine } from './types'
+import classes from './Till.module.css'
+
+/** The cart's lines, what was brought back apart, then the scans not in it (yet). */
+export function CartLines({
+  cursor,
+  onOpen
+}: {
+  cursor: number | null
+  onOpen: (id: number) => void
+}): React.JSX.Element {
+  const { state, store, open } = useTill()
+  const { t, count } = useFrame()
+  const lines = state.cart?.lines ?? []
+  const { pending, rejected } = state
+  if (lines.length + pending.length + rejected.length === 0) {
+    return (
+      <div className={classes.empty}>
+        <p>{t('emptyCart')}</p>
+        <div className={classes.pair}>
+          <Big onClick={() => open({ name: 'find', kind: 'held' })}>{t('held')}</Big>
+          <Big onClick={() => open({ name: 'find', kind: 'receipt' })}>{t('receipts')}</Big>
+        </div>
+      </div>
+    )
+  }
+  const sold = lines.filter((x) => x.lineKind === 'SALE')
+  const back = lines.filter((x) => x.lineKind !== 'SALE')
+  const row = (x: CartLine): React.JSX.Element => (
+    <LineRow
+      key={x.id}
+      line={x}
+      warnings={state.warnings.filter((w) => w.field.startsWith(`lines[${lines.indexOf(x)}]`))}
+      selected={x.id === cursor}
+      onOpen={() => onOpen(x.id)}
+    />
+  )
+  return (
+    <div className={classes.lines} data-pos-cart>
+      {sold.map(row)}
+      {back.length > 0 && <h3 className={classes.group}>{t('broughtBack')}</h3>}
+      {back.map(row)}
+      {pending.map((p) => (
+        <div key={p.key} className={classes.line} data-pending>
+          <span className={classes.qty}>{count(p.quantity)}</span>
+          <span className={classes.what}>
+            <span className={classes.name}>{p.name ?? p.code}</span>
+          </span>
+          <span />
+          <span className={classes.lineTotal}>...</span>
+        </div>
+      ))}
+      {rejected.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          className={classes.line}
+          data-rejected
+          onClick={() => store.dismiss(r.key)}
+        >
+          <span className={classes.qty}>{count(r.quantity)}</span>
+          <span className={classes.what}>
+            <span className={classes.name}>{r.name ?? r.code}</span>
+            <span className={classes.tags}>
+              <Tag warn>{r.message}</Tag>
+              <span>{t('dismiss')}</span>
+            </span>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function LineRow({
+  line,
+  warnings,
+  selected,
+  onOpen
+}: {
+  line: CartLine
+  warnings: FieldError[]
+  selected: boolean
+  onOpen: () => void
+}): React.JSX.Element {
+  const { catalog } = useTill()
+  const { t, money, count } = useFrame()
+  const row = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // In braces: scrollIntoView answers a promise, which an effect may not return.
+    if (selected) void row.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
+  const product = catalog.get(line.productId)
+  const unit = product?.units.find((u) => u.unitOfMeasureId === line.unitOfMeasureId)
+  const taken = line.lineKind !== 'SALE'
+  const overridden = line.listPrice !== null && toCents(line.listPrice) !== toCents(line.unitPrice)
+  return (
+    <button
+      ref={row}
+      type="button"
+      className={classes.line}
+      data-selected={selected || undefined}
+      data-return={taken || undefined}
+      onClick={onOpen}
+    >
+      <span className={classes.qty}>{count(taken ? `-${line.quantity}` : line.quantity)}</span>
+      <span className={classes.what}>
+        <span className={classes.name}>{line.description}</span>
+        <span className={classes.tags}>
+          {product && <span>{product.productNo}</span>}
+          {(unit?.code ?? product?.unitCode) && <span>{unit?.code ?? product?.unitCode}</span>}
+          {warnings.map((w) => (
+            <Tag key={w.field + w.code} warn>
+              {w.message}
+            </Tag>
+          ))}
+          {line.discountPercent !== null && <Tag>-{count(line.discountPercent)} %</Tag>}
+          {line.discountAmount !== null && <Tag>{money(`-${line.discountAmount}`)}</Tag>}
+          {line.approvedByEmployeeId !== null && <Tag strong>{t('approvedTag')}</Tag>}
+        </span>
+      </span>
+      <span className={classes.unit}>
+        {overridden && <s>{money(line.listPrice ?? '0')} </s>}
+        {money(line.unitPrice)}
+      </span>
+      <span className={classes.lineTotal}>
+        <b>{money(line.lineAmount)}</b>
+      </span>
+    </button>
+  )
+}

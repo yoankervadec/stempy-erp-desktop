@@ -44,3 +44,16 @@ export async function findOne(
   })
   return (page.data as Json[])[0] ?? null
 }
+
+/** Creates the row, or brings the existing one (found by `key`) to these values. */
+export async function upsert(
+  token: string,
+  path: string,
+  key: string,
+  values: Json
+): Promise<Json> {
+  const row = await findOne(token, path, key, values[key])
+  if (!row) return call(token, 'POST', path, values)
+  const rest = Object.fromEntries(Object.entries(values).filter(([k]) => k !== key))
+  return call(token, 'PATCH', `${path}/${String(row.id)}`, { version: row.version, ...rest })
+}

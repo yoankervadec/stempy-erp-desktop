@@ -47,6 +47,7 @@ import { UpdateButton } from './UpdateButton'
 import { WorkDateDialog } from './WorkDateDialog'
 import { showError } from './showError'
 import { useOpenThisComputer } from './thisComputer'
+import { POS_DRAFT_PATH } from '../pos/draft/path'
 import { usePosOffered } from '../pos/posWorkstation'
 import { PinIcon } from './PinIcon'
 
@@ -393,6 +394,11 @@ export function AppLayout(): React.JSX.Element {
   useDiagnosticsContext()
   // A page's loader is asking for its data: the page before stays, the cursor is busy.
   useBusy(useRouterState({ select: (s) => s.isLoading }))
+  // The POS (and its draft) takes the whole window, no application header or menu.
+  const isPos = useRouterState({
+    select: ({ location: l }) => l.pathname === '/pos' || l.pathname === POS_DRAFT_PATH
+  })
+  if (isPos) return <Outlet />
   return (
     <>
       {isTableWindow ? <TableWindowLayout /> : <MainLayout />}
@@ -569,6 +575,11 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
       ? [{ id: 'app:thisComputer', label: t('thisComputer'), run: openThisComputer }]
       : []),
     ...(openPos ? [{ id: 'app:pos', label: t('pos'), run: openPos }] : []),
+    {
+      id: 'app:posDraft',
+      label: t('posDraft'),
+      run: () => void navigate({ to: POS_DRAFT_PATH })
+    },
     { id: 'app:display', label: t('display'), run: () => setDisplaying(true) },
     { id: 'app:workDate', label: t('setWorkDate'), run: () => setSettingWorkDate(true) },
     { id: 'app:timeZone', label: t('timeZoneMenu'), run: () => setSettingTimeZone(true) },

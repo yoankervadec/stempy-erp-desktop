@@ -1,0 +1,291 @@
+import { useCallback } from 'react'
+import type { Language } from '../api/types'
+import { useLanguage } from '../platform/meta'
+
+/**
+ * The till's own chrome: its buttons, headings and prompts. The POS is this
+ * client's screen, not one drawn from /meta, so these are its texts; the names of
+ * tender types, reasons and products, and every refusal, are the server's.
+ */
+const TEXTS = {
+  accept: { fr: 'Accepté', en: 'Approved' },
+  actions: { fr: 'Actions', en: 'Actions' },
+  add: { fr: 'Ajouter', en: 'Add' },
+  addToCart: { fr: 'Ajouter au panier', en: 'Add to the cart' },
+  added: { fr: '{quantity} x {name}', en: '{quantity} x {name}' },
+  againstLast: { fr: 'Contre la dernière fermeture', en: 'Against the last closing' },
+  amount: { fr: 'Montant', en: 'Amount' },
+  amountThenTender: { fr: 'Montant, puis le mode', en: 'Amount, then how it is paid' },
+  amountToGiveBack: { fr: 'Montant à rembourser', en: 'Amount to give back' },
+  apply: { fr: 'Appliquer', en: 'Apply' },
+  approval: { fr: "Approbation d'un responsable", en: 'Manager approval' },
+  approvalCode: { fr: "Code d'autorisation", en: 'Approval code' },
+  approvalLimit: {
+    fr: 'Demandé : {value} %. Limite : {limit} %.',
+    en: 'Asked: {value} %. Limit: {limit} %.'
+  },
+  approve: { fr: 'Approuver', en: 'Approve' },
+  approved: { fr: 'Approuvé.', en: 'Approved.' },
+  approvedTag: { fr: 'Approuvé', en: 'Approved' },
+  approverId: { fr: "Numéro d'employé du responsable", en: "Approver's staff ID" },
+  back: { fr: 'Retour', en: 'Back' },
+  backToSale: { fr: 'Revenir à la vente', en: 'Back to the sale' },
+  balance: { fr: 'Solde', en: 'Balance' },
+  bank: { fr: 'Banque', en: 'Bank' },
+  billsOf: { fr: 'Combien de billets de {value}', en: 'How many {value} bills' },
+  broughtBack: { fr: 'Retourné', en: 'Brought back' },
+  cardLast4: { fr: '4 derniers chiffres', en: 'Last 4 digits' },
+  cart: { fr: 'Panier', en: 'Cart' },
+  cartDiscount: { fr: 'Rabais sur le panier', en: 'Cart discount' },
+  cartHeld: {
+    fr: 'Panier en attente. Retrouvez-le avec F3.',
+    en: 'Cart on hold. Find it again with F3.'
+  },
+  cartNote: { fr: 'Note du panier', en: 'Cart note' },
+  cartVoided: { fr: 'Panier annulé.', en: 'Cart voided.' },
+  cash: { fr: 'Comptant', en: 'Cash' },
+  cashCounted: { fr: 'Comptant compté', en: 'Cash counted' },
+  cashExpected: { fr: 'Comptant attendu', en: 'Cash expected' },
+  cashOverShort: { fr: 'Écart de comptant', en: 'Cash over / short' },
+  cashWhole: { fr: 'Taper plutôt le total', en: 'Type the cash total instead' },
+  cashByPiece: { fr: 'Compter billets et pièces', en: 'Count bills and coins' },
+  change: { fr: 'Monnaie à rendre', en: 'Change' },
+  checkThenClose: { fr: 'Vérifiez, puis F9 pour fermer.', en: 'Check, then F9 to close.' },
+  checkThenOpen: { fr: 'Vérifiez le total, puis F9.', en: 'Check the total, then F9.' },
+  chequeNumber: { fr: 'Numéro du chèque', en: 'Cheque number' },
+  chooseCustomer: { fr: 'Choisir ce client', en: 'Choose this customer' },
+  chooseTender: { fr: 'Choisissez maintenant le mode.', en: 'Now choose how it is paid.' },
+  closeTill: { fr: 'Fermer la caisse', en: 'Close the till' },
+  closeCount: { fr: 'Fermeture : compter', en: 'Close: count' },
+  closeCountHint: {
+    fr: "Comptez sans chercher un chiffre : ce qui était attendu s'affiche une fois la caisse fermée.",
+    en: 'Count without looking for a figure: what was expected shows once the till is closed.'
+  },
+  closeFinal: {
+    fr: 'Une caisse fermée ne se rouvre pas : la prochaine ouverture commence une nouvelle session.',
+    en: 'A closed till is not opened again: the next opening starts a new session.'
+  },
+  closeFloat: { fr: 'Fermeture : le fonds', en: 'Close: the float' },
+  closing: { fr: 'Fermeture', en: 'Closing' },
+  coinsOf: { fr: 'Combien de pièces de {value}', en: 'How many {value} coins' },
+  complete: { fr: 'Terminer', en: 'Complete' },
+  counted: { fr: 'Compté', en: 'Counted' },
+  customer: { fr: 'Client', en: 'Customer' },
+  customers: { fr: 'Clients', en: 'Customers' },
+  customerSearch: { fr: 'Nom, téléphone ou numéro', en: 'Name, phone or number' },
+  city: { fr: 'Ville', en: 'City' },
+  date: { fr: 'Date', en: 'Date' },
+  discount: { fr: 'Rabais', en: 'Discount' },
+  dismiss: { fr: 'Toucher pour enlever', en: 'Tap to put away' },
+  done: { fr: 'Terminé', en: 'Done' },
+  drawerAndReports: { fr: 'Tiroir et rapports', en: 'Drawer and reports' },
+  drawerToday: { fr: "Tiroir aujourd'hui", en: 'Drawer today' },
+  drop: { fr: 'Dépôt au coffre', en: 'Cash drop' },
+  emptyCart: { fr: 'Balayez un produit pour commencer.', en: 'Scan a product to start.' },
+  enterToGoOn: { fr: 'Entrée pour continuer', en: 'Enter to go on' },
+  erase: { fr: 'Effacer', en: 'Erase' },
+  everything: { fr: 'Tout', en: 'Everything' },
+  exit: { fr: 'Quitter', en: 'Exit' },
+  expected: { fr: 'Attendu', en: 'Expected' },
+  find: { fr: 'Trouver', en: 'Find' },
+  finishCartFirst: {
+    fr: "Terminez, mettez en attente ou annulez d'abord le panier.",
+    en: 'Finish, hold or void the cart first.'
+  },
+  floatLeft: { fr: 'Laissé dans le tiroir', en: 'Left in the drawer' },
+  floatNext: { fr: 'Reste pour la prochaine ouverture', en: 'Stays for the next opening' },
+  fromSales: { fr: 'Total, avec taxes', en: 'Total, with taxes' },
+  givenBack: { fr: 'Remboursé', en: 'Given back' },
+  giftReceipt: { fr: 'Reçu-cadeau', en: 'Gift receipt' },
+  held: { fr: 'En attente', en: 'Held' },
+  hold: { fr: 'En attente', en: 'Hold' },
+  inDrawer: { fr: 'Dans le tiroir', en: 'In the drawer' },
+  items: { fr: 'Lignes', en: 'Lines' },
+  keyOnTerminal: {
+    fr: 'Entrez {amount} sur le terminal, puis inscrivez sa réponse.',
+    en: 'Key {amount} on the terminal, then enter its answer.'
+  },
+  lastReport: { fr: 'Dernier rapport de fermeture', en: 'Last closing report' },
+  lastLeft: {
+    fr: 'La dernière fermeture a laissé {amount}.',
+    en: 'The last closing left {amount}.'
+  },
+  lateReturn: {
+    fr: 'Passé le délai de retour : un responsable devra peut-être approuver.',
+    en: 'Past the return days: a manager may have to approve.'
+  },
+  leftToPay: { fr: 'Reste à payer', en: 'Left to pay' },
+  lineDiscount: { fr: 'Rabais sur la ligne', en: 'Line discount' },
+  linesCount: { fr: '{count} ligne(s)', en: '{count} line(s)' },
+  listPrice: { fr: 'Prix courant {amount}.', en: 'List price {amount}.' },
+  backToList: { fr: 'Revenir au prix courant', en: 'Back to the list price' },
+  lost: { fr: 'Connexion au serveur perdue', en: 'Connection to the server lost' },
+  lostHint: {
+    fr: "Rien n'est perdu : la dernière action reprendra d'elle-même, une seule fois.",
+    en: 'Nothing is lost: the last action goes on by itself, once only.'
+  },
+  newUnitPrice: { fr: 'Nouveau prix unitaire', en: 'New unit price' },
+  next: { fr: 'Suivant : NIP', en: 'Next: PIN' },
+  nextCustomer: { fr: 'Client suivant', en: 'Next customer' },
+  nextFloat: { fr: 'Suivant : le fonds', en: 'Next: the float' },
+  noReturnLeft: { fr: 'Déjà tout retourné', en: 'All returned already' },
+  noSale: { fr: 'Ouvrir le tiroir', en: 'Open the drawer' },
+  none: { fr: 'Aucun', en: 'None' },
+  notCounted: { fr: 'Non compté', en: 'Not counted' },
+  notOnReceipt: { fr: 'Pas sur ce reçu : {code}', en: 'Not on this receipt: {code}' },
+  nothingMatches: { fr: 'Aucun résultat.', en: 'Nothing matches.' },
+  note: { fr: 'Note', en: 'Note' },
+  noteHint: {
+    fr: 'Tapez la note dans la barre du haut.',
+    en: 'Type the note in the bar at the top.'
+  },
+  opened: { fr: 'Ouverte', en: 'Opened' },
+  openTill: { fr: 'Ouvrir la caisse', en: 'Open the till' },
+  openTillFirst: { fr: "Ouvrez d'abord la caisse.", en: 'Open the till first.' },
+  openTillHint: {
+    fr: "Comptez l'argent du tiroir pour l'ouvrir.",
+    en: 'Count the cash in the drawer to open it.'
+  },
+  openTillNoDrawer: {
+    fr: "Cette caisse n'a pas de tiroir : rien à compter.",
+    en: 'This till has no cash drawer: nothing to count.'
+  },
+  openTillNotYou: {
+    fr: "Votre rôle n'ouvre pas la caisse. Quelqu'un qui le peut doit se connecter.",
+    en: 'Your role does not open the till. Someone who may has to sign in.'
+  },
+  openingFloat: { fr: "Fonds d'ouverture", en: 'Opening float' },
+  otherTender: { fr: 'Autre mode', en: 'Other method' },
+  overShort: { fr: 'Écart', en: 'Over / short' },
+  paid: { fr: 'Payé', en: 'Paid' },
+  paidEnter: { fr: 'Payé : Entrée pour terminer', en: 'Paid: Enter to complete' },
+  paidIn: { fr: "Entrée d'argent", en: 'Paid in' },
+  paidOut: { fr: "Sortie d'argent", en: 'Paid out' },
+  pay: { fr: 'Payer', en: 'Pay' },
+  payment: { fr: 'Paiement', en: 'Payment' },
+  percent: { fr: 'Pourcentage', en: 'Percent' },
+  phone: { fr: 'Téléphone', en: 'Phone' },
+  pin: { fr: 'NIP', en: 'PIN' },
+  pos: { fr: 'Point de vente', en: 'Point of sale' },
+  poNumber: { fr: 'Bon de commande du client', en: "Customer's purchase order" },
+  price: { fr: 'Prix', en: 'Price' },
+  print: { fr: 'Imprimer', en: 'Print' },
+  printAgain: { fr: 'Imprimer une copie', en: 'Print a copy' },
+  printFailed: { fr: "L'impression a échoué : {error}", en: 'Printing failed: {error}' },
+  printNone: {
+    fr: "Ce poste n'a pas d'imprimante. Voici le reçu.",
+    en: 'This workstation has no printer. Here is the receipt.'
+  },
+  printRetry: { fr: 'Réessayer', en: 'Try again' },
+  printSent: { fr: 'Envoyé à {printer}.', en: 'Sent to {printer}.' },
+  printing: { fr: 'Impression...', en: 'Printing...' },
+  products: { fr: 'Produits', en: 'Products' },
+  productSearch: { fr: 'Chercher un produit', en: 'Search products' },
+  productsShown: {
+    fr: '{shown} sur {total} : précisez la recherche.',
+    en: '{shown} of {total}: search for more.'
+  },
+  priceInCart: {
+    fr: "Le prix s'affiche une fois l'article au panier.",
+    en: 'The price shows once the item is in the cart.'
+  },
+  quantity: { fr: 'Quantité', en: 'Quantity' },
+  reason: { fr: 'Motif', en: 'Reason' },
+  reasonNone: { fr: 'Aucun motif actif de ce type.', en: 'No enabled reason of this kind.' },
+  receipt: { fr: 'Reçu', en: 'Receipt' },
+  receipts: { fr: 'Reçus', en: 'Receipts' },
+  recorded: { fr: 'Enregistré.', en: 'Recorded.' },
+  refund: { fr: 'Rembourser', en: 'Refund' },
+  refundComplete: { fr: 'Remboursement terminé', en: 'Refund complete' },
+  refundable: { fr: 'À rendre', en: 'Gives back' },
+  remaining: { fr: 'Reste', en: 'Left' },
+  remove: { fr: 'Retirer', en: 'Remove' },
+  resume: { fr: 'Reprendre ce panier', en: 'Resume this cart' },
+  returnItems: { fr: 'Retourner des articles', en: 'Return items' },
+  returnLines: { fr: 'Retourner {count} ligne(s)', en: 'Return {count} line(s)' },
+  returnTooMany: {
+    fr: '{name} : il en reste {left} à retourner.',
+    en: '{name}: {left} left to return.'
+  },
+  returnTile: { fr: 'Retour', en: 'Return' },
+  returnsTotal: { fr: 'Retours', en: 'Returns' },
+  roleNoReads: {
+    fr: "Le compte du magasin n'a pas accès à ces données. Un administrateur doit lui donner un rôle qui les lit.",
+    en: 'The store account may not read these. An administrator has to give it a role that does.'
+  },
+  saleComplete: { fr: 'Vente terminée', en: 'Sale complete' },
+  sales: { fr: 'Ventes', en: 'Sales' },
+  scan: { fr: 'Balayer ou chercher', en: 'Scan or search' },
+  scanAgain: {
+    fr: 'Le reçu arrivait encore : balayez {code} de nouveau.',
+    en: 'The receipt was still loading: scan {code} again.'
+  },
+  scanHint: {
+    fr: 'Balayer ou chercher un produit, un reçu (3* pour trois)',
+    en: 'Scan or search: product, receipt (3* for three)'
+  },
+  scanReturn: {
+    fr: 'Balayer ce qui revient (2* pour deux)',
+    en: 'Scan what comes back (2* for two)'
+  },
+  searchCarts: { fr: 'Client ou note', en: 'Customer or note' },
+  searchDrawer: { fr: 'Chercher au tiroir', en: 'Search the drawer' },
+  searchReceipts: { fr: 'Numéro du reçu ou client', en: 'Receipt number or customer' },
+  session: { fr: 'Session', en: 'Session' },
+  sessionEnded: {
+    fr: "La session du point de vente a pris fin. Entrez de nouveau votre numéro d'employé et votre NIP.",
+    en: 'The POS session has ended. Enter your staff ID and PIN again.'
+  },
+  signIn: { fr: 'Ouvrir une session', en: 'Sign in' },
+  soFar: { fr: "Jusqu'ici aujourd'hui", en: 'So far today' },
+  staffId: { fr: "Numéro d'employé", en: 'Staff ID' },
+  staffIdHint: { fr: 'À taper, ou badge', en: 'Type it or scan a badge' },
+  stillToCount: {
+    fr: "Reste à compter : {name}. Tapez 0 s'il n'y en a pas.",
+    en: 'Still to count: {name}. Type 0 when there is none.'
+  },
+  subtotal: { fr: 'Sous-total', en: 'Subtotal' },
+  switchCashier: { fr: 'Changer de caissier', en: 'Switch cashier' },
+  taxGst: { fr: 'TPS', en: 'GST' },
+  taxHst: { fr: 'TVH', en: 'HST' },
+  taxPst: { fr: 'TVP', en: 'PST' },
+  taxQst: { fr: 'TVQ', en: 'QST' },
+  testPrinter: { fr: "Tester l'imprimante", en: 'Test printer' },
+  till: { fr: 'Caisse', en: 'Till' },
+  tillClosed: { fr: 'La caisse est fermée', en: 'The till is closed' },
+  tillIsClosed: { fr: 'La caisse est fermée.', en: 'The till is closed.' },
+  tillIsOpen: { fr: 'La caisse est ouverte.', en: 'The till is open.' },
+  toGiveBack: { fr: 'À rembourser', en: 'To give back' },
+  toSafe: { fr: 'Au coffre', en: 'To the safe' },
+  total: { fr: 'Total', en: 'Total' },
+  transactions: { fr: 'Transactions', en: 'Transactions' },
+  tryAgain: { fr: 'Réessayer', en: 'Try again' },
+  unit: { fr: 'Unité', en: 'Unit' },
+  unitPrice: { fr: 'Prix unitaire', en: 'Unit price' },
+  void: { fr: 'Annuler', en: 'Void' },
+  voidCart: { fr: 'Annuler le panier', en: 'Void the cart' },
+  voidHint: {
+    fr: "Pour servir quelqu'un d'autre d'abord, utilisez En attente : le panier reste tel quel.",
+    en: 'To serve someone else first, use Hold: the cart is kept as it is.'
+  },
+  voidPaymentsFirst: { fr: "Annulez d'abord les paiements.", en: 'Void the payments first.' },
+  walkIn: { fr: 'Client de passage', en: 'Walk-in customer' },
+  whole: { fr: 'En tout, fonds compris', en: 'All of it, float included' },
+  xReport: { fr: 'Rapport X', en: 'X report' },
+  zReport: { fr: 'Rapport de fermeture (Z)', en: 'Closing report (Z)' }
+} as const satisfies Record<string, Record<Language, string>>
+
+export type PosText = keyof typeof TEXTS
+export type PosTranslate = (key: PosText, params?: Record<string, string | number>) => string
+
+export function usePosText(): PosTranslate {
+  const language = useLanguage()
+  return useCallback(
+    (key, params) =>
+      Object.entries(params ?? {}).reduce<string>(
+        (s, [name, value]) => s.replaceAll(`{${name}}`, String(value)),
+        TEXTS[key][language]
+      ),
+    [language]
+  )
+}
