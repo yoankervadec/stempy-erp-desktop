@@ -40,7 +40,14 @@ const NONE: Pick<CartState, 'cart' | 'checkout' | 'warnings'> = {
 /** The server's limit per call. */
 const MAX_SCANS = 100
 /** The cart is not (any more) what this till thinks it is. */
-const STALE = ['VERSION_CONFLICT', 'CART_NOT_OPEN', 'CART_OF_ANOTHER_REGISTER', 'NOT_FOUND']
+const STALE = [
+  'VERSION_CONFLICT',
+  'CART_NOT_OPEN',
+  'CART_OF_ANOTHER_REGISTER',
+  'NOT_FOUND',
+  'PAYMENT_PENDING',
+  'PAYMENT_NOT_PENDING'
+]
 
 /**
  * The register's open cart, which lives on the server (API_GUIDE 13l, 13m): this
@@ -72,11 +79,14 @@ export class CartStore {
     this.set(cart.status === 'OPEN' ? { cart, checkout, warnings } : { ...NONE, rejected: [] })
   }
 
-  /** One at a time, in the order asked. */
-  private queue<T>(job: () => Promise<T>): Promise<T> {
-    this.running++
-    this.set({ busy: true })
+  /** One at a time, in the order asked; `quiet`: nothing on screen waits for it. */
+  private queue<T>(job: () => Promise<T>, quiet = false): Promise<T> {
+    if (!quiet) {
+      this.running++
+      this.set({ busy: true })
+    }
     const run = this.tail.then(job).finally(() => {
+      if (quiet) return
       this.running--
       if (this.running === 0) this.set({ busy: false })
     })
@@ -155,6 +165,16 @@ export class CartStore {
         return key ? once(request, key) : request
       })
     )
+  }
+
+  /** Asks what became of a payment on the terminal, unless it is known by now. */
+  readPayment(id: number): Promise<void> {
+    return this.queue(async () => {
+      const { cart, checkout } = this.state
+      const waiting = checkout?.payments.some((p) => p.id === id && p.status === 'PENDING')
+      if (!cart || !waiting) return
+      await this.write(() => ({ method: 'GET', path: `/pos/carts/${cart.id}/payments/${id}` }))
+    }, true)
   }
 
   /** Changes the cart; `change` sees it as it is when its turn comes. */

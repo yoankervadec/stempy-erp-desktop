@@ -152,6 +152,31 @@ describe('CartStore', () => {
     expect(store.getState().rejected).toEqual([])
   })
 
+  it('asks after a card on the terminal without holding the till, until it is known', async () => {
+    const s = server()
+    const store = new CartStore(s.send)
+    const paid = (status: string): Partial<CartAnswer> => ({
+      checkout: { payments: [{ id: 5, status }] } as unknown as CartAnswer['checkout']
+    })
+    const loaded = store.reload()
+    await s.next(answer(0, paid('PENDING')))
+    await loaded
+    const asked = store.readPayment(5)
+    expect(store.getState().busy).toBe(false)
+    await s.next(answer(0, paid('PENDING')))
+    await asked
+    expect(s.asked[1]).toMatchObject({ method: 'GET', path: '/pos/carts/7/payments/5' })
+    // Called off too late: the cart is read again, and what was asked meanwhile is not sent.
+    const cancel = store.post('payments/5/cancel')
+    const late = expect(cancel).rejects.toMatchObject({ code: 'PAYMENT_NOT_PENDING' })
+    const again = store.readPayment(5)
+    await s.next(refusal(409, 'PAYMENT_NOT_PENDING'))
+    await s.next(answer(0, paid('APPROVED')))
+    await Promise.all([late, again])
+    expect(s.asked).toHaveLength(4)
+    expect(store.getState().checkout?.payments[0].status).toBe('APPROVED')
+  })
+
   it('has no cart when the register has none open', async () => {
     const s = server()
     const store = new CartStore(s.send)

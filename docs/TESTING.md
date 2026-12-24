@@ -248,9 +248,10 @@ Without the variable these skip, or run only their read-only part.
   return and a closed till session each run. It needs what `pos-signin` needs, plus the
   products `PR0001` and `PR0002` with a price, the reasons and tenders of the dev seed and,
   the first time, another register (its cash account is reused). It sets up the register
-  `E2E-POS`, the reasons `E2E_IN` and `E2E_OUT`, the POS role
+  `E2E-POS` (the server must run with `pos.cardTerminal=MOCK`), the reasons `E2E_IN` and `E2E_OUT`, the POS role
   `E2E_SUPERVISOR` and the employees `9001` and `9002`. Then a day at the till: open on
-  a count, scans, an unknown code, a discount approved by the supervisor, card (the mock), cheque and cash,
+  a count, scans, an unknown code, a discount approved by the supervisor, card (declined, called off,
+  approved after a restart), cheque and cash,
   the receipt, the product list's price and stock, several products chosen and their
   quantities asked in the pad, a line's quantity, a customer search and profile, a paid out approved
   and a paid in (their slips), hold and resume, an answer lost on the network (the scan counted once), a

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import type { FieldError } from '../api/types'
 import { fromCents, nextNotes, toCents, unsigned } from './cents'
@@ -6,30 +6,32 @@ import { Unreadable } from './cartPanes'
 import { useFrame } from './frameContext'
 import { NumberPad } from './NumberPad'
 import { BarInput, Big, Choice, PaneFrame, Tile } from './parts'
-import { useTenderTypes } from './setup'
+import { useCardTerminal, useTenderTypes } from './setup'
 import type { PosText } from './texts'
-import { useTill, type PrintState } from './tillContext'
+import { onTerminal, useTill, type PrintState } from './tillContext'
 import type { Cart, Checkout, Payment, TenderKind, TenderType } from './types'
 import classes from './Till.module.css'
 
 interface TenderField {
-  key: 'reference' | 'bank'
+  key: 'reference' | 'bank' | 'cardLast4'
   label: PosText
 }
 
 /** What the cashier types with a tender (API_GUIDE 13m); the server checks it. */
 const FIELDS: Partial<Record<TenderKind, TenderField[]>> = {
+  // On a standalone terminal only: `fieldsOf`.
+  CARD: [
+    { key: 'reference', label: 'approvalCode' },
+    { key: 'cardLast4', label: 'cardLast4' }
+  ],
   CHEQUE: [
     { key: 'reference', label: 'chequeNumber' },
     { key: 'bank', label: 'bank' }
   ],
   ON_ACCOUNT: [{ key: 'reference', label: 'poNumber' }]
 }
-/**
- * MOCK, until the payment terminal (Moneris) is wired: nothing is charged, every card is
- * approved. The server requires these two with a card; the terminal will give them.
- */
-const MOCK_CARD = { reference: 'MOCK', cardLast4: '0000' }
+/** How often the server is asked what the terminal answered. */
+const ASK_MS = 1000
 /** Tenders the server does not take yet (TENDER_NOT_SUPPORTED). */
 const LATER: TenderKind[] = ['GIFT_CARD', 'STORE_CREDIT']
 
@@ -38,6 +40,7 @@ export function PayPane(): React.JSX.Element {
   const { state, store, drawer, attempt, report, complete, say } = useTill()
   const { t, money } = useFrame()
   const tenders = useTenderTypes()
+  const terminal = useCardTerminal()
   const [cursor, setCursor] = useState(0)
   /** The tender whose amount is asked. */
   const [asking, setAsking] = useState<TenderType | null>(null)
@@ -45,6 +48,8 @@ export function PayPane(): React.JSX.Element {
   const [detailing, setDetailing] = useState<{ tender: TenderType; amount: string } | null>(null)
   const { checkout } = state
   if (!checkout) return <PaneFrame title={t('payment')}>{null}</PaneFrame>
+  const pending = onTerminal(checkout)
+  if (pending) return <TerminalPane key={pending.id} payment={pending} />
   const { settled, balance } = checkout
   const refund = toCents(balance) < 0
   /** Settled, nothing is left to say which way the money went but what was paid. */
@@ -54,6 +59,10 @@ export function PayPane(): React.JSX.Element {
   /** Cash is due to the nickel. */
   const dueIn = (kind: TenderKind): string => (kind === 'CASH' ? cashDue : due)
   const nameOf = (x: TenderType): string => (x.kind === 'CARD' ? t('card') : x.name)
+
+  /** What is typed after the amount; with a terminal, the server gets a card's from it. */
+  const fieldsOf = (kind: TenderKind): TenderField[] | undefined =>
+    kind === 'CARD' && terminal !== 'NONE' ? undefined : FIELDS[kind]
 
   function take(
     to: TenderType,
@@ -73,8 +82,8 @@ export function PayPane(): React.JSX.Element {
 
   function answer(to: TenderType, amount: string): void {
     setAsking(null)
-    if (FIELDS[to.kind]) setDetailing({ tender: to, amount })
-    else take(to, amount, to.kind === 'CARD' ? MOCK_CARD : {})
+    if (fieldsOf(to.kind)) setDetailing({ tender: to, amount })
+    else take(to, amount)
   }
 
   if (detailing) {
@@ -102,6 +111,12 @@ export function PayPane(): React.JSX.Element {
     state.busy || (x.kind === 'ON_ACCOUNT' && !state.cart?.customerId)
   const active = Math.min(cursor, offered.length - 1)
   const cash = offered.find((x) => x.kind === 'CASH')
+  /** The last try, when the terminal took nothing: said until something else is tried. */
+  const last = checkout.payments.reduce<Payment | undefined>(
+    (a, p) => (a && a.id > p.id ? a : p),
+    undefined
+  )
+  const failed = last?.status === 'DECLINED' || last?.status === 'TIMED_OUT' ? last : undefined
   const taken = checkout.payments.filter((p) => p.status === 'APPROVED')
   return (
     <PaneFrame
@@ -147,6 +162,14 @@ export function PayPane(): React.JSX.Element {
           ))}
         </div>
       )}
+      {failed && (
+        <p className={classes.refused} role="alert">
+          {t(failed.status === 'DECLINED' ? 'cardDeclined' : 'cardNoAnswer', {
+            amount: money(unsigned(failed.amount))
+          })}
+          {failed.terminalMessage && ` ${failed.terminalMessage}`}
+        </p>
+      )}
       {tenders.error && <Unreadable error={tenders.error} />}
       {!settled && (
         <>
@@ -188,6 +211,7 @@ export function PayPane(): React.JSX.Element {
               />
             ))}
           </div>
+          <TestMode />
           {asking && (
             <NumberPad
               title={nameOf(asking)}
@@ -196,13 +220,72 @@ export function PayPane(): React.JSX.Element {
               // Under 3 cents left, cash settles it with nothing.
               positive={toCents(dueIn(asking.kind)) !== 0}
               value={dueIn(asking.kind)}
-              action={t(FIELDS[asking.kind] ? 'nextOne' : refund ? 'refund' : 'pay')}
+              action={t(fieldsOf(asking.kind) ? 'nextOne' : refund ? 'refund' : 'pay')}
               onDone={(amount) => answer(asking, amount)}
               onClose={() => setAsking(null)}
             />
           )}
         </>
       )}
+    </PaneFrame>
+  )
+}
+
+/** Nobody is charged: a till must not look like it does. */
+function TestMode(): React.JSX.Element | null {
+  const { t } = useFrame()
+  return useCardTerminal() === 'MOCK' ? <p className={classes.notice}>{t('cardTestMode')}</p> : null
+}
+
+/** A card on the terminal: the server is asked until it says what became of it. */
+function TerminalPane({ payment }: { payment: Payment }): React.JSX.Element {
+  const { state, store, report } = useTill()
+  const { t, money } = useFrame()
+  const { id } = payment
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    let gone = false
+    const ask = (): void => {
+      timer = setTimeout(() => {
+        void store
+          .readPayment(id)
+          .catch(report)
+          .finally(() => !gone && ask())
+      }, ASK_MS)
+    }
+    ask()
+    return () => {
+      gone = true
+      clearTimeout(timer)
+    }
+  }, [store, report, id])
+  return (
+    <PaneFrame
+      first
+      title={t('card')}
+      footer={
+        <Big
+          disabled={state.busy}
+          onClick={() => store.post(`payments/${id}/cancel`).catch(report)}
+        >
+          {t('cancelOnTerminal')}
+        </Big>
+      }
+    >
+      <BarInput
+        label={t('onTerminal')}
+        value=""
+        onChange={() => undefined}
+        onEnter={() => undefined}
+      />
+      <div className={classes.due} data-pos-terminal>
+        <span>{t(toCents(payment.amount) < 0 ? 'toGiveBack' : 'onTerminal')}</span>
+        <b>{money(unsigned(payment.amount))}</b>
+      </div>
+      <p className={classes.notice} role="status">
+        {t('waitingForTerminal')}
+      </p>
+      <TestMode />
     </PaneFrame>
   )
 }

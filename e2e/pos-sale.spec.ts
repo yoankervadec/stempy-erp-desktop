@@ -248,13 +248,35 @@ test('a sale: scans, a code nobody knows, an approved discount, card and cash', 
   await page.keyboard.press('F9')
   await expect(page.locator('[data-pos-due]')).toBeVisible()
   const pad = page.getByRole('dialog')
-  // One button for every card; the terminal is a mock.
+  // One button for every card.
   await button('Credit/debit').click()
   await expect(pad).toContainText('Left to pay')
   await page.keyboard.press('Escape')
   await expect(pad).toHaveCount(0)
+  // The server plays the terminal (pos.cardTerminal=MOCK): 1.01 is declined.
+  const terminal = page.locator('[data-pos-terminal]')
+  await expect(page.getByText('Test mode: no card is charged.')).toBeVisible()
+  await button('Credit/debit').click()
+  await enter('1.01')
+  await expect(terminal).toContainText('$1.01')
+  await expect(page.getByRole('alert')).toContainText('Card declined ($1.01)')
+  // Never answered: nothing leaves the screen meanwhile, and it can be called off.
+  await button('Credit/debit').click()
+  await enter('1.02')
+  await expect(terminal).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('F1')
+  await expect(page.getByText('wait for it, or cancel it')).toBeVisible()
+  await expect(terminal).toBeVisible()
+  await button('Cancel the payment').click()
+  await expect(terminal).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  // Approved; the till restarted meanwhile goes back to waiting for it.
   await button('Credit/debit').click()
   await enter('20')
+  await expect(terminal).toBeVisible()
+  await page.reload()
+  await expect(terminal).toContainText('$20.00')
   await expect(page.getByText('**** 0000')).toBeVisible()
   // A cheque wants its number and bank after the amount.
   await button('Cheque').click()

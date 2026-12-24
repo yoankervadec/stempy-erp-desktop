@@ -46,6 +46,12 @@ export function useTenderTypes(): UseQueryResult<TenderType[]> {
   return useSetup((k) => k.setup.tenderTypes)
 }
 
+/** How cards are taken; NONE for a server that does not say. */
+export function useCardTerminal(): string {
+  // Older servers have no such setting.
+  return useSetup((k) => k.setup.settings?.cardTerminal ?? 'NONE').data ?? 'NONE'
+}
+
 /** The enabled reasons of one kind (DISCOUNT, VOID...). */
 export function useReasons(kind: string): UseQueryResult<ReasonCode[]> {
   return useSetup((k) => k.setup.reasonCodes.filter((r) => r.kind === kind))

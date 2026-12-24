@@ -23,11 +23,13 @@ import { usePosPermissions, useSetupReady } from './setup'
 import { StaffPin } from './StaffPin'
 import { usePosText } from './texts'
 import {
+  heldByPayment,
   isForClosed,
   isList,
   isQuantityFixed,
   isTillList,
   NO_COUNT,
+  onTerminal,
   TillContext,
   useTill,
   type ApprovalRequest,
@@ -80,6 +82,7 @@ export function Till({
   const report = useCallback(
     (error: unknown): void => {
       setNotice(messageOf(error))
+      if (hasCode(error, 'PAYMENT_PENDING')) setPanes([{ name: 'pay' }])
       // Closed or opened meanwhile (an earlier try, the back office): show it as it is.
       if (!hasCode(error, 'NO_OPEN_SESSION', 'SESSION_ALREADY_OPEN')) return
       posCall<Drawer>({ method: 'GET', path: '/pos/drawer' })
@@ -117,23 +120,32 @@ export function Till({
   const hasSession = drawer.session !== null
   useEffect(() => {
     // The cart this register left open, whoever was at the till.
-    if (hasSession) store.reload().catch(report)
+    if (!hasSession) return
+    store
+      .reload()
+      .then(() => {
+        // Left on the card terminal by a till that stopped: back to waiting for it.
+        if (onTerminal(store.getState().checkout)) setPanes([{ name: 'pay' }])
+      })
+      .catch(report)
   }, [store, hasSession, report])
 
   const pane = panes[panes.length - 1] as Pane | ListPane | undefined
   const { cart, checkout } = state
-  const paying = !!checkout?.payments.some((p) => p.status === 'APPROVED')
+  const paying = heldByPayment(checkout)
+  const waiting = !!onTerminal(checkout)
   const back = useCallback(() => {
     if (approving) return setApproving(null)
+    if (waiting) return say(t('waitForTerminal'))
     setPanes((p) => (p.at(-1)?.name === 'done' ? p : p.slice(0, -1)))
-  }, [approving])
+  }, [approving, waiting, say, t])
 
   const till = useMemo<TillValue>(() => {
     const home = (): void => setPanes([])
     const open: TillValue['open'] = (next) => {
       if (!drawer.session && !isForClosed(next)) return say(t('openTillFirst'))
       // As the server: a cart with payments does not change until they are voided.
-      if (paying && !['pay', 'done'].includes(next.name)) return say(t('voidPaymentsFirst'))
+      if (paying && !['pay', 'done'].includes(next.name)) return say(t(paying))
       setNotice(null)
       // What the last slip said is not about this one.
       if (next.name === 'drawer') slips.clear()
@@ -155,7 +167,7 @@ export function Till({
       attempt,
       resolve: (code, quantity) => {
         if (paying) {
-          say(t('voidPaymentsFirst'))
+          say(t(paying))
           return true
         }
         const known = catalog.find(code)
@@ -180,7 +192,7 @@ export function Till({
       askQuantity: (id) => {
         const line = state.cart?.lines.find((x) => x.id === id)
         if (!line) return
-        if (paying) return say(t('voidPaymentsFirst'))
+        if (paying) return say(t(paying))
         if (isQuantityFixed(line)) return say(t('quantityFixed'))
         setAsking(id)
       },
@@ -232,7 +244,7 @@ export function Till({
 
   function hold(): void {
     if (lines.length === 0) return
-    if (paying) return say(t('voidPaymentsFirst'))
+    if (paying) return say(t(paying))
     store
       .post('suspend', {}, { versioned: true })
       .then(() => {
@@ -244,7 +256,7 @@ export function Till({
 
   function openLine(id: number): void {
     setCursor(id)
-    if (paying) return say(t('voidPaymentsFirst'))
+    if (paying) return say(t(paying))
     setPanes([{ name: 'line', id }])
   }
 
@@ -330,7 +342,7 @@ export function Till({
             disabled={!drawer.session}
             onQuantity={(quantity) => {
               const line = till.lineOf(cursor ?? -1)
-              if (paying) say(t('voidPaymentsFirst'))
+              if (paying) say(t(paying))
               else if (line && isQuantityFixed(line)) say(t('quantityFixed'))
               else if (line) store.patchLine(line.id, { quantity }).catch(report)
             }}
