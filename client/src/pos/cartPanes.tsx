@@ -4,7 +4,7 @@ import { useFrame } from './frameContext'
 import { NumberButton, NumberField, NumberPad } from './NumberPad'
 import { BarInput, Big, PaneFrame, Tile } from './parts'
 import { useReason, useReasons } from './setup'
-import { isQuantityFixed, useTill } from './tillContext'
+import { heldByPayment, isQuantityFixed, useTill } from './tillContext'
 import type { Approval, CartLine } from './types'
 import classes from './Till.module.css'
 import { messageOf } from './wire'
@@ -15,7 +15,7 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   const { t, money, count } = useFrame()
   const { cart, checkout } = state
   const empty = !cart || cart.lines.length === 0
-  const paying = !!checkout?.payments.some((p) => p.status === 'APPROVED')
+  const paying = heldByPayment(checkout) !== null
   const due = checkout?.balance ?? '0'
   const refund = toCents(due) < 0
   const discount =

@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react'
 import type { ApiRequest, PosSessionInfo } from '../../../src/shared/bridge'
 import type { CartState, CartStore } from './cartStore'
 import type { Catalog } from './catalog'
-import type { Approval, Cart, CartLine, Checkout, Drawer, MoveKind, Report } from './types'
+import type { PosText } from './texts'
+import type { Approval, Cart, CartLine, Checkout, Drawer, MoveKind, Payment, Report } from './types'
 
 /** What the right side shows over the cart's actions, one deep or more. */
 export type Pane =
@@ -42,6 +43,18 @@ export const isForClosed = (pane: Pane | ListPane): boolean =>
 
 /** The quantity of an order's line is the order's: the server refuses another one. */
 export const isQuantityFixed = (line: CartLine): boolean => line.replacesOrderLineId != null
+
+/** The payment the card terminal has not answered yet. */
+export const onTerminal = (checkout: Checkout | null): Payment | undefined =>
+  checkout?.payments.find((p) => p.status === 'PENDING')
+
+/** As the server: a cart with payments does not change. What to do first, or null. */
+export const heldByPayment = (checkout: Checkout | null): PosText | null =>
+  onTerminal(checkout)
+    ? 'waitForTerminal'
+    : checkout?.payments.some((p) => p.status === 'APPROVED')
+      ? 'voidPaymentsFirst'
+      : null
 
 /** POS permissions the till looks at to show a button; the server checks them all again. */
 export type PosPermission =

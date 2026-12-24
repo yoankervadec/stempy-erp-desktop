@@ -29,11 +29,23 @@ const TEXTS = {
   backToSale: { fr: 'Revenir à la vente', en: 'Back to the sale' },
   balance: { fr: 'Solde', en: 'Balance' },
   bank: { fr: 'Banque', en: 'Bank' },
+  approvalCode: { fr: "Code d'autorisation", en: 'Approval code' },
   arrowsEnter: { fr: 'Flèches, puis Entrée', en: 'Arrows, then Enter' },
   billsOf: { fr: 'Combien de billets de {value}', en: 'How many {value} bills' },
   broughtBack: { fr: 'Retourné', en: 'Brought back' },
   cancel: { fr: 'Annuler', en: 'Cancel' },
   card: { fr: 'Crédit/débit', en: 'Credit/debit' },
+  cancelOnTerminal: { fr: 'Annuler le paiement', en: 'Cancel the payment' },
+  cardDeclined: { fr: 'Carte refusée ({amount}).', en: 'Card declined ({amount}).' },
+  cardLast4: { fr: '4 derniers chiffres', en: 'Last 4 digits' },
+  cardNoAnswer: {
+    fr: "Le terminal n'a pas répondu ({amount}).",
+    en: 'The terminal did not answer ({amount}).'
+  },
+  cardTestMode: {
+    fr: "Mode test : aucune carte n'est débitée.",
+    en: 'Test mode: no card is charged.'
+  },
   cart: { fr: 'Panier', en: 'Cart' },
   cartDiscount: { fr: 'Rabais sur le panier', en: 'Cart discount' },
   cartHeld: {
@@ -174,6 +186,7 @@ const TEXTS = {
     en: 'Your role does not open the till. Someone who may has to sign in.'
   },
   openingFloat: { fr: "Fonds d'ouverture", en: 'Opening float' },
+  onTerminal: { fr: 'Sur le terminal', en: 'On the terminal' },
   otherTender: { fr: 'Autre mode', en: 'Other method' },
   overShort: { fr: 'Écart', en: 'Over / short' },
   paid: { fr: 'Payé', en: 'Paid' },
@@ -292,6 +305,11 @@ const TEXTS = {
     en: 'Choose how it is paid first: the amount is asked next.'
   },
   voidPaymentsFirst: { fr: "Annulez d'abord les paiements.", en: 'Void the payments first.' },
+  waitForTerminal: {
+    fr: 'Un paiement est sur le terminal : attendez-le ou annulez-le.',
+    en: 'A payment is on the terminal: wait for it, or cancel it.'
+  },
+  waitingForTerminal: { fr: 'En attente du terminal...', en: 'Waiting for the terminal...' },
   walkIn: { fr: 'Client de passage', en: 'Walk-in customer' },
   whole: { fr: 'En tout, fonds compris', en: 'All of it, float included' },
   xReport: { fr: 'Rapport X', en: 'X report' },

@@ -143,7 +143,10 @@ export interface Payment {
   reference: string | null
   bank: string | null
   cardLast4: string | null
-  status: 'APPROVED' | 'VOIDED'
+  /** PENDING: on the card terminal. Only an approved one is money taken. */
+  status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED' | 'TIMED_OUT' | 'VOIDED'
+  /** Why the terminal took nothing, in its own words. */
+  terminalMessage: string | null
 }
 
 export interface Checkout {
@@ -220,6 +223,13 @@ export interface TillSetup {
   currency: { id: number; code: string }
   tenderTypes: TenderType[]
   reasonCodes: ReasonCode[]
+  settings: {
+    /**
+     * NONE: the cashier types what a standalone terminal answered. Anything else: the
+     * server asks the terminal; MOCK, it plays one and nobody is charged.
+     */
+    cardTerminal: string
+  }
 }
 
 /** POST /pos/availability (13z), one product: in its stock unit. */
