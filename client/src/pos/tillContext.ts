@@ -20,6 +20,8 @@ export type ListPane =
   /** `typed`: opened by typing over the cart, and closed again by erasing it. */
   | { name: 'products'; text?: string; typed?: boolean }
   | { name: 'customer' }
+  /** Who the cart is for. */
+  | { name: 'profile' }
   | { name: 'find'; kind?: 'held' | 'receipt'; text?: string }
   | { name: 'receipt'; id: number }
   /** The drawer's day; with `move`, one more is being recorded. */
@@ -30,13 +32,16 @@ export type ListPane =
   | { name: 'report'; report: Report }
 
 const TILL_LISTS = ['drawer', 'count', 'float', 'report']
-const LISTS = ['products', 'customer', 'find', 'receipt', ...TILL_LISTS]
+const LISTS = ['products', 'customer', 'profile', 'find', 'receipt', ...TILL_LISTS]
 export const isList = (pane: Pane | ListPane): pane is ListPane => LISTS.includes(pane.name)
 /** The tables of the till itself: no customer nor cart while they show. */
 export const isTillList = (pane: Pane | ListPane): boolean => TILL_LISTS.includes(pane.name)
 /** What opens while the till is closed. */
 export const isForClosed = (pane: Pane | ListPane): boolean =>
   ['count', 'report'].includes(pane.name)
+
+/** The quantity of an order's line is the order's: the server refuses another one. */
+export const isQuantityFixed = (line: CartLine): boolean => line.replacesOrderLineId != null
 
 /** POS permissions the till looks at to show a button; the server checks them all again. */
 export type PosPermission =
@@ -90,6 +95,8 @@ export interface Till {
   /** Adds a scanned or typed code; false: it reads as words, to be searched. */
   resolve: (code: string, quantity: string) => boolean
   lineOf: (id: number) => CartLine | undefined
+  /** Opens the pad on a line's quantity. */
+  askQuantity: (id: number) => void
   complete: () => void
   /** The receipt of the sale just completed, or a copy of an older one. */
   print: Printing

@@ -72,7 +72,8 @@ export function ScanBox({
             onMove(step)
           } else if (e.key === 'Enter') {
             e.preventDefault()
-            submit()
+            // Held down, it would go on from pane to pane.
+            if (!e.repeat) submit()
           } else if (e.key === 'Escape' && text) {
             // The till's own Escape (one pane back) waits for an empty bar.
             e.preventDefault()

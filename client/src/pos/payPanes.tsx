@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ApiError } from '../api/client'
 import type { FieldError } from '../api/types'
-import { fromCents, isAmount, nextNotes, toCents, toWire, unsigned } from './cents'
+import { fromCents, nextNotes, toCents, unsigned } from './cents'
 import { Unreadable } from './cartPanes'
 import { useFrame } from './frameContext'
-import { BarInput, Big, Choice, Keys, PaneFrame, Tile } from './parts'
+import { NumberPad } from './NumberPad'
+import { BarInput, Big, Choice, PaneFrame, Tile } from './parts'
 import { useTenderTypes } from './setup'
 import type { PosText } from './texts'
 import { useTill, type PrintState } from './tillContext'
@@ -12,32 +13,36 @@ import type { Cart, Checkout, Payment, TenderKind, TenderType } from './types'
 import classes from './Till.module.css'
 
 interface TenderField {
-  key: 'reference' | 'bank' | 'cardLast4'
+  key: 'reference' | 'bank'
   label: PosText
 }
 
 /** What the cashier types with a tender (API_GUIDE 13m); the server checks it. */
 const FIELDS: Partial<Record<TenderKind, TenderField[]>> = {
-  CARD: [
-    { key: 'reference', label: 'approvalCode' },
-    { key: 'cardLast4', label: 'cardLast4' }
-  ],
   CHEQUE: [
     { key: 'reference', label: 'chequeNumber' },
     { key: 'bank', label: 'bank' }
   ],
   ON_ACCOUNT: [{ key: 'reference', label: 'poNumber' }]
 }
+/**
+ * MOCK, until the payment terminal (Moneris) is wired: nothing is charged, every card is
+ * approved. The server requires these two with a card; the terminal will give them.
+ */
+const MOCK_CARD = { reference: 'MOCK', cardLast4: '0000' }
 /** Tenders the server does not take yet (TENDER_NOT_SUPPORTED). */
 const LATER: TenderKind[] = ['GIFT_CARD', 'STORE_CREDIT']
 
-/** The amount first (all that is due unless typed), then how it is paid. */
+/** How it is paid, then how much in the pad: all that is due unless changed. */
 export function PayPane(): React.JSX.Element {
   const { state, store, drawer, attempt, report, complete, say } = useTill()
   const { t, money } = useFrame()
   const tenders = useTenderTypes()
-  const [typed, setTyped] = useState<string | null>(null)
-  const [tender, setTender] = useState<TenderType | null>(null)
+  const [cursor, setCursor] = useState(0)
+  /** The tender whose amount is asked. */
+  const [asking, setAsking] = useState<TenderType | null>(null)
+  /** The tender that wants more than an amount. */
+  const [detailing, setDetailing] = useState<{ tender: TenderType; amount: string } | null>(null)
   const { checkout } = state
   if (!checkout) return <PaneFrame title={t('payment')}>{null}</PaneFrame>
   const { settled, balance } = checkout
@@ -46,12 +51,9 @@ export function PayPane(): React.JSX.Element {
   const givenBack = toCents(checkout.paid) < 0
   const due = unsigned(balance)
   const cashDue = unsigned(checkout.cashDue)
-  const type = (v: string): void => {
-    if (isAmount(v)) setTyped(v)
-  }
-  /** Untouched, cash is what is due to the nickel. */
-  const amountFor = (kind: TenderKind): string =>
-    (typed === null ? null : toWire(typed)) ?? (kind === 'CASH' ? cashDue : due)
+  /** Cash is due to the nickel. */
+  const dueIn = (kind: TenderKind): string => (kind === 'CASH' ? cashDue : due)
+  const nameOf = (x: TenderType): string => (x.kind === 'CARD' ? t('card') : x.name)
 
   function take(
     to: TenderType,
@@ -61,33 +63,44 @@ export function PayPane(): React.JSX.Element {
   ): void {
     const key = crypto.randomUUID()
     attempt(
-      `${t(refund ? 'refund' : 'payment')} ${money(amount)}: ${to.name}`,
+      `${t(refund ? 'refund' : 'payment')} ${money(amount)}: ${nameOf(to)}`,
       (approval) =>
         store.post('payments', { tenderTypeId: to.id, amount, ...fields }, { approval, key }),
-      () => {
-        setTyped(null)
-        setTender(null)
-      },
+      () => setDetailing(null),
       refused
     )
   }
 
-  if (tender) {
+  function answer(to: TenderType, amount: string): void {
+    setAsking(null)
+    if (FIELDS[to.kind]) setDetailing({ tender: to, amount })
+    else take(to, amount, to.kind === 'CARD' ? MOCK_CARD : {})
+  }
+
+  if (detailing) {
+    const { tender, amount } = detailing
     return (
       <TenderPane
         tender={tender}
-        amount={amountFor(tender.kind)}
-        onOther={() => setTender(null)}
-        onTake={(fields, refused) => take(tender, amountFor(tender.kind), fields, refused)}
+        amount={amount}
+        onOther={() => setDetailing(null)}
+        onTake={(fields, refused) => take(tender, amount, fields, refused)}
       />
     )
   }
-  const offered = (tenders.data ?? []).filter(
-    (x) =>
-      !LATER.includes(x.kind) &&
-      (x.kind !== 'CASH' || drawer.hasCashDrawer) &&
-      (!refund || x.mayRefund)
-  )
+  const offered = (tenders.data ?? [])
+    .filter(
+      (x) =>
+        !LATER.includes(x.kind) &&
+        (x.kind !== 'CASH' || drawer.hasCashDrawer) &&
+        (!refund || x.mayRefund)
+    )
+    // One button for every card, taken as the first card tender: the terminal reads which it is.
+    .filter((x, i, all) => x.kind !== 'CARD' || all.findIndex((y) => y.kind === 'CARD') === i)
+  /** On account is someone's. */
+  const isClosed = (x: TenderType): boolean =>
+    state.busy || (x.kind === 'ON_ACCOUNT' && !state.cart?.customerId)
+  const active = Math.min(cursor, offered.length - 1)
   const cash = offered.find((x) => x.kind === 'CASH')
   const taken = checkout.payments.filter((p) => p.status === 'APPROVED')
   return (
@@ -138,21 +151,19 @@ export function PayPane(): React.JSX.Element {
       {!settled && (
         <>
           <BarInput
-            key={due}
-            select
-            label={t(refund ? 'amountToGiveBack' : 'amountThenTender')}
-            value={typed ?? due}
-            onChange={type}
-            onEnter={() => say(t('chooseTender'))}
+            label={t('chooseTender')}
+            value=""
+            placeholder={t('arrowsEnter')}
+            onChange={() => say(t('tenderFirst'))}
+            onEnter={() => {
+              const at = offered[active]
+              if (at && !isClosed(at)) setAsking(at)
+            }}
+            onMove={(by) => setCursor(Math.max(0, Math.min(active + by, offered.length - 1)))}
           />
-          <Keys
-            value={typed ?? due}
-            fresh={typed === null}
-            onChange={type}
-            side={
-              cash &&
-              !refund &&
-              nextNotes(toCents(cashDue)).map((n) => (
+          {cash && !refund && (
+            <div className={classes.tiles4}>
+              {nextNotes(toCents(cashDue)).map((n) => (
                 <Tile
                   key={n}
                   label={money(fromCents(n))}
@@ -160,19 +171,36 @@ export function PayPane(): React.JSX.Element {
                   disabled={state.busy}
                   onClick={() => take(cash, fromCents(n))}
                 />
-              ))
-            }
-          />
+              ))}
+            </div>
+          )}
           <div className={classes.tiles3}>
-            {offered.map((x) => (
+            {offered.map((x, i) => (
               <Tile
                 key={x.id}
-                label={x.name}
-                disabled={state.busy || (x.kind === 'ON_ACCOUNT' && !state.cart?.customerId)}
-                onClick={() => (FIELDS[x.kind] ? setTender(x) : take(x, amountFor(x.kind)))}
+                label={nameOf(x)}
+                active={i === active}
+                disabled={isClosed(x)}
+                onClick={() => {
+                  setCursor(i)
+                  setAsking(x)
+                }}
               />
             ))}
           </div>
+          {asking && (
+            <NumberPad
+              title={nameOf(asking)}
+              detail={`${t(refund ? 'toGiveBack' : 'leftToPay')} ${money(dueIn(asking.kind))}`}
+              kind="amount"
+              // Under 3 cents left, cash settles it with nothing.
+              positive={toCents(dueIn(asking.kind)) !== 0}
+              value={dueIn(asking.kind)}
+              action={t(FIELDS[asking.kind] ? 'nextOne' : refund ? 'refund' : 'pay')}
+              onDone={(amount) => answer(asking, amount)}
+              onClose={() => setAsking(null)}
+            />
+          )}
         </>
       )}
     </PaneFrame>
@@ -191,7 +219,8 @@ function PaymentRow({
   return (
     <div className={classes.payment}>
       <span>
-        {p.tenderType.name} <span className={classes.dim}>{detail.join(' - ')}</span>
+        {p.tenderType.kind === 'CARD' ? t('card') : p.tenderType.name}{' '}
+        <span className={classes.dim}>{detail.join(' - ')}</span>
       </span>
       <b>{money(p.amount)}</b>
       <button type="button" className={classes.back} onClick={onVoid}>
@@ -244,14 +273,11 @@ function TenderPane({
         <div className={classes.pair}>
           <Big onClick={onOther}>{t('otherTender')}</Big>
           <Big primary disabled={state.busy} onClick={add}>
-            {t(tender.kind === 'CARD' ? 'accept' : 'add')}
+            {t('add')}
           </Big>
         </div>
       }
     >
-      {tender.kind === 'CARD' && (
-        <p className={classes.notice}>{t('keyOnTerminal', { amount: money(amount) })}</p>
-      )}
       <BarInput
         key={asked.key}
         label={t(asked.label)}

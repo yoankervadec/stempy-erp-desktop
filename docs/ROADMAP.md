@@ -13,6 +13,8 @@ full spec in the server's ARCHITECTURE.md when one is picked up, note it in
 | For | Ask |
 |---|---|
 | A new customer | A cashier cannot create a customer: `GET /pos/customers` only finds them. **Ask:** `POST /pos/customers` on a POS token (its own POS permission, or an approval), with the few fields asked at a counter (name, phone, email, language, address), the rest from the store's defaults; the answer a row as the search gives. Say when the phone or email is already someone's, so the cashier picks that one instead of a double. |
+| A customer's profile | The till shows the cart's customer in the cart's place (`CustomerProfile` in `client/src/pos/lists.tsx`), read only: `GET /pos/customers` gives a name, number, phone and city, and nothing on a POS token changes a customer. **Ask:** `GET /pos/customers/{id}` with what a counter asks (name, contact name, phone, email, language, the address) and `version`; `PATCH /pos/customers/{id}` with `version` and the changed fields (its own POS permission, or an approval; the usual `409 VERSION_CONFLICT` and field errors), never the credit limit, terms, tax exemption or notes. Say in `GET` whether this customer may be edited (the store's walk-in may not). |
+| The customer's details on an order | Once an order is taken, correcting its customer's details changes that order only, never the profile (decided 2026-12-24). Today an order keeps a delivery address and a `customerId`, no name, phone or email of its own. **Ask:** a customer order takes a copy of the customer's name, contact, phone, email and address when it completes, answers them, prints them, and lets them (and a delivery's address) be changed on an open order without a change cart, in its history. Say what a changed delivery province does to its taxes. |
 
 ## Next: app foundations
 
@@ -201,9 +203,10 @@ folder goes with the last one.
 - [ ] Price adjustments and past prices.
 - [ ] Payments on a customer's account.
 - [ ] Tax exemption on a cart; the salesperson of a sale.
-- [ ] Customer orders: pickup, delivery, deposits, changes.
+- [ ] Customer orders: pickup, delivery, deposits, changes. The quantity of an order's line never changes
+      (`isQuantityFixed`, `replacesOrderLineId`); its customer's details, on the order only (POS server asks).
 - [ ] Quotes.
-- [ ] A new customer from the till (POS server asks).
+- [ ] A new customer from the till, and editing the cart's customer from their profile (POS server asks).
 - [ ] Gift cards and store credit (the server refuses them today: `TENDER_NOT_SUPPORTED`).
 - [ ] Kiosk mode: its own window, full screen, no menu bar.
 
@@ -214,7 +217,11 @@ folder goes with the last one.
   both OSes; cash drawer kicked through the printer.
 - Customer display: a second window on the second screen.
 - Payment terminal: semi-integrated (the ERP sends the amount, the terminal handles the
-  card; no card data in the app). Pick the processor first, its SDK decides the rest.
+  card; no card data in the app). Moneris (decided 2026-12-24).
+  Until then the till has one "Credit/debit" button, taken as the first enabled card tender,
+  and a mock (`MOCK_CARD` in `client/src/pos/payPanes.tsx`): nothing is charged, and
+  `MOCK` / `0000` are recorded because the server requires `reference` and `cardLast4`
+  with a card. Remove it before a real sale.
 - Later: scale, label printer.
 
 ## Server asks

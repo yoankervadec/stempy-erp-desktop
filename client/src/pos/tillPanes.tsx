@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Reasons, Unreadable } from './cartPanes'
 import { DENOMINATIONS, fromCents, isAmount, NOTES, plain, toCents, toWire } from './cents'
 import { useFrame } from './frameContext'
-import { BarInput, Big, Figure, Foot, Keys, PaneFrame, Tile } from './parts'
+import { NumberButton, NumberField, NumberPad } from './NumberPad'
+import { BarInput, Big, Figure, Foot, PaneFrame, Tile } from './parts'
 import { PrintOutcome } from './payPanes'
 import { matches } from './search'
 import { useReason, useTenderTypes } from './setup'
@@ -225,6 +226,7 @@ function MovePane({ kind }: { kind: MoveKind }): React.JSX.Element {
   const [typed, setTyped] = useState('')
   const [note, setNote] = useState('')
   const [asking, setAsking] = useState<'amount' | 'note'>(noSale ? 'note' : 'amount')
+  const [pad, setPad] = useState(false)
   const [reason, setReason] = useReason(kind)
   // One movement however often it is sent: a retry, or again with an approval.
   const [key] = useState(() => crypto.randomUUID())
@@ -285,7 +287,10 @@ function MovePane({ kind }: { kind: MoveKind }): React.JSX.Element {
             label={t('amount')}
             value={amount ? money(amount) : '-'}
             active={asking === 'amount'}
-            onClick={() => setAsking('amount')}
+            onClick={() => {
+              setAsking('amount')
+              setPad(true)
+            }}
           />
           <Tile
             label={t('note')}
@@ -296,7 +301,20 @@ function MovePane({ kind }: { kind: MoveKind }): React.JSX.Element {
         </div>
       )}
       {hasReason && <Reasons kind={kind} value={reason} onChange={setReason} />}
-      {asking === 'amount' && <Keys value={typed} fresh={false} onChange={type} />}
+      {pad && (
+        <NumberPad
+          title={t('amount')}
+          detail={name}
+          kind="amount"
+          positive
+          value={typed}
+          onDone={(v) => {
+            setTyped(v)
+            setPad(false)
+          }}
+          onClose={() => setPad(false)}
+        />
+      )}
     </PaneFrame>
   )
 }
@@ -385,8 +403,7 @@ export function CountList({ to }: { to: 'open' | 'close' }): React.JSX.Element {
     ...others.map((x) => `t${x.id}`)
   ]
   const [at, setAt] = useState(keys[0] ?? '')
-  /** The next key replaces what the row holds. */
-  const [fresh, setFresh] = useState(true)
+  const [pad, setPad] = useState(false)
   const index = Math.max(0, keys.indexOf(at))
   const key = keys[index] ?? ''
   const pieces = /^\d+$/.test(key)
@@ -396,14 +413,11 @@ export function CountList({ to }: { to: 'open' | 'close' }): React.JSX.Element {
     k === 'cash' ? cashName : (others.find((x) => `t${x.id}` === k)?.name ?? '')
 
   const go = (next: string | undefined): void => {
-    if (!next) return
-    setAt(next)
-    setFresh(true)
+    if (next) setAt(next)
   }
+  const put = (v: string): void => setCount({ whole, values: { ...values, [key]: v } })
   const type = (v: string): void => {
-    if (pieces ? !/^\d{0,4}$/.test(v) : !isAmount(v)) return
-    setFresh(false)
-    setCount({ whole, values: { ...values, [key]: v } })
+    if (pieces ? /^\d{0,4}$/.test(v) : isAmount(v)) put(v)
   }
   const finish = (): void => {
     const cashMissing = drawer.hasCashDrawer && !isCashCounted(count)
@@ -462,7 +476,10 @@ export function CountList({ to }: { to: 'open' | 'close' }): React.JSX.Element {
         columns={['', t('amount')]}
         rows={rows}
         at={key}
-        onTap={go}
+        onTap={(k) => {
+          go(k)
+          setPad(true)
+        }}
         footer={
           <Big primary disabled={closing && !tenders.data} onClick={finish}>
             {!closing
@@ -478,7 +495,9 @@ export function CountList({ to }: { to: 'open' | 'close' }): React.JSX.Element {
             ? t('closeCountHint')
             : t('lastLeft', { amount: money(drawer.lastClosingFloat) })}
         </p>
-        <Keys whole={pieces} value={values[key] ?? ''} fresh={fresh} onChange={type} />
+        {key && (
+          <NumberButton label={label} shown={values[key] || '-'} onClick={() => setPad(true)} />
+        )}
         {drawer.hasCashDrawer && (
           <Big
             onClick={() => {
@@ -490,6 +509,23 @@ export function CountList({ to }: { to: 'open' | 'close' }): React.JSX.Element {
           </Big>
         )}
       </Sheet>
+      {pad && key && (
+        // One row after the other, as with Enter in the bar.
+        <NumberPad
+          key={`${key}-pad`}
+          title={label}
+          kind={pieces ? 'pieces' : 'amount'}
+          blank
+          value={values[key] ?? ''}
+          action={index < keys.length - 1 ? t('nextOne') : undefined}
+          onDone={(v) => {
+            put(v)
+            if (index < keys.length - 1) go(keys[index + 1])
+            else setPad(false)
+          }}
+          onClose={() => setPad(false)}
+        />
+      )}
       {drawer.hasCashDrawer && (
         <Foot name={t('cashCounted')} value={money(fromCents(cash))}>
           {!closing && isCashCounted(count) && difference !== 0 && (
@@ -511,12 +547,9 @@ export function FloatList(): React.JSX.Element | null {
   const [typed, setTyped] = useState(() =>
     plain(fromCents(Math.min(toCents(drawer.session?.openingFloat ?? '0'), cash)))
   )
-  const [fresh, setFresh] = useState(true)
   const left = toWire(typed)
   const type = (v: string): void => {
-    if (!isAmount(v)) return
-    setFresh(false)
-    setTyped(v)
+    if (isAmount(v)) setTyped(v)
   }
   const counted = tenders.filter((x) => x.isCounted)
   return (
@@ -546,11 +579,13 @@ export function FloatList(): React.JSX.Element | null {
           </Big>
         }
       >
-        <div className={classes.due}>
-          <span>{t('floatNext')}</span>
-          <b>{money(left ?? '0')}</b>
-        </div>
-        <Keys value={typed} fresh={fresh} onChange={type} />
+        <NumberField
+          label={t('floatNext')}
+          shown={money(left ?? '0')}
+          kind="amount"
+          value={typed}
+          onDone={setTyped}
+        />
         <p className={classes.notice}>{t('closeFinal')}</p>
       </Sheet>
       <Foot name={t('toSafe')} value={money(fromCents(Math.max(0, cash - toCents(left ?? '0'))))}>

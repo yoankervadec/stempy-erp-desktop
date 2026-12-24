@@ -98,6 +98,8 @@ export interface CartLine {
   discountAmount: string | null
   discountReasonCode: string | null
   approvedByEmployeeId: number | null
+  /** A line of a customer order being changed: its quantity and unit stay (13y). */
+  replacesOrderLineId?: number | null
   lineAmount: string
 }
 

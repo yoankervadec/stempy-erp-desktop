@@ -75,6 +75,13 @@ export function Frame({
   const [footSlot, setFootSlot] = useState<HTMLElement | null>(null)
   const aside = useRef<HTMLElement>(null)
 
+  /** One place to type: the bar takes the focus back whenever nothing else has it. */
+  const focusBar = useCallback((): void => {
+    if (document.activeElement instanceof HTMLInputElement) return
+    const pad = document.querySelector<HTMLInputElement>('[data-pos-pad] input')
+    ;(pad ?? barSlot?.querySelector('input') ?? scanRef?.current)?.focus()
+  }, [barSlot, scanRef])
+
   const frame = useMemo<FrameValue>(() => {
     const tag = locale(language)
     const amount = new Intl.NumberFormat(tag, {
@@ -89,13 +96,14 @@ export function Frame({
       rightSlot,
       footSlot,
       back: onBack,
+      focusBar,
       t,
       money: (d) => amount.format(d as Intl.StringNumericLiteral),
       count: (d) => quantity.format(d as Intl.StringNumericLiteral),
       date: (iso) => formatDate(iso, language),
       time: (iso) => formatInstant(iso, language)
     }
-  }, [barSlot, rightSlot, footSlot, onBack, t, language, currency])
+  }, [barSlot, rightSlot, footSlot, onBack, focusBar, t, language, currency])
   // Under what is over it, a pane keeps what was typed but asks for nothing.
   const under = useMemo(() => ({ ...frame, barSlot: null }), [frame])
 
@@ -105,11 +113,6 @@ export function Frame({
     return () => clearTimeout(timer)
   }, [notice, onNoticeEnd])
 
-  /** One place to type: the bar takes the focus back whenever nothing else has it. */
-  const focusBar = useCallback((): void => {
-    if (document.activeElement instanceof HTMLInputElement) return
-    ;(barSlot?.querySelector('input') ?? scanRef?.current)?.focus()
-  }, [barSlot, scanRef])
   useEffect(focusBar, [focusBar, shown])
   useEffect(() => {
     // After a tap; a button reached and pressed with the keyboard keeps the focus.
@@ -122,7 +125,7 @@ export function Frame({
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey || connection.isLost()) return
-    // A dialog over the till (the printer's test page) has its own keys.
+    // A dialog over the till (a number pad, the printer's test page) has its own keys.
     if (document.querySelector('[role="dialog"]')) return
     if (e.key === 'F9') {
       // The green button, whatever it says now.
