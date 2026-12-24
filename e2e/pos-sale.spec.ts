@@ -19,8 +19,8 @@ import { e2eUser, needsServer, ownProfile, ROOT } from './app'
  * sales' worth of stock, sales and cash entries in the company). As STEMPY_E2E_USER
  * (who must hold every permission) it sets up, and reuses on later runs, at the
  * company's first store: the workstation, the register and the user E2E-POS /
- * E2E_STORE of pos-signin.spec.ts, the user role E2E_TILL (what a store account must
- * read today), the POS roles E2E_CASHIER and E2E_SUPERVISOR, and the employees 9001
+ * E2E_STORE of pos-signin.spec.ts (a store account without any back-office role), the
+ * reason codes E2E_IN and E2E_OUT (to a card tender's account), the POS roles E2E_CASHIER and E2E_SUPERVISOR, and the employees 9001
  * and 9002. It needs another register to take the till's cash account from the first
  * time, and the products PR0001 and PR0002 with a price.
  */
@@ -125,12 +125,20 @@ test.beforeAll(async () => {
     await call(admin, 'POST', `/staff/employees/${String(employee.id)}/pin`, { pin: who.pin })
   }
 
-  const role = await upsert(admin, '/access/roles', 'code', {
-    code: 'E2E_TILL',
-    name: 'E2E till reads',
-    isEnabled: true,
-    permissions: ['masterdata.customer.read', 'posAdmin.tenderType.read', 'pricing.reasonCode.read']
-  })
+  const card = await findOne(admin, '/pos/tender-types', 'kind', 'CARD')
+  for (const [code, kind] of [
+    ['E2E_IN', 'PAID_IN'],
+    ['E2E_OUT', 'PAID_OUT']
+  ]) {
+    const values = { name: code, glAccountId: card?.glAccountId, isEnabled: true }
+    // Its kind is fixed once created.
+    const made = await findOne(admin, '/pricing/reason-codes', 'code', code)
+    await upsert(admin, '/pricing/reason-codes', 'code', {
+      code,
+      ...values,
+      ...(!made && { kind })
+    })
+  }
   const user =
     (await findOne(admin, '/access/users', 'userNo', STORE_USER)) ??
     (await call(admin, 'POST', '/access/users', { userNo: STORE_USER, name: 'E2E store' }))
@@ -139,7 +147,7 @@ test.beforeAll(async () => {
   })
   await call(admin, 'PUT', `/access/members/${String(user.id)}`, {
     isEnabled: true,
-    roles: [role.code]
+    roles: []
   })
   await upsert(admin, '/devices/store-accounts', 'userId', {
     userId: user.id,
@@ -191,9 +199,9 @@ test.beforeAll(async () => {
   expect(paired.response.status).toBe(200)
   await page.evaluate(() => window.stempy.session.logout())
   await page.reload()
+  // A store account on its till: straight to the POS.
   await signInAs(STORE_USER, storePassword)
-  await button('E2E store').click()
-  await page.getByRole('menuitem', { name: 'Point of sale' }).click()
+  await expect(bar('Staff ID')).toBeVisible()
 })
 
 test.afterAll(async () => {
@@ -264,6 +272,46 @@ test('a sale: scans, a code nobody knows, an approved discount, card and cash', 
   await expect(page.getByText('Scan a product to start.')).toBeVisible()
 })
 
+test('products show a price and the stock; customers are found by name or number', async () => {
+  await page.keyboard.press('F1')
+  await page.keyboard.type('PR0001')
+  const row = button(/PR0001/).first()
+  await expect(row).toContainText('$')
+  await expect(row).toContainText(/\d+ [A-Z]+/)
+  await expect(page.getByRole('heading', { name: /^In stock/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  const customer = await findOne(admin, '/masterdata/customers', 'isEnabled', true)
+  const no = String(customer?.customerNo)
+  await page.keyboard.press('F2')
+  await expect(page.getByText('Type 2 characters or more', { exact: false })).toBeVisible()
+  await page.keyboard.type(no)
+  await expect(button(new RegExp(no)).first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(bar('Scan or search')).toBeFocused()
+})
+
+test('a paid out needs a supervisor; its slip and the movement show', async () => {
+  await button('Drawer and reports').click()
+  // The clerk reads the drawer's day, but may not pay in, drop nor read reports.
+  await expect(page.getByText('Opening float')).toBeVisible()
+  for (const name of [/^Paid in$/, /^Cash drop$/, /^X report/])
+    await expect(button(name)).toHaveCount(0)
+  await button(/^Paid out$/).click()
+  await page.keyboard.type('5')
+  await button(/^E2E_OUT$/).click()
+  await page.keyboard.press('Enter')
+  await staff(SUPERVISOR, "Approver's staff ID")
+  await expect(page.getByText('Recorded.', { exact: true })).toBeVisible()
+  await expect(button(/^-\s*Paid out/).first()).toContainText('$5.00')
+  // No printer here: what the slip says.
+  await expect(page.locator('pre')).toContainText('E2E_OUT')
+  await page.keyboard.press('F9')
+  await expect(bar('Scan or search')).toBeFocused()
+})
+
 test('a cart on hold is found again', async () => {
   await scan('PR0001')
   await expect(line('PR0001')).toContainText('$')
@@ -329,6 +377,16 @@ test('a return: one unit a scan, never more than was bought, cash given back', a
 
 test('closing: a blind count, then the report', async () => {
   await button('Drawer and reports').click()
+  await button(/^Paid in$/).click()
+  await page.keyboard.type('5')
+  await button(/^E2E_IN$/).click()
+  await page.keyboard.press('Enter')
+  await expect(button(/^\+\s*Paid in/).first()).toContainText('$5.00')
+  await button(/^X report/).click()
+  await expect(page.locator('pre')).toHaveCount(0)
+  await button('Print').click()
+  await expect(page.locator('pre')).toBeVisible()
+  await page.keyboard.press('Enter')
   await button('Close the till').click()
   await button('Type the cash total instead').click()
   await enter('200')
@@ -341,6 +399,8 @@ test('closing: a blind count, then the report', async () => {
   await page.keyboard.press('F9')
   await expect(page.getByText(/Closing report \(Z\) - E2E-POS-\d+/)).toBeVisible()
   await expect(page.getByText(/^Expected/).first()).toBeVisible()
+  // Printed by itself; no printer here, so as text.
+  await expect(page.locator('pre')).toBeVisible()
   await page.keyboard.press('Enter')
   // The closed till, not the count again.
   await expect(button(/^Open the till/)).toBeVisible()

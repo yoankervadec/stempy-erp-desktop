@@ -64,3 +64,7 @@ export function parseEntry(text: string): { quantity: string; code: string } {
     ? { quantity: toWire(m[1]) ?? '1', code: m[2].trim() }
     : { quantity: '1', code: text.trim() }
 }
+
+/** Whole days from one calendar date (YYYY-MM-DD) to another. */
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)

@@ -53,7 +53,8 @@ async function answered<T>(send: () => Promise<T>, of: (answer: T) => ApiRespons
     const answer = await send()
     const { status } = of(answer)
     if (status !== 0) {
-      if (status >= 200 && status < 300) return answer
+      // 304: only when asked with an ETag (posFresh).
+      if ((status >= 200 && status < 300) || status === 304) return answer
       throw new ApiError(of(answer))
     }
     await connection.lost()
@@ -69,7 +70,20 @@ export async function posCall<T>(request: ApiRequest): Promise<T> {
   return response.body as T
 }
 
-/** The same for a receipt: the main process also hands it to the printer. */
+/** A GET kept with its ETag: null when what is kept is still right. */
+export async function posFresh<T>(
+  path: string,
+  etag: string | null | undefined
+): Promise<{ body: T; etag: string | null } | null> {
+  const headers = etag ? { 'If-None-Match': etag } : undefined
+  const response = await answered(
+    () => window.stempy.api.request({ method: 'GET', path, headers, pos: true }),
+    (r) => r
+  )
+  return response.status === 304 ? null : { body: response.body as T, etag: response.etag }
+}
+
+/** The same for a print route: the main process also hands it to the printer. */
 export function posPrint(request: ApiRequest): Promise<PrintResult> {
   return answered(
     () => window.stempy.printer.print({ ...request, pos: true }),

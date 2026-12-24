@@ -9,6 +9,9 @@ export interface CatalogProduct {
   name: string
   unitCode: string
   salesUnitId: number
+  /** Today's price of one sales unit, before taxes, to show: the cart prices itself. */
+  unitPrice: string | null
+  productCategoryId: number | null
   units: { unitOfMeasureId: number; code: string; isEnabled: boolean }[]
   isEnabled: boolean
   isDeleted: boolean
@@ -22,9 +25,17 @@ interface CatalogBarcode {
   isDeleted: boolean
 }
 
+export interface CatalogCategory {
+  id: number
+  name: string
+  isEnabled: boolean
+  isDeleted: boolean
+}
+
 export interface CatalogPage {
   products: CatalogProduct[]
   barcodes: CatalogBarcode[]
+  categories: CatalogCategory[]
   cursor: string
   complete: boolean
 }
@@ -36,13 +47,15 @@ const fetchPage: Fetch = (cursor) =>
 
 /**
  * The company's catalog in memory. It says what a code is and finds products by
- * their words; never a price, which only the server's cart gives. It is brought up
+ * their words or category; its prices are to show, the cart's are the ones charged. It is brought up
  * to date when the till opens, after a sale and when products are browsed, never
  * on a timer: a call uses the POS session, and an unattended till would never end it.
  */
 export class Catalog {
   private products = new Map<number, CatalogProduct>()
   private barcodes = new Map<number, CatalogBarcode>()
+  private categories = new Map<number, CatalogCategory>()
+  private shown: CatalogCategory[] = []
   private byCode = new Map<string, number>()
   private sorted: { product: CatalogProduct; words: string }[] = []
   private cursor: string | undefined
@@ -73,7 +86,8 @@ export class Catalog {
       // Rows may come twice: the last copy stays. Disabled and deleted ones go.
       for (const p of page.products) this.products.set(p.id, p)
       for (const b of page.barcodes) this.barcodes.set(b.id, b)
-      changed ||= page.products.length + page.barcodes.length > 0
+      for (const c of page.categories) this.categories.set(c.id, c)
+      changed ||= page.products.length + page.barcodes.length + page.categories.length > 0
       this.cursor = page.cursor
       if (page.complete) break
     }
@@ -97,6 +111,10 @@ export class Catalog {
           [product.name, product.productNo, ...(codes.get(product.id) ?? [])].join(' ')
         )
       }))
+    const used = new Set(sold.map((p) => p.productCategoryId))
+    this.shown = [...this.categories.values()]
+      .filter((c) => c.isEnabled && !c.isDeleted && used.has(c.id))
+      .sort((a, b) => a.name.localeCompare(b.name))
     this.version++
     this.listeners.forEach((l) => l())
   }
@@ -111,10 +129,23 @@ export class Catalog {
     return id === undefined ? undefined : this.products.get(id)
   }
 
+  /** The enabled categories that hold something sold. */
+  browse(): CatalogCategory[] {
+    return this.shown
+  }
+
   /** Every word somewhere in its name, number or barcodes. */
-  search(text: string, limit: number): { rows: CatalogProduct[]; total: number } {
+  search(
+    text: string,
+    limit: number,
+    categoryId?: number
+  ): { rows: CatalogProduct[]; total: number } {
     const words = plainText(text).split(/\s+/)
-    const found = this.sorted.filter((x) => words.every((w) => x.words.includes(w)))
+    const found = this.sorted.filter(
+      (x) =>
+        (categoryId === undefined || x.product.productCategoryId === categoryId) &&
+        words.every((w) => x.words.includes(w))
+    )
     return { rows: found.slice(0, limit).map((x) => x.product), total: found.length }
   }
 }

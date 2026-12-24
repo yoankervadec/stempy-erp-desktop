@@ -12,17 +12,7 @@ full spec in the server's ARCHITECTURE.md when one is picked up, note it in
 
 | For | Ask |
 |---|---|
-| What a till needs | The till runs on the store account's back-office permissions plus the cashier's `pos.*`, and must read `/pos/tender-types`, `/pricing/reason-codes` and `/masterdata/customers`. A store account without a role gets `403` on all three: no payment buttons, no reasons, no customers. **Until then**, each store account needs a user role with `posAdmin.tenderType.read`, `pricing.reasonCode.read` and `masterdata.customer.read` (which also opens those lists in the back office to whoever sits at the till). **Ask 1:** one route on a POS token with `pos.sale.make` alone, e.g. `GET /pos/till-setup`: the enabled tender types in button order (`id, code, name, kind, isCounted, mayRefund, sortOrder`), the enabled reason codes with their `kind`, the store's settings a cashier acts on (`returnDays`, `chequeLimit`, `minimumDepositPercent`), the currency's code (the cart has only `currencyId`, so the client assumes CAD), and, for the next slices, the sales staff, the tax exemption types and the sellable locations. With an `ETag`: it is read at every sign-in. **Ask 2:** a customer search on a POS token, e.g. `GET /pos/customers?search=&limit=` (`id, customerNo, name, phone, city`, enabled only), and later a short `POST` for a new one; the cart's `_refs.customerId` filled whatever the account may read. |
-| Approved discount refused on a scan | **Bug.** A cart with a 20 % discount approved by a supervisor: the clerk scans one more item and the whole scan is refused, `422 discountPercent: APPROVAL_REQUIRED` with `value: 20.00`, though `discountPercent` is still `20.000000`. It depends on the cents, so it hits some items and not others (seen with PR0001 at 12.99 on a cart of 468.74). Cause: `CartLimits.documentPercent` recomputes the percentage from the rounded `orderDiscountTotal` and `subtotal`, and `kept` compares the two results exactly: 93.75 / 468.74 is 20.0004 %, the next one a hair more. **Ask:** when the cart's discount is a percentage, compare `discountPercent` before and after as entered; for one in dollars, allow for the rounding (one cent of the amount). A cashier's own limit has the same edge (a 10 % limit and a 10 % discount that rounds to 10.0004 %). A line's `LINE_DISCOUNT` is computed the same way: check it too. |
-| Approval on scans | `POST /pos/carts/{id}/scans` refuses `approval` (`UNKNOWN_FIELD`), but a scan can need one: an item that takes a dollar discount past what was approved, or below cost once the cart's discount is spread on it. The till can only show it as not added. **Ask:** `approval` on scans as on the `PATCH` (13o). |
-| Paid in and paid out | The till must name the GL account (`accountId`), which a cashier does not know and the store account may not read; so the two buttons are not offered yet. Decided: the cashier picks a reason, nothing else. **Ask:** a GL account on the reason code (required for `PAID_OUT` and a new kind `PAID_IN`), used by `POST /pos/drawer/paid-ins` and `/paid-outs` when `accountId` is not sent; `reasonCode` on paid ins too. |
-| Drawer kick and slips | Only a receipt's `escpos` opens the cash drawer. A no sale, a cash drop, a paid in or a paid out is recorded and the drawer stays shut; an X or Z report cannot be printed. **Ask:** `printer` and `escpos` (as a receipt's, 13n) on the answers of `/pos/drawer/no-sales`, `/drops`, `/paid-ins`, `/paid-outs`: the kick, and a slip to sign for the last three; and a print route for the X and Z reports (e.g. `POST /pos/drawer/report/print`, `POST /pos/drawer/sessions/{id}/print`). The client sends them through `printer.print`, `isPrintRequest` in `src/shared/bridge.ts` to be extended. |
-| Product list at the till | `GET /pos/catalog` gives names, units and barcodes only: the product list cannot show a price or stock, and says that the price shows once the item is in the cart. **Ask:** in the catalog, `unitPrice` per sales unit (as the walk-in customer pays it today; a price change moves the product to the next page read) and the product category's `id` and name, to browse by. Stock changes too fast for the cached copy: `POST /pos/availability {productIds}` on a POS token, per product the quantity here, at the other stores and warehouses, and the next receipt expected. Pictures later. |
-| Drawer movements | The current session's movements come only with the X report (`pos.report.read`); without it a cashier sees only the opening float, not even the drop just made. **Ask:** the current session's movements (not the totals, the count stays blind) with `pos.sale.make`. |
-| Small texts | "only -1 of PR0001 available at MTL" once stock is below zero: say none is available. |
-| Store account session on a till | A till signs in as its store account, whose session ends after 8 h idle or 7 days at most (`auth.session.idleTimeout`, `maxLifetime`). Overnight it ends; "Stay signed in" keeps a token that is dead by morning, so the till opens on the sign-in form and asks for the store account's password, which cashiers should not hold. Using the POS token keeps the account session alive only while someone works. **Ask:** a store account's session opened from a paired workstation of its store (a valid `X-Device-Key` at `POST /auth/login`) lasts as long as the pairing: no idle end and a long lifetime (e.g. 90 days), and ends at once when the workstation is unpaired, paired again or disabled, the store account is disabled or the user loses access to the company. The POS session keeps its own 30 min idle timeout. Give the session's real limits in the login and `GET /auth/session` answers (`expiresAt`, `idleTimeoutSeconds` null for none), so the client can say when the store password will next be needed. Alternative, if a longer session is unwanted: `POST /auth/device-login` with the device key alone, opening the session of the store account of the workstation's store (needs one store account per store, or one named on the workstation). Note it in `CLIENT_UPDATES.md`. The client needs no change for the first form: "Stay signed in" already keeps and restores the token. |
-| Who is a store account | The client offers "Point of sale" on any user signed in on a workstation standing in a store; a manager signed in there with their own account gets `403 NOT_A_STORE_ACCOUNT` at the PIN. **Ask:** in the login and `GET /auth/session` answers, per company in `companies[]`, `storeAccount: { siteId }` when the user is an enabled store account there (absent otherwise). The client then shows the entry only to a store account on a workstation of that store, and opens a store account's sign-in on the POS. A hint only: `POST /pos/sign-in` still checks it. Note it in `CLIENT_UPDATES.md`. |
-| Store account title | A store account's record is titled by its id ("Store account 1"): `/meta` gives `storeAccount` `title: "id"`, no `subtitle`. **Ask:** `title: "userId"`, `subtitle: "siteId"`; the client already shows a reference title by its `_refs` title (`STORE_MTL`), no client change. |
+| A new customer | A cashier cannot create a customer: `GET /pos/customers` only finds them. **Ask:** `POST /pos/customers` on a POS token (its own POS permission, or an approval), with the few fields asked at a counter (name, phone, email, language, address), the rest from the store's defaults; the answer a row as the search gives. Say when the phone or email is already someone's, so the cashier picks that one instead of a double. |
 
 ## Next: app foundations
 
@@ -136,7 +126,9 @@ POS sign-in). 2 waits (decided 2026-12-11); 5 to 8 need no server.
 ## To check by hand
 
 - [ ] The till (2026-12-23), beyond `e2e/pos-sale.spec.ts`: a real receipt printer and its
-      drawer kick on a completed sale, a printer that fails (the receipt on screen, "Try
+      drawer kick on a completed sale, a paid in or out, a no sale, the opening and the
+      closing count, the X and Z on paper; the category buttons (the dev data has too few);
+      a scan and a held cart needing an approval (a price dropped since the discount); a printer that fails (the receipt on screen, "Try
       again"); a real scanner in quick bursts; a touch screen; a cheque over the limit and
       a payment on account over the credit limit, each approved; a late return; a
       register without a cash drawer (`POS-01`); two tills on one held cart; on Windows.
@@ -196,8 +188,9 @@ doesn't fit gets an override entry with its reason.
 ## POS
 
 Always online, several stores, macOS and Windows. The till is at `/pos`
-(`client/src/pos/Till.tsx`): open and close with a count, X / Z, cash drop, no sale;
-scan or search, quantity, price, discounts, note, customer; hold and resume, void;
+(`client/src/pos/Till.tsx`): open and close with a count, X / Z on paper, cash drop, paid in and out by reason, no sale
+(slips, the drawer's kick);
+scan or search (price, stock here and elsewhere, categories), quantity, price, discounts, note, customer; hold and resume, void;
 split payments, change, receipt, copy, gift receipt; returns with a receipt; a
 supervisor's approval; connection lost. `client/src/pos/draft/` (route `/pos/draft`, sample data)
 is the agreed layout for what is not built yet; each piece leaves it as it lands, the
@@ -210,8 +203,7 @@ folder goes with the last one.
 - [ ] Tax exemption on a cart; the salesperson of a sale.
 - [ ] Customer orders: pickup, delivery, deposits, changes.
 - [ ] Quotes.
-- [ ] A new customer from the till; stock here and elsewhere (POS server asks).
-- [ ] Paid in and paid out (POS server asks).
+- [ ] A new customer from the till (POS server asks).
 - [ ] Gift cards and store credit (the server refuses them today: `TENDER_NOT_SUPPORTED`).
 - [ ] Kiosk mode: its own window, full screen, no menu bar.
 

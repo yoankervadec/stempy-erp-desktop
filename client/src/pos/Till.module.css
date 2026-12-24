@@ -663,6 +663,12 @@ button.who:hover,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.categories {
+  flex-shrink: 0;
+  max-height: 236px;
+  overflow-y: auto;
+}
+
 .tiles4 {
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
 }

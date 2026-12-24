@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  daysBetween,
   fromCents,
   isAmount,
   isQuantity,
@@ -61,4 +62,9 @@ it('steps a quantity by one, never to nothing', () => {
 it('offers the exact cash, then round notes', () => {
   expect(nextNotes(14520)).toEqual([14520, 15000, 16000, 20000])
   expect(nextNotes(2000)).toEqual([2000, 5000, 10000])
+})
+
+it('counts calendar days, over a clock change too', () => {
+  expect(daysBetween('2026-12-23', '2026-12-25')).toBe(2)
+  expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2)
 })

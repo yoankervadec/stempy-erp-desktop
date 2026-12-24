@@ -59,8 +59,11 @@ function CompanyMenu(): React.JSX.Element | null {
   const current = info.companies.find((c) => c.id === info.companyId)
   // The SYSTEM company is administration, not a working company: named so, and listed apart.
   const name = current?.isSystem ? t('administration') : current?.code
-  const working = info.companies.filter((c) => !c.isSystem)
-  const system = info.companies.find((c) => c.isSystem)
+  // A store account's session on its till works in that company only.
+  const atTill = usePosOffered()
+  const offered = atTill ? info.companies.filter((c) => c === current) : info.companies
+  const working = offered.filter((c) => !c.isSystem)
+  const system = offered.find((c) => c.isSystem)
   const switchTo = async (id: number): Promise<void> => {
     // The open screen showed the other company's records. Kept there (unsaved
     // changes the user chose to keep): no switch.
@@ -134,7 +137,7 @@ function UserMenu({
   onTimeZone: () => void
   /** Null: no workstations in /meta. */
   onThisComputer: (() => void) | null
-  /** Null: this computer is no store workstation. */
+  /** Null: not a store account on a workstation of its store. */
   onPos: (() => void) | null
 }): React.JSX.Element {
   const t = useText()
@@ -529,9 +532,8 @@ function MainShell({ commands }: { commands: CommandStore }): React.JSX.Element 
 
   const notices = useHiddenNotices()
   const openThisComputer = useOpenThisComputer()
-  // The POS opens on a workstation standing in a store; the server checks the rest.
   const openPos = usePosOffered() ? () => void navigate({ to: '/pos' }) : null
-  // A till restarted with its cashier kept opens on the POS, not the home page.
+  // A store account on its till opens on the POS, not the home page.
   useEffect(() => {
     if (windowKind !== 'main') return
     void window.stempy.pos

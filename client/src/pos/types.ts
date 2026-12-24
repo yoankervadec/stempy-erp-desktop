@@ -132,7 +132,6 @@ export interface TenderType {
   kind: TenderKind
   isCounted: boolean
   mayRefund: boolean
-  sortOrder: number
 }
 
 export interface Payment {
@@ -201,7 +200,6 @@ export interface ReceiptDetail {
 }
 
 export interface ReasonCode {
-  id: number
   code: string
   name: string
   kind: string
@@ -212,9 +210,29 @@ export interface CustomerRow {
   customerNo: string
   name: string
   phone: string | null
-  email: string | null
-  addressLine1: string | null
   city: string | null
+}
+
+/** GET /pos/till-setup (13z). */
+export interface TillSetup {
+  currency: { id: number; code: string }
+  tenderTypes: TenderType[]
+  reasonCodes: ReasonCode[]
+}
+
+/** POST /pos/availability (13z), one product: in its stock unit. */
+export interface Availability {
+  productId: number
+  /** At this store. */
+  available: string
+  others: { siteId: number; code: string; name: string; available: string }[]
+  /** Only MANUAL is a date someone was told; the others, how long it takes if ordered today. */
+  nextReceipt: { date: string; source: string; fromSiteCode?: string | null } | null
+}
+
+export interface AvailabilityAnswer {
+  workDate: string
+  data: Availability[]
 }
 
 /** A supervisor's staff ID and PIN, sent again with the request refused (13o). */
@@ -223,7 +241,7 @@ export interface Approval {
   pin: string
 }
 
-/** POST /pos/carts/{id}/receipts, without the bytes (the main process keeps them). */
+/** Any print route's answer, without the bytes; no layout: only the drawer opens. */
 export interface PrintAnswer {
-  layout: { columns: number; plain: string }
+  layout: { columns: number; plain: string } | null
 }

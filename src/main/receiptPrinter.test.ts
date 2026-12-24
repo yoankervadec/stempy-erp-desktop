@@ -4,7 +4,7 @@ import { connect, createServer, type AddressInfo } from 'net'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isPrintRequest } from '../shared/bridge'
+import { isPrintRequest, isStoreTill } from '../shared/bridge'
 import {
   isQueueName,
   parseAddress,
@@ -21,12 +21,16 @@ describe('printJobOf', () => {
       escpos: JOB.toString('base64'),
       printer: { queue: 'EPSON_TM_T88V', address: null }
     })
-    expect(job.bytes.equals(JOB)).toBe(true)
-    expect(job.printer).toEqual({ queue: 'EPSON_TM_T88V', address: null })
+    expect(job?.bytes.equals(JOB)).toBe(true)
+    expect(job?.printer).toEqual({ queue: 'EPSON_TM_T88V', address: null })
   })
 
   it('takes a null printer as none', () => {
-    expect(printJobOf({ escpos: '', printer: null }).printer).toBeNull()
+    expect(printJobOf({ escpos: '', printer: null })?.printer).toBeNull()
+  })
+
+  it('has nothing to send without a slip nor a drawer to open', () => {
+    expect(printJobOf({ escpos: null, printer: { queue: 'Q', address: null } })).toBeNull()
   })
 
   it('refuses an answer without a job, or naming both or neither', () => {
@@ -167,5 +171,26 @@ describe('isPrintRequest', () => {
     expect(isPrintRequest({ ...receipt, pos: false })).toBe(false)
     expect(isPrintRequest({ ...receipt, path: '/pos/carts/42/receipts/x' })).toBe(false)
     expect(isPrintRequest({ ...receipt, path: '/masterdata/products' })).toBe(false)
+    const kick = { method: 'POST', path: '/pos/drawer/close/kick', pos: true } as const
+    expect(isPrintRequest(kick)).toBe(true)
+    expect(isPrintRequest({ ...kick, pos: undefined })).toBe(false)
+    expect(isPrintRequest({ ...kick, method: 'GET' })).toBe(false)
+    const report = { method: 'GET', path: '/pos/drawer/x-report', pos: true } as const
+    expect(isPrintRequest(report)).toBe(true)
+    expect(isPrintRequest({ ...report, method: 'POST' })).toBe(false)
+    expect(isPrintRequest({ ...report, path: '/pos/drawer/movements' })).toBe(false)
+  })
+})
+
+describe('isStoreTill', () => {
+  const company = { id: 2, code: 'LCS', description: null }
+  const store = { companyId: 2, companies: [{ ...company, storeAccount: { siteId: 10 } }] }
+  const at = { id: 7, code: 'POS-01', siteId: 10, isEnabled: true }
+  it('is a store account on an enabled workstation of its store', () => {
+    expect(isStoreTill(store, at)).toBe(true)
+    expect(isStoreTill(store, { ...at, siteId: 11 })).toBe(false)
+    expect(isStoreTill(store, { ...at, isEnabled: false })).toBe(false)
+    expect(isStoreTill(store, null)).toBe(false)
+    expect(isStoreTill({ companyId: 2, companies: [company] }, at)).toBe(false)
   })
 })

@@ -4,19 +4,21 @@ import { Reasons, Unreadable } from './cartPanes'
 import { DENOMINATIONS, fromCents, isAmount, NOTES, plain, toCents, toWire } from './cents'
 import { useFrame } from './frameContext'
 import { BarInput, Big, Figure, Foot, Keys, PaneFrame, Tile } from './parts'
+import { PrintOutcome } from './payPanes'
 import { matches } from './search'
 import { useReason, useTenderTypes } from './setup'
 import { Sheet, type SheetRow } from './Sheet'
 import type { PosText } from './texts'
-import { NO_COUNT, useTill, type CountEntry } from './tillContext'
-import type { Count, Drawer, MoveKind, Movement, Report } from './types'
+import { NO_COUNT, useTill, type CountEntry, type PosPermission } from './tillContext'
+import type { ApiRequest } from '../../../src/shared/bridge'
+import type { Approval, Count, Drawer, MoveKind, Movement, Report } from './types'
 import classes from './Till.module.css'
 import { useTestPrinter } from './useTestPrinter'
 import { once, posCall } from './wire'
 
 /** The till is closed: nothing sells before it is opened. */
 export function ClosedPane(): React.JSX.Element {
-  const { can, open, drawer, signOut, report } = useTill()
+  const { can, open, drawer, signOut, slips, report } = useTill()
   const { t } = useFrame()
   const testPrinter = useTestPrinter()
   const openTill = useOpenTill()
@@ -33,10 +35,10 @@ export function ClosedPane(): React.JSX.Element {
         {can('pos.report.read') && (
           <Big
             onClick={() =>
-              posCall<Report>({ method: 'GET', path: '/pos/drawer/last-report' }).then(
-                (last) => open({ name: 'report', report: last }),
-                report
-              )
+              posCall<Report>({ method: 'GET', path: '/pos/drawer/last-report' }).then((last) => {
+                slips.clear()
+                open({ name: 'report', report: last })
+              }, report)
             }
           >
             {t('lastReport')}
@@ -63,49 +65,60 @@ export function ClosedPane(): React.JSX.Element {
 }
 
 function useOpenTill(): (openingFloat: Count | null) => void {
-  const { setDrawer, setCount, home, say, report } = useTill()
+  const { setDrawer, setCount, home, slips, say, report } = useTill()
   const { t } = useFrame()
   return (openingFloat) => {
-    posCall<Drawer>({
-      method: 'POST',
-      path: '/pos/drawer/open',
-      body: openingFloat ? { openingFloat } : {}
-    }).then((d) => {
-      setDrawer(d)
-      setCount(NO_COUNT)
-      home()
-      // Its warnings are the server's words: a drawer to open by hand.
-      say([t('tillIsOpen'), ...d.warnings.map((w) => w.message)].join(' '))
-    }, report)
+    slips
+      .send<Drawer>({
+        method: 'POST',
+        path: '/pos/drawer/open',
+        body: openingFloat ? { openingFloat } : {}
+      })
+      .then(({ body: d, trouble }) => {
+        setDrawer(d)
+        setCount(NO_COUNT)
+        home()
+        // Its warnings are the server's words: a drawer to open by hand.
+        say([t('tillIsOpen'), ...d.warnings.map((w) => w.message), trouble ?? ''].join(' ').trim())
+      }, report)
   }
 }
 
-/** Paid ins and outs are not offered yet: see the POS server asks, "Paid in and paid out". */
-const MOVES: Record<MoveKind, { name: PosText; sign: 1 | -1 | 0 }> = {
-  DROP: { name: 'drop', sign: -1 },
-  PAID_IN: { name: 'paidIn', sign: 1 },
-  PAID_OUT: { name: 'paidOut', sign: -1 },
-  NO_SALE: { name: 'noSale', sign: 0 }
+const MOVES: Record<
+  MoveKind,
+  {
+    name: PosText
+    sign: 1 | -1 | 0
+    route: string
+    /** Has a reason of its own kind; the server posts to its account. */
+    reason: boolean
+    /** Needed to offer it; without one, a supervisor may approve it. */
+    needs?: PosPermission
+  }
+> = {
+  DROP: { name: 'drop', sign: -1, route: 'drops', reason: false, needs: 'pos.cash.drop' },
+  PAID_IN: { name: 'paidIn', sign: 1, route: 'paid-ins', reason: true, needs: 'pos.cash.paidIn' },
+  PAID_OUT: { name: 'paidOut', sign: -1, route: 'paid-outs', reason: true },
+  NO_SALE: { name: 'noSale', sign: 0, route: 'no-sales', reason: true }
 }
 
 /** The drawer's day on the left; what may be done with it on the right. */
 export function DrawerList({ move }: { move?: MoveKind }): React.JSX.Element | null {
-  const { drawer, state, can, open, home, say, report } = useTill()
+  const { drawer, state, can, open, home, slips, say, report } = useTill()
   const { t, money, time } = useFrame()
   const [text, setText] = useState('')
   const testPrinter = useTestPrinter()
   const mayRead = can('pos.report.read')
-  // The day's movements come with the X report, for whoever may read it.
-  const { data } = useQuery({
-    queryKey: ['pos', 'xReport'],
-    queryFn: () => posCall<Report>({ method: 'GET', path: '/pos/drawer/x-report' }),
-    enabled: mayRead,
+  const { data, error } = useQuery({
+    queryKey: ['pos', 'movements'],
+    queryFn: async () =>
+      (await posCall<{ data: Movement[] }>({ method: 'GET', path: '/pos/drawer/movements' })).data,
     staleTime: 0,
     gcTime: 0
   })
   const { session } = drawer
   if (!session) return null
-  const moves = [...(data?.movements ?? [])].reverse().map((m): SheetRow => {
+  const moves = [...(data ?? [])].reverse().map((m): SheetRow => {
     const { name, sign } = MOVES[m.kind]
     return {
       key: String(m.id),
@@ -142,6 +155,11 @@ export function DrawerList({ move }: { move?: MoveKind }): React.JSX.Element | n
   const close = (): void => {
     if (state.cart?.lines.length) return say(t('finishCartFirst'))
     open({ name: 'count', to: 'close' })
+    if (!drawer.hasCashDrawer) return
+    // Once, here: each kick is in the session's history.
+    slips
+      .send({ method: 'POST', path: '/pos/drawer/close/kick' })
+      .then(({ trouble }) => trouble && say(trouble), report)
   }
   return (
     <>
@@ -162,28 +180,35 @@ export function DrawerList({ move }: { move?: MoveKind }): React.JSX.Element | n
         }
       >
         <div className={classes.tiles2}>
-          {drawer.hasCashDrawer && can('pos.cash.drop') && (
-            <Tile label={t('drop')} onClick={() => open({ name: 'drawer', move: 'DROP' })} />
-          )}
-          {drawer.hasCashDrawer && (
-            // Without the permission it stays: a supervisor may approve it.
-            <Tile label={t('noSale')} onClick={() => open({ name: 'drawer', move: 'NO_SALE' })} />
-          )}
+          {drawer.hasCashDrawer &&
+            (Object.keys(MOVES) as MoveKind[]).map((kind) => {
+              const { name, needs } = MOVES[kind]
+              if (needs && !can(needs)) return null
+              return (
+                <Tile
+                  key={kind}
+                  label={t(name)}
+                  onClick={() => open({ name: 'drawer', move: kind })}
+                />
+              )
+            })}
           {mayRead && (
             <Tile
               label={t('xReport')}
               value={t('soFar')}
               onClick={() =>
-                posCall<Report>({ method: 'GET', path: '/pos/drawer/x-report' }).then(
-                  (x) => open({ name: 'report', report: x }),
-                  report
-                )
+                posCall<Report>({ method: 'GET', path: '/pos/drawer/x-report' }).then((x) => {
+                  slips.clear()
+                  open({ name: 'report', report: x })
+                }, report)
               }
             />
           )}
           <Tile label={t('testPrinter')} onClick={testPrinter.action.onClick} />
           {can('pos.session.close') && <Tile danger label={t('closeTill')} onClick={close} />}
         </div>
+        {error && <Unreadable error={error} />}
+        <PrintOutcome state={slips.state} />
       </Sheet>
       {testPrinter.dialog}
     </>
@@ -192,45 +217,49 @@ export function DrawerList({ move }: { move?: MoveKind }): React.JSX.Element | n
 
 /** One movement: how much or why, and a note. */
 function MovePane({ kind }: { kind: MoveKind }): React.JSX.Element {
-  const { attempt, back, say } = useTill()
+  const { attempt, back, slips, say } = useTill()
   const { t, money } = useFrame()
   const noSale = kind === 'NO_SALE'
+  const { route, reason: hasReason } = MOVES[kind]
   const name = t(MOVES[kind].name)
   const [typed, setTyped] = useState('')
   const [note, setNote] = useState('')
   const [asking, setAsking] = useState<'amount' | 'note'>(noSale ? 'note' : 'amount')
-  const [reason, setReason] = useReason('NO_SALE')
+  const [reason, setReason] = useReason(kind)
   // One movement however often it is sent: a retry, or again with an approval.
   const [key] = useState(() => crypto.randomUUID())
   const [sent, setSent] = useState(false)
   const amount = toWire(typed)
-  const ready = !sent && (noSale ? reason !== null : amount !== null && toCents(amount) > 0)
+  const ready =
+    !sent && (!hasReason || reason !== null) && (noSale || (amount !== null && toCents(amount) > 0))
   const type = (v: string): void => {
     if (isAmount(v)) setTyped(v)
   }
   const go = (): void => {
     if (!ready) return
     const body = {
-      ...(noSale ? { reasonCode: reason } : { amount }),
+      ...(!noSale && { amount }),
+      ...(hasReason && { reasonCode: reason }),
       ...(note.trim() && { note: note.trim() })
     }
     setSent(true)
+    const request = (approval?: Approval): ApiRequest =>
+      once(
+        {
+          method: 'POST',
+          path: `/pos/drawer/${route}`,
+          body: { ...body, ...(approval && { approval }) }
+        },
+        key
+      )
     attempt(
       amount && !noSale ? `${name} ${money(amount)}` : name,
+      // Its slip again: the same movement, never the approver's PIN kept for it.
       (approval) =>
-        posCall<Movement>(
-          once(
-            {
-              method: 'POST',
-              path: `/pos/drawer/${noSale ? 'no-sales' : 'drops'}`,
-              body: { ...body, ...(approval && { approval }) }
-            },
-            key
-          )
-        ).finally(() => setSent(false)),
-      () => {
+        slips.send<Movement>(request(approval), request()).finally(() => setSent(false)),
+      ({ trouble }) => {
         back()
-        say(t('recorded'))
+        say(`${t('recorded')} ${trouble ?? ''}`.trim())
       }
     )
   }
@@ -266,8 +295,8 @@ function MovePane({ kind }: { kind: MoveKind }): React.JSX.Element {
           />
         </div>
       )}
+      {hasReason && <Reasons kind={kind} value={reason} onChange={setReason} />}
       {asking === 'amount' && <Keys value={typed} fresh={false} onChange={type} />}
-      {noSale && <Reasons kind="NO_SALE" value={reason} onChange={setReason} />}
     </PaneFrame>
   )
 }
@@ -292,9 +321,12 @@ function cashCount({ whole, values }: CountEntry): Count {
   }
 }
 
-/** Closes on what was counted, and shows the report the server answers. */
+/** Where a report shown is read again, with its print. */
+const PRINTED = { X: '/pos/drawer/x-report', Z: '/pos/drawer/last-report' }
+
+/** Closes on what was counted, prints the report and shows it. */
 function useCloseTill(): (closingFloat: string | null) => void {
-  const { drawer, count, setCount, setDrawer, store, home, open, say, report } = useTill()
+  const { drawer, count, setCount, setDrawer, store, home, open, slips, say, report } = useTill()
   const { t } = useFrame()
   const tenders = useTenderTypes().data ?? []
   return (closingFloat) => {
@@ -306,24 +338,29 @@ function useCloseTill(): (closingFloat: string | null) => void {
           ? cashCount(count)
           : { amount: toWire(count.values[`t${x.id}`] ?? '') ?? '0' })
       }))
-    posCall<Report>({
-      method: 'POST',
-      path: '/pos/drawer/close',
-      body: { counts, ...(closingFloat !== null && { closingFloat }) }
-    }).then((z) => {
-      setDrawer({
-        ...drawer,
-        session: null,
-        lastClosingFloat: z.closingFloat ?? drawer.lastClosingFloat
-      })
-      setCount(NO_COUNT)
-      // An empty open cart was voided with the closing.
-      store.reload().catch(report)
-      // Alone: leaving the report shows the closed till, not the count again.
-      home()
-      open({ name: 'report', report: z })
-      say(t('tillIsClosed'))
-    }, report)
+    slips
+      .send<Report>(
+        {
+          method: 'POST',
+          path: '/pos/drawer/close',
+          body: { counts, ...(closingFloat !== null && { closingFloat }) }
+        },
+        { method: 'GET', path: PRINTED.Z }
+      )
+      .then(({ body: z }) => {
+        setDrawer({
+          ...drawer,
+          session: null,
+          lastClosingFloat: z.closingFloat ?? drawer.lastClosingFloat
+        })
+        setCount(NO_COUNT)
+        // An empty open cart was voided with the closing.
+        store.reload().catch(report)
+        // Alone: leaving the report shows the closed till, not the count again.
+        home()
+        open({ name: 'report', report: z })
+        say(t('tillIsClosed'))
+      }, report)
   }
 }
 
@@ -526,7 +563,7 @@ export function FloatList(): React.JSX.Element | null {
 
 /** X so far, or Z once closed: expected, counted and the difference, by way to pay. */
 export function ReportList({ report: r }: { report: Report }): React.JSX.Element {
-  const { back } = useTill()
+  const { back, can, slips, report } = useTill()
   const { t, money, time } = useFrame()
   const closed = r.report === 'Z'
   const title = t(closed ? 'zReport' : 'xReport')
@@ -564,6 +601,17 @@ export function ReportList({ report: r }: { report: Report }): React.JSX.Element
           </Big>
         }
       >
+        {can('pos.report.read') && (
+          <Big
+            disabled={slips.state.status === 'printing'}
+            onClick={() =>
+              void slips.send({ method: 'GET', path: PRINTED[r.report] }).catch(report)
+            }
+          >
+            {t('print')}
+          </Big>
+        )}
+        <PrintOutcome state={slips.state} />
         <h3 className={classes.heading}>{t('sales')}</h3>
         <Figure name={t('transactions')} value={String(r.sales.transactions)} />
         <Figure name={t('fromSales')} value={money(r.sales.total)} />

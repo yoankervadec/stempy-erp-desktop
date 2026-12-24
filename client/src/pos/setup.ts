@@ -1,49 +1,54 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { ListResponse } from '../api/types'
-import type { ReasonCode, TenderType } from './types'
-import { posCall } from './wire'
+import type { ReasonCode, TenderType, TillSetup } from './types'
+import { posCall, posFresh } from './wire'
 
-/**
- * What a till needs to draw itself: how it is paid, and why something is done. Read
- * from the back office's own routes, so the store account needs a role that reads
- * them (posAdmin.tenderType.read, pricing.reasonCode.read) until the server gives a
- * till its setup with pos.sale.make alone (POS server ask, "What a till needs").
- */
+/** GET /pos/till-setup (API_GUIDE 13z): all a till needs to draw itself, with pos.sale.make alone. */
 const SETUP = ['pos', 'setup'] as const
-const enabled = { field: 'isEnabled', op: 'equals', value: true }
 
-async function rows<T>(path: string): Promise<T[]> {
-  const page = await posCall<ListResponse<never>>({
-    method: 'QUERY',
-    path,
-    body: { where: enabled, page: { limit: 200 } }
-  })
-  return page.data as unknown as T[]
+interface Kept {
+  setup: TillSetup
+  etag: string | null
 }
 
-/** The enabled tender types, in the order of the payment buttons. */
-export function useTenderTypes(): UseQueryResult<TenderType[]> {
+/** `atSignIn`: the till opening asks again; the server says when nothing changed. */
+function useSetup<T>(select: (kept: Kept) => T, atSignIn = false): UseQueryResult<T> {
+  const queryClient = useQueryClient()
   return useQuery({
-    queryKey: [...SETUP, 'tenderTypes'],
-    queryFn: async () =>
-      (await rows<TenderType>('/pos/tender-types')).sort((a, b) => a.sortOrder - b.sortOrder)
-  })
-}
-
-/** The enabled reasons of one kind (DISCOUNT, VOID...). */
-export function useReasons(kind: string): UseQueryResult<ReasonCode[]> {
-  return useQuery({
-    queryKey: [...SETUP, 'reasonCodes'],
-    queryFn: () => rows<ReasonCode>('/pricing/reason-codes'),
-    select: (all) => all.filter((r) => r.kind === kind)
+    queryKey: SETUP,
+    queryFn: async (): Promise<Kept> => {
+      const kept = queryClient.getQueryData<Kept>(SETUP)
+      const fresh = await posFresh<TillSetup>('/pos/till-setup', kept?.etag)
+      if (fresh) return { setup: fresh.body, etag: fresh.etag }
+      if (!kept) throw new Error('Nothing kept of the till setup')
+      return kept
+    },
+    select,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnMount: atSignIn ? 'always' : true
   })
 }
 
 /** Read with the till: a pane then opens ready, and an Enter typed at once is taken. */
 export function useSetupReady(): void {
-  useTenderTypes()
-  useReasons('')
+  useSetup((k) => k, true)
+}
+
+/** The currency of every cart; the till's own before anyone signed in. */
+export function useCurrency(): string {
+  const { data } = useQuery<Kept>({ queryKey: SETUP, queryFn: skipToken, gcTime: Infinity })
+  return data?.setup.currency.code ?? 'CAD'
+}
+
+/** The enabled tender types, in the order of the payment buttons. */
+export function useTenderTypes(): UseQueryResult<TenderType[]> {
+  return useSetup((k) => k.setup.tenderTypes)
+}
+
+/** The enabled reasons of one kind (DISCOUNT, VOID...). */
+export function useReasons(kind: string): UseQueryResult<ReasonCode[]> {
+  return useSetup((k) => k.setup.reasonCodes.filter((r) => r.kind === kind))
 }
 
 /** The reason chosen, the first one until then. */

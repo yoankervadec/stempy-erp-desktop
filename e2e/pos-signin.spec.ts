@@ -98,12 +98,6 @@ async function signInForm(userNo: string, password: string, stay: boolean): Prom
   await page.locator('h1').first().waitFor()
 }
 
-async function openPos(): Promise<void> {
-  await page.getByRole('button', { name: STORE_USER_NAME, exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Point of sale' }).click()
-  await expect(page.getByRole('heading', { name: 'Point of sale' })).toBeVisible()
-}
-
 const prompt = (): ReturnType<Page['locator']> => page.locator('[data-pos-prompt]')
 const bar = (label: string): ReturnType<Page['locator']> =>
   page.getByRole('textbox', { name: label, exact: true })
@@ -210,7 +204,8 @@ test.afterAll(async () => {
 })
 
 test("a wrong PIN shows the server's message, and the PIN is cleared", async () => {
-  await openPos()
+  // A store account on its till: straight to the POS, not the home page.
+  await expect(page.getByRole('heading', { name: 'Point of sale' })).toBeVisible()
   await signInToPos(EMPLOYEE, '000000')
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(bar('PIN')).toHaveValue('')
@@ -218,6 +213,13 @@ test("a wrong PIN shows the server's message, and the PIN is cleared", async () 
   await page.getByRole('button', { name: 'Staff ID' }).click()
   // The account is still signed in.
   expect(await signedInAs()).toBe(STORE_USER)
+})
+
+test('leaving the POS: the menu offers it again', async () => {
+  await page.getByRole('button', { name: 'Exit' }).click()
+  await page.getByRole('button', { name: STORE_USER_NAME, exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Point of sale' }).click()
+  await expect(bar('Staff ID')).toBeVisible()
 })
 
 test('staff ID and PIN open a POS session: the band shows the cashier', async () => {
@@ -245,7 +247,6 @@ test('with "Stay signed in", a relaunch keeps the cashier and opens on the POS',
   await stop()
   await start()
   expect(await signedInAs()).toBe(STORE_USER)
-  // Straight to the POS, not the home page.
   await expect(page.getByRole('heading', { name: 'Point of sale' })).toBeVisible()
   await expect(band()).toContainText(`${EMPLOYEE_NAME} (${EMPLOYEE})`)
 })
@@ -256,6 +257,11 @@ test('"Switch cashier" ends the POS session and asks again', async () => {
   expect(await page.evaluate(() => window.stempy.pos.get())).toBeNull()
   expect((await keptEntry()).pos).toBeUndefined()
   expect((await keptEntry()).account).toBeDefined()
+  // The first PIN made the account's session the till's: no idle end.
+  const account = await page.evaluate(() =>
+    window.stempy.api.request({ method: 'GET', path: '/auth/session' })
+  )
+  expect(account.body).toMatchObject({ idleTimeoutSeconds: null })
   // A POS call now has no token to go with.
   const answer = await page.evaluate(() =>
     window.stempy.api.request({ method: 'GET', path: '/pos/session', pos: true })

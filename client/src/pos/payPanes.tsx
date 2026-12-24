@@ -7,7 +7,7 @@ import { useFrame } from './frameContext'
 import { BarInput, Big, Choice, Keys, PaneFrame, Tile } from './parts'
 import { useTenderTypes } from './setup'
 import type { PosText } from './texts'
-import { useTill } from './tillContext'
+import { useTill, type PrintState } from './tillContext'
 import type { Cart, Checkout, Payment, TenderKind, TenderType } from './types'
 import classes from './Till.module.css'
 
@@ -323,7 +323,7 @@ export function DonePane({
         <h3 className={classes.heading}>
           {t('receipt')} {no}
         </h3>
-        <PrintOutcome />
+        <PrintOutcome state={print.state} />
         <div className={classes.tiles2}>
           <Tile
             label={t('printAgain')}
@@ -346,11 +346,9 @@ export function DonePane({
   )
 }
 
-/** Where the receipt is; when no paper came out, what it says. */
-export function PrintOutcome(): React.JSX.Element | null {
-  const { print } = useTill()
+/** Where the paper is; when none came out, what it says. */
+export function PrintOutcome({ state }: { state: PrintState }): React.JSX.Element | null {
   const { t } = useFrame()
-  const { state } = print
   switch (state.status) {
     case 'none':
       return null

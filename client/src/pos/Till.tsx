@@ -31,7 +31,7 @@ import { ClosedPane, CountList, DrawerList, FloatList, ReportList } from './till
 import { Totals } from './Totals'
 import type { Approval, Drawer } from './types'
 import classes from './Till.module.css'
-import { usePrinting } from './usePrinting'
+import { usePrinting, useSlips } from './usePrinting'
 import { hasCode, isApproverRefused, messageOf, posCall, wantsApproval } from './wire'
 
 /**
@@ -101,6 +101,7 @@ export function Till({
     [report, t]
   )
   const print = usePrinting(attempt, report)
+  const slips = useSlips(report)
 
   const hasSession = drawer.session !== null
   useEffect(() => {
@@ -123,6 +124,8 @@ export function Till({
       // As the server: a cart with payments does not change until they are voided.
       if (paying && !['pay', 'done'].includes(next.name)) return say(t('voidPaymentsFirst'))
       setNotice(null)
+      // What the last slip said is not about this one.
+      if (next.name === 'drawer') slips.clear()
       setPanes((p) => [...p, next])
     }
     return {
@@ -152,10 +155,12 @@ export function Till({
           return true
         }
         setNotice(null)
-        store
-          .scan(code, quantity, known?.name)
-          .then(() => setCursor(null))
-          .catch(report)
+        attempt(
+          `${t('addToCart')} : ${known?.name ?? code}`,
+          (approval) =>
+            approval ? store.approveScans(approval) : store.scan(code, quantity, known?.name),
+          () => setCursor(null)
+        )
         return true
       },
       lineOf: (id) => state.cart?.lines.find((x) => x.id === id),
@@ -173,6 +178,7 @@ export function Till({
         )
       },
       print,
+      slips,
       count,
       setCount,
       signOut: () => {
@@ -193,6 +199,7 @@ export function Till({
     report,
     attempt,
     print,
+    slips,
     count,
     queryClient,
     onSignOut,

@@ -15,6 +15,7 @@ import shell from '../shell/AppLayout.module.css'
 import { ErrorBoundary } from '../shell/ErrorBoundary'
 import { FrameContext, type FrameValue } from './frameContext'
 import { Big } from './parts'
+import { useCurrency } from './setup'
 import { usePosText } from './texts'
 import classes from './Till.module.css'
 import { connection } from './wire'
@@ -68,6 +69,7 @@ export function Frame({
 }): React.JSX.Element {
   const t = usePosText()
   const language = useLanguage()
+  const currency = useCurrency()
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const [rightSlot, setRightSlot] = useState<HTMLElement | null>(null)
   const [footSlot, setFootSlot] = useState<HTMLElement | null>(null)
@@ -75,11 +77,9 @@ export function Frame({
 
   const frame = useMemo<FrameValue>(() => {
     const tag = locale(language)
-    // The till sells in Canadian dollars only: nickels, and its notes and coins.
-    // The cart names its currency by id alone (POS server ask, "What a till needs").
     const amount = new Intl.NumberFormat(tag, {
       style: 'currency',
-      currency: 'CAD',
+      currency,
       // Nothing paid out is not "-0".
       signDisplay: 'negative'
     })
@@ -95,7 +95,7 @@ export function Frame({
       date: (iso) => formatDate(iso, language),
       time: (iso) => formatInstant(iso, language)
     }
-  }, [barSlot, rightSlot, footSlot, onBack, t, language])
+  }, [barSlot, rightSlot, footSlot, onBack, t, language, currency])
   // Under what is over it, a pane keeps what was typed but asks for nothing.
   const under = useMemo(() => ({ ...frame, barSlot: null }), [frame])
 
