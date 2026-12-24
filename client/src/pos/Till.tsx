@@ -197,15 +197,20 @@ export function Till({
         setAsking(id)
       },
       complete: () => {
-        attempt(
-          t('complete'),
-          () => store.post('complete', {}, { versioned: true, key: crypto.randomUUID() }),
+        // Not an `attempt`: completing takes no approval, the payments before it do.
+        store.post('complete', {}, { versioned: true, key: crypto.randomUUID() }).then(
           ({ cart: sold, checkout: paid }) => {
             setPanes([{ name: 'done', cart: sold, checkout: paid }])
             setCursor(null)
             print.original(sold.id)
             // What the next customer may buy, brought up to date between two of them.
             catalog.sync().catch(report)
+          },
+          (error: unknown) => {
+            // The customer's balance moved since the payment (API_GUIDE 13s).
+            if (hasCode(error, 'NO_CREDIT_ACCOUNT', 'CREDIT_LIMIT_EXCEEDED'))
+              say(`${messageOf(error)} ${t('retakeOnAccount')}`)
+            else report(error)
           }
         )
       },
