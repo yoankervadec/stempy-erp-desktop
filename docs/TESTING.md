@@ -79,8 +79,8 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
 - `launch()` (`e2e/app.ts`) starts the app in a profile of its own (`ownProfile`), removed
   when it closes: this computer's session and pairing are left alone. The user's
   preferences are on the server, so those still are the test user's own.
-  `connect`, `staysignedin` and `pos-signin` start the app themselves, in the computer's
-  own profile. Leave the test windows open: closing one fails its test ("browser has
+  `connect` and `staysignedin` start the app themselves, in the computer's own profile.
+  Leave the test windows open: closing one fails its test ("browser has
   been closed").
 - They launch the built app and sign in against the server the build points at
   (`MAIN_VITE_SERVER_URL` in `.env`). Without credentials, or with the server
