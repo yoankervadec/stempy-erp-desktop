@@ -14,6 +14,7 @@ const TEXTS = {
   addToCart: { fr: 'Ajouter au panier', en: 'Add to the cart' },
   added: { fr: '{quantity} x {name}', en: '{quantity} x {name}' },
   againstLast: { fr: 'Contre la dernière fermeture', en: 'Against the last closing' },
+  allCategories: { fr: 'Toutes', en: 'All' },
   amount: { fr: 'Montant', en: 'Amount' },
   amountThenTender: { fr: 'Montant, puis le mode', en: 'Amount, then how it is paid' },
   amountToGiveBack: { fr: 'Montant à rembourser', en: 'Amount to give back' },
@@ -72,6 +73,10 @@ const TEXTS = {
   counted: { fr: 'Compté', en: 'Counted' },
   customer: { fr: 'Client', en: 'Customer' },
   customers: { fr: 'Clients', en: 'Customers' },
+  customerSearchHint: {
+    fr: 'Tapez au moins 2 caractères du nom, du téléphone ou du numéro.',
+    en: 'Type 2 characters or more of the name, phone or number.'
+  },
   customerSearch: { fr: 'Nom, téléphone ou numéro', en: 'Name, phone or number' },
   city: { fr: 'Ville', en: 'City' },
   date: { fr: 'Date', en: 'Date' },
@@ -80,6 +85,10 @@ const TEXTS = {
   done: { fr: 'Terminé', en: 'Done' },
   drawerAndReports: { fr: 'Tiroir et rapports', en: 'Drawer and reports' },
   drawerToday: { fr: "Tiroir aujourd'hui", en: 'Drawer today' },
+  drawerStuck: {
+    fr: "Le tiroir ne s'est pas ouvert : {error}",
+    en: 'The drawer did not open: {error}'
+  },
   drop: { fr: 'Dépôt au coffre', en: 'Cash drop' },
   emptyCart: { fr: 'Balayez un produit pour commencer.', en: 'Scan a product to start.' },
   enterToGoOn: { fr: 'Entrée pour continuer', en: 'Enter to go on' },
@@ -99,6 +108,7 @@ const TEXTS = {
   giftReceipt: { fr: 'Reçu-cadeau', en: 'Gift receipt' },
   held: { fr: 'En attente', en: 'Held' },
   hold: { fr: 'En attente', en: 'Hold' },
+  inStock: { fr: 'En stock', en: 'In stock' },
   inDrawer: { fr: 'Dans le tiroir', en: 'In the drawer' },
   items: { fr: 'Lignes', en: 'Lines' },
   keyOnTerminal: {
@@ -125,6 +135,11 @@ const TEXTS = {
     en: 'Nothing is lost: the last action goes on by itself, once only.'
   },
   newUnitPrice: { fr: 'Nouveau prix unitaire', en: 'New unit price' },
+  nextReceipt: { fr: 'Prochain arrivage', en: 'Next receipt' },
+  nextReceiptDays: {
+    fr: "{days} jour(s) si commandé aujourd'hui",
+    en: '{days} day(s) if ordered today'
+  },
   next: { fr: 'Suivant : NIP', en: 'Next: PIN' },
   nextCustomer: { fr: 'Client suivant', en: 'Next customer' },
   nextFloat: { fr: 'Suivant : le fonds', en: 'Next: the float' },
@@ -173,8 +188,8 @@ const TEXTS = {
   printAgain: { fr: 'Imprimer une copie', en: 'Print a copy' },
   printFailed: { fr: "L'impression a échoué : {error}", en: 'Printing failed: {error}' },
   printNone: {
-    fr: "Ce poste n'a pas d'imprimante. Voici le reçu.",
-    en: 'This workstation has no printer. Here is the receipt.'
+    fr: "Ce poste n'a pas d'imprimante. Voici le texte.",
+    en: 'This workstation has no printer. Here is the text.'
   },
   printRetry: { fr: 'Réessayer', en: 'Try again' },
   printSent: { fr: 'Envoyé à {printer}.', en: 'Sent to {printer}.' },
@@ -184,10 +199,6 @@ const TEXTS = {
   productsShown: {
     fr: '{shown} sur {total} : précisez la recherche.',
     en: '{shown} of {total}: search for more.'
-  },
-  priceInCart: {
-    fr: "Le prix s'affiche une fois l'article au panier.",
-    en: 'The price shows once the item is in the cart.'
   },
   quantity: { fr: 'Quantité', en: 'Quantity' },
   reason: { fr: 'Motif', en: 'Reason' },
@@ -209,10 +220,6 @@ const TEXTS = {
   },
   returnTile: { fr: 'Retour', en: 'Return' },
   returnsTotal: { fr: 'Retours', en: 'Returns' },
-  roleNoReads: {
-    fr: "Le compte du magasin n'a pas accès à ces données. Un administrateur doit lui donner un rôle qui les lit.",
-    en: 'The store account may not read these. An administrator has to give it a role that does.'
-  },
   saleComplete: { fr: 'Vente terminée', en: 'Sale complete' },
   sales: { fr: 'Ventes', en: 'Sales' },
   scan: { fr: 'Balayer ou chercher', en: 'Scan or search' },

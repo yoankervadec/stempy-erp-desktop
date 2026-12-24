@@ -1,16 +1,23 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
-import type { ListResponse } from '../api/types'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Unreadable } from './cartPanes'
 import type { CatalogProduct } from './catalog'
-import { parseEntry, plain, scaled, unscaled } from './cents'
+import { daysBetween, parseEntry, plain, scaled, unscaled } from './cents'
 import { useFrame } from './frameContext'
 import { BarInput, Big, Choice, Figure, Tag, Tile } from './parts'
 import { PrintOutcome } from './payPanes'
 import { matches } from './search'
 import { Sheet, type SheetRow } from './Sheet'
 import { useTill, type ListPane } from './tillContext'
-import type { CustomerRow, ReceiptDetail, ReceiptLine, ReceiptRow, SuspendedCart } from './types'
+import type {
+  Availability,
+  AvailabilityAnswer,
+  CustomerRow,
+  ReceiptDetail,
+  ReceiptLine,
+  ReceiptRow,
+  SuspendedCart
+} from './types'
 import classes from './Till.module.css'
 import { posCall } from './wire'
 
@@ -41,6 +48,7 @@ function ListView<T>({
   marked,
   onTap,
   loading,
+  nothing,
   children,
   footer
 }: {
@@ -59,6 +67,8 @@ function ListView<T>({
   marked?: (row: T) => string
   onTap?: (row: T) => void
   loading?: boolean
+  /** Said when there are no rows, instead of that nothing matches. */
+  nothing?: string
   /** The right side, for the row chosen. */
   children: (row: T | undefined) => ReactNode
   footer: (row: T | undefined) => ReactNode
@@ -85,7 +95,7 @@ function ListView<T>({
         heading={heading ?? title}
         columns={columns}
         at={current && keyOf(current)}
-        empty={loading ? '...' : undefined}
+        empty={loading ? '...' : nothing}
         rows={rows.map((r) => {
           const row = draw(r)
           const key = keyOf(r)
@@ -106,6 +116,43 @@ function ListView<T>({
   )
 }
 
+/** What was typed, once the typing pauses. */
+function useSettled(text: string): string {
+  const [settled, setSettled] = useState(text)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text.trim()), SEARCH_PAUSE)
+    return () => clearTimeout(timer)
+  }, [text])
+  return settled
+}
+
+/**
+ * What the rows on screen have in stock, asked once the list settles: the catalog has
+ * no stock, which changes too fast to be kept.
+ */
+function useAvailability(products: CatalogProduct[]): {
+  of: (id: number) => Availability | undefined
+  workDate: string
+  error: unknown
+} {
+  const ids = useSettled(products.map((p) => p.id).join(','))
+  const { data, error } = useQuery({
+    queryKey: ['pos', 'availability', ids],
+    queryFn: () =>
+      posCall<AvailabilityAnswer>({
+        method: 'POST',
+        path: '/pos/availability',
+        body: { productIds: ids.split(',').map(Number) }
+      }),
+    enabled: ids !== '',
+    staleTime: 0,
+    gcTime: 0,
+    placeholderData: keepPreviousData
+  })
+  const byId = useMemo(() => new Map(data?.data.map((a) => [a.productId, a])), [data])
+  return { of: (id) => byId.get(id), workDate: data?.workDate ?? '', error }
+}
+
 /** Browsing the catalog kept here: tapping chooses, the green button adds. */
 export function ProductList({
   pane
@@ -113,16 +160,21 @@ export function ProductList({
   pane: Extract<ListPane, { name: 'products' }>
 }): React.JSX.Element {
   const { catalog, state, home, report, resolve, say } = useTill()
-  const { t, count } = useFrame()
+  const { t, count, money } = useFrame()
   const [text, setText] = useState(pane.text ?? '')
+  const [category, setCategory] = useState<number>()
   const { quantity, code } = parseEntry(text)
-  const { rows, total } = catalog.search(code, SHOWN)
+  const { rows, total } = catalog.search(code, SHOWN, category)
+  const stock = useAvailability(rows)
+  const categories = catalog.browse()
   useEffect(() => {
     catalog.sync().catch(report)
   }, [catalog, report])
 
   const inCart = (p: CatalogProduct): number =>
     (state.cart?.lines ?? []).filter((x) => x.productId === p.id && x.lineKind === 'SALE').length
+  const salesUnit = (p: CatalogProduct): string =>
+    p.units.find((u) => u.unitOfMeasureId === p.salesUnitId)?.code ?? p.unitCode
 
   /** Typed over the cart: back to it. Browsing: the list stays for the next one. */
   function take(p: CatalogProduct): void {
@@ -145,22 +197,27 @@ export function ProductList({
     <ListView
       title={t('products')}
       heading={total > rows.length ? t('productsShown', { shown: rows.length, total }) : undefined}
-      columns={['', t('unit')]}
+      columns={[t('inStock'), t('price')]}
       ask={t('productSearch')}
       text={text}
       onText={(v) => (pane.typed && !v ? home() : setText(v))}
       rows={rows}
       keyOf={(p) => String(p.id)}
-      draw={(p) => ({
-        title: p.name,
-        detail: (
-          <>
-            <span>{p.productNo}</span>
-            {inCart(p) > 0 && <Tag strong>{t('cart')}</Tag>}
-          </>
-        ),
-        end: p.units.find((u) => u.unitOfMeasureId === p.salesUnitId)?.code ?? p.unitCode
-      })}
+      draw={(p) => {
+        const here = stock.of(p.id)?.available
+        return {
+          title: p.name,
+          detail: (
+            <>
+              <span>{p.productNo}</span>
+              {inCart(p) > 0 && <Tag strong>{t('cart')}</Tag>}
+            </>
+          ),
+          mid: here !== undefined && `${count(here)} ${p.unitCode}`,
+          warn: here !== undefined && scaled(here, 4) <= 0,
+          end: p.unitPrice !== null && money(p.unitPrice)
+        }
+      }}
       onEnter={enter}
       footer={(p) => (
         <Big primary disabled={!p} onClick={() => p && take(p)}>
@@ -169,48 +226,100 @@ export function ProductList({
         </Big>
       )}
     >
-      {(p) =>
-        p && (
-          <>
-            <h3 className={classes.heading}>{p.productNo}</h3>
-            <p className={classes.notice}>{p.name}</p>
-            <p className={classes.dim}>{t('priceInCart')}</p>
-          </>
-        )
-      }
+      {(p) => (
+        <>
+          {categories.length > 1 && (
+            <div className={`${classes.tiles3} ${classes.categories}`}>
+              <Tile
+                label={t('allCategories')}
+                active={category === undefined}
+                onClick={() => setCategory(undefined)}
+              />
+              {categories.map((c) => (
+                <Tile
+                  key={c.id}
+                  label={c.name}
+                  active={category === c.id}
+                  onClick={() => setCategory(c.id)}
+                />
+              ))}
+            </div>
+          )}
+          {p && (
+            <>
+              <h3 className={classes.heading}>{p.productNo}</h3>
+              <p className={classes.notice}>{p.name}</p>
+              {p.unitPrice !== null && (
+                <Figure name={`${t('unitPrice')} (${salesUnit(p)})`} value={money(p.unitPrice)} />
+              )}
+              {stock.error != null && <Unreadable error={stock.error} />}
+              <Stock product={p} stock={stock.of(p.id)} workDate={stock.workDate} />
+            </>
+          )}
+        </>
+      )}
     </ListView>
   )
 }
 
-/** What was typed, once the typing pauses. */
-function useSettled(text: string): string {
-  const [settled, setSettled] = useState(text)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(text.trim()), SEARCH_PAUSE)
-    return () => clearTimeout(timer)
-  }, [text])
-  return settled
+/** Here, at every other site, and when more is expected. */
+function Stock({
+  product,
+  stock,
+  workDate
+}: {
+  product: CatalogProduct
+  stock: Availability | undefined
+  workDate: string
+}): React.JSX.Element | null {
+  const { info } = useTill()
+  const { t, count, date } = useFrame()
+  // A service has none.
+  if (!stock) return null
+  const next = stock.nextReceipt
+  return (
+    <>
+      <h3 className={classes.heading}>
+        {t('inStock')} ({product.unitCode})
+      </h3>
+      <Figure name={info.store.name} value={count(stock.available)} />
+      {stock.others.map((s) => (
+        <Figure key={s.siteId} name={s.name} value={count(s.available)} />
+      ))}
+      {next && (
+        <Figure
+          name={t('nextReceipt')}
+          value={
+            next.source === 'MANUAL'
+              ? date(next.date)
+              : t('nextReceiptDays', { days: daysBetween(workDate, next.date) })
+          }
+        />
+      )}
+    </>
+  )
 }
+
+/** The server's own limit. */
+const MIN_CUSTOMER_SEARCH = 2
 
 export function CustomerList(): React.JSX.Element {
   const { state, store, home, report } = useTill()
   const { t } = useFrame()
   const [text, setText] = useState('')
   const search = useSettled(text)
+  const tooShort = text.trim().length < MIN_CUSTOMER_SEARCH
   const { data, error, isFetching } = useQuery({
     queryKey: ['pos', 'customers', search],
     queryFn: async () =>
       (
-        await posCall<ListResponse<never>>({
-          method: 'QUERY',
-          path: '/masterdata/customers',
-          body: {
-            where: { field: 'isEnabled', op: 'equals', value: true },
-            ...(search && { search }),
-            page: { limit: 50 }
-          }
+        await posCall<{ data: CustomerRow[] }>({
+          method: 'GET',
+          path: '/pos/customers',
+          query: { search, limit: 50 }
         })
-      ).data as unknown as CustomerRow[],
+      ).data,
+    enabled: search.length >= MIN_CUSTOMER_SEARCH,
     staleTime: 0,
     placeholderData: keepPreviousData
   })
@@ -218,7 +327,7 @@ export function CustomerList(): React.JSX.Element {
     store.patch({ customerId }).then(home, report)
   }
   // Enter right after typing: what it would choose is not what was typed yet.
-  const stale = isFetching || search !== text.trim()
+  const stale = tooShort || isFetching || search !== text.trim()
   return (
     <ListView
       title={t('customers')}
@@ -226,20 +335,11 @@ export function CustomerList(): React.JSX.Element {
       ask={t('customerSearch')}
       text={text}
       onText={setText}
-      rows={data ?? []}
-      loading={isFetching}
+      rows={tooShort ? [] : (data ?? [])}
+      loading={!tooShort && stale}
+      nothing={tooShort ? t('customerSearchHint') : undefined}
       keyOf={(c) => String(c.id)}
-      draw={(c) => ({
-        title: c.name,
-        detail: (
-          <>
-            <span>{c.customerNo}</span>
-            <span>{c.addressLine1 ?? c.email}</span>
-          </>
-        ),
-        mid: c.phone,
-        end: c.city
-      })}
+      draw={(c) => ({ title: c.name, detail: c.customerNo, mid: c.phone, end: c.city })}
       onEnter={(c) => c && !stale && choose(c.id)}
       footer={(c) => (
         <Big primary disabled={!c || stale} onClick={() => c && choose(c.id)}>
@@ -285,7 +385,7 @@ export function FindList({
 }
 
 function HeldList({ kinds }: { kinds: ReactNode }): React.JSX.Element {
-  const { state, store, home, report, say } = useTill()
+  const { state, store, home, attempt, say } = useTill()
   const { t, money, time } = useFrame()
   const [text, setText] = useState('')
   const { data, error, isFetching } = useQuery({
@@ -302,7 +402,11 @@ function HeldList({ kinds }: { kinds: ReactNode }): React.JSX.Element {
   const resume = (c: SuspendedCart | undefined): void => {
     if (!c) return
     if (state.cart?.lines.length) return say(t('finishCartFirst'))
-    store.resume(c.id).then(home, report)
+    attempt(
+      `${t('resume')} : ${c.customer?.name ?? t('walkIn')}, ${money(c.total)}`,
+      (approval) => store.resume(c.id, approval),
+      home
+    )
   }
   return (
     <ListView
@@ -407,7 +511,7 @@ function ReceiptsList({ kinds, first }: { kinds: ReactNode; first: string }): Re
             disabled={!r || print.state.status === 'printing'}
             onClick={() => r && print.copy(r.id, r.receiptNo)}
           />
-          <PrintOutcome />
+          <PrintOutcome state={print.state} />
         </>
       )}
     </ListView>

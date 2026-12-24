@@ -128,6 +128,30 @@ describe('CartStore', () => {
     expect(store.getState()).toMatchObject({ cart: null, rejected: [] })
   })
 
+  it('adds what an approval allows, the scans refused for want of one', async () => {
+    const s = server()
+    const store = new CartStore(s.send)
+    const loaded = store.reload()
+    await s.next(answer(0))
+    await loaded
+    const scan = store.scan('A', '1')
+    const refused = expect(scan).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    await s.next(refusal(422, 'APPROVAL_REQUIRED'))
+    await refused
+    expect(store.getState().rejected).toMatchObject([{ code: 'A', approvable: true }])
+    // A wrong PIN: it stays, to ask again.
+    const approval = { employeeNo: '9', pin: '1' }
+    const wrong = expect(store.approveScans(approval)).rejects.toMatchObject({ status: 422 })
+    await s.next(refusal(422, 'INVALID_APPROVAL'))
+    await wrong
+    expect(store.getState().rejected).toHaveLength(1)
+    const approved = store.approveScans(approval)
+    await s.next(answer(1))
+    await approved
+    expect(body(s.asked.at(-1))).toEqual({ scans: [{ code: 'A', quantity: '1' }], approval })
+    expect(store.getState().rejected).toEqual([])
+  })
+
   it('has no cart when the register has none open', async () => {
     const s = server()
     const store = new CartStore(s.send)

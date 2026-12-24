@@ -111,13 +111,16 @@ export interface CompanySummary {
    * older server. CLIENT_UPDATES 2026-12-10.
    */
   isSystem?: boolean
+  /** The user is an enabled store account there, of that store (absent otherwise). */
+  storeAccount?: { siteId: Id }
 }
 
 export interface LoginResponse {
   /** Shown only here. Send as "Authorization: Bearer <token>". */
   token: string
   expiresAt: Instant
-  idleTimeoutSeconds: number
+  /** Null: a store account's session on its till, which never idles out. */
+  idleTimeoutSeconds: number | null
   user: {
     id: Id
     userNo: string

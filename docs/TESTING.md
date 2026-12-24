@@ -49,8 +49,8 @@ Paths are under `client/src/` unless they start with `src/main/`.
 | `src/main/machineFile.test.ts` | `machine.json`: a version 1 file read as version 2 without loss, a newer version's keys kept, device keys found only for their server and company, unreadable ones dropped |
 | `src/main/sessionFile.test.ts` | `session.json`: a token kept per server, the POS token only beside the account's and dropped with it, a later version's keys kept, unreadable ones left out |
 | `src/main/posSession.test.ts` | the token a request goes with (`pos: true`: the POS session's, with its company and `X-Device-Key`, never the account's), what a 401 ends (a POS request: the POS session only), the sign-in's `INVALID_CREDENTIALS`, the POS session the renderer sees (no token), when the idle check runs, which writes read this computer's workstation again |
-| `client/src/pos/cartStore.test.ts` | the till's cart: writes one at a time, each on the last version, scans sent together, refused ones kept in sight, a cart that moved read again |
-| `client/src/pos/catalog.test.ts` | the catalog kept at the till: pages then changes, search by words, by code or barcode, a disabled product no longer sold |
+| `client/src/pos/cartStore.test.ts` | the till's cart: writes one at a time, each on the last version, scans sent together, refused ones kept in sight and sent again with an approval, a cart that moved read again |
+| `client/src/pos/catalog.test.ts` | the catalog kept at the till: pages then changes, search by words, by category, by code or barcode, a disabled product no longer sold |
 | `client/src/pos/cents.test.ts` | amounts and quantities as typed, the next round notes, `3*code` |
 | `src/main/http.test.ts` | `X-Device-Key`: sent only with its company, never set by the renderer |
 
@@ -237,7 +237,7 @@ Without the variable these skip, or run only their read-only part.
   the employee `E2E-C1` with a PIN, the user `E2E_STORE` (a new random password each
   run) and its store account, and the workstation `E2E-POS`, which it pairs this
   computer to as the test user. Then, signed in as `E2E_STORE` with "Stay signed in":
-  a wrong PIN (the server's message, the PIN cleared), the band after a sign-in, the
+  straight to the POS, a wrong PIN (the server's message, the PIN cleared), the band after a sign-in, the
   POS token kept as ciphertext, diagnostics naming the cashier, a relaunch keeping the
   cashier and opening on the POS, "Switch cashier", and the employee disabled (the next POS call brings the
   prompt back, the account stays signed in). It leaves the row unpaired, the PIN
@@ -247,11 +247,12 @@ Without the variable these skip, or run only their read-only part.
   return and a closed till session each run. It needs what `pos-signin` needs, plus the
   products `PR0001` and `PR0002` with a price, the reasons and tenders of the dev seed and,
   the first time, another register (its cash account is reused). It sets up the register
-  `E2E-POS`, the user role `E2E_TILL` (what a store account must read today), the POS role
+  `E2E-POS`, the reasons `E2E_IN` and `E2E_OUT`, the POS role
   `E2E_SUPERVISOR` and the employees `9001` and `9002`. Then a day at the till: open on
   a count, scans, an unknown code, a discount approved by the supervisor, card and cash,
-  the receipt, hold and resume, an answer lost on the network (the scan counted once), a
-  return of one unit, the blind count and the closing report. A run that fails leaves the
+  the receipt, the product list's price and stock, a customer search, a paid out approved
+  and a paid in (their slips), hold and resume, an answer lost on the network (the scan counted once), a
+  return of one unit, the X report, the blind count and the closing report. A run that fails leaves the
   till open; the next one picks it up and voids its cart.
 - Both POS specs run in a profile of their own (`ownProfile` in `e2e/app.ts`): a computer
   is paired to one workstation per company, so pairing it to `E2E-POS` would unpair the

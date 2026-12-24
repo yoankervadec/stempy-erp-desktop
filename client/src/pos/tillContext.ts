@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { PosSessionInfo } from '../../../src/shared/bridge'
+import type { ApiRequest, PosSessionInfo } from '../../../src/shared/bridge'
 import type { CartState, CartStore } from './cartStore'
 import type { Catalog } from './catalog'
 import type { Approval, Cart, CartLine, Checkout, Drawer, MoveKind, Report } from './types'
@@ -40,7 +40,12 @@ export const isForClosed = (pane: Pane | ListPane): boolean =>
 
 /** POS permissions the till looks at to show a button; the server checks them all again. */
 export type PosPermission =
-  'pos.session.open' | 'pos.session.close' | 'pos.report.read' | 'pos.cash.drop' | 'pos.return.make'
+  | 'pos.session.open'
+  | 'pos.session.close'
+  | 'pos.report.read'
+  | 'pos.cash.drop'
+  | 'pos.cash.paidIn'
+  | 'pos.return.make'
 
 /** Something a supervisor is asked for: the request refused, to send again. */
 export interface ApprovalRequest {
@@ -88,17 +93,19 @@ export interface Till {
   complete: () => void
   /** The receipt of the sale just completed, or a copy of an older one. */
   print: Printing
+  /** The drawer's kick, its slips and the reports on paper. */
+  slips: Slips
   count: CountEntry
   setCount: (count: CountEntry) => void
   signOut: () => void
 }
 
-/** What became of a receipt sent to the printer. */
+/** What became of a receipt or a slip sent to the printer. */
 export type PrintState =
   | { status: 'none' }
   | { status: 'printing' }
   | { status: 'printed'; printer: string }
-  /** `error` null: the workstation has no printer. `plain`: the receipt as text. */
+  /** `error` null: the workstation has no printer. `plain`: the paper as text. */
   | { status: 'failed'; error: string | null; plain: string; again: () => void }
 
 export interface Printing {
@@ -107,6 +114,19 @@ export interface Printing {
   original: (cartId: number) => void
   /** A copy: a supervisor may have to agree. `gift`: without prices. */
   copy: (cartId: number, receiptNo: string, gift?: boolean) => void
+  clear: () => void
+}
+
+export interface Slips {
+  state: PrintState
+  /**
+   * Does it and hands its job to the printer. `trouble`: the drawer did not open.
+   * `reprint`: what asks for the same paper again, when it is not the request itself.
+   */
+  send: <T>(
+    request: ApiRequest,
+    reprint?: ApiRequest
+  ) => Promise<{ body: T; trouble: string | null }>
   clear: () => void
 }
 

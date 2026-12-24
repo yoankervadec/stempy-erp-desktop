@@ -1,7 +1,7 @@
 import type { ApiRequest } from '../../../src/shared/bridge'
 import type { FieldError } from '../api/types'
 import type { Approval, Cart, CartAnswer, CartLine, Checkout } from './types'
-import { hasCode, once, messageOf } from './wire'
+import { hasCode, once, messageOf, wantsApproval } from './wire'
 
 /** A scan not yet answered: shown at once, without a price. */
 export interface PendingScan {
@@ -15,6 +15,8 @@ export interface PendingScan {
 /** A scan the server refused: it stays on screen until it is put away. */
 export interface RejectedScan extends PendingScan {
   message: string
+  /** A supervisor's approval may add it. */
+  approvable?: boolean
 }
 
 export interface CartState {
@@ -183,13 +185,19 @@ export class CartStore {
   }
 
   /** Another cart takes this register's place: a suspended one. An empty one gives way. */
-  resume(id: number): Promise<void> {
+  resume(id: number, approval?: Approval): Promise<void> {
     return this.queue(async () => {
       const open = this.state.cart
       if (open && open.lines.length === 0) {
         await this.write((cart) => ({ method: 'POST', path: `/pos/carts/${cart.id}/void` }))
       }
-      this.accept(await this.send<CartAnswer>({ method: 'POST', path: `/pos/carts/${id}/resume` }))
+      this.accept(
+        await this.send<CartAnswer>({
+          method: 'POST',
+          path: `/pos/carts/${id}/resume`,
+          ...(approval && { body: { approval } })
+        })
+      )
     })
   }
 
@@ -206,28 +214,49 @@ export class CartStore {
     if (batch.length === 0) return
     const leave = (): PendingScan[] => this.state.pending.filter((p) => !batch.includes(p))
     try {
-      const { rejected = [] } = await this.write((cart) =>
-        once(
-          {
-            method: 'POST',
-            path: `/pos/carts/${cart.id}/scans`,
-            body: { scans: batch.map(({ code, quantity }) => ({ code, quantity })) }
-          },
-          batch[0].key
-        )
-      )
-      const refused = rejected.flatMap((r) => {
-        const scan = batch[Number(/^scans\[(\d+)\]/.exec(r.field)?.[1])]
-        return scan ? [{ ...scan, message: r.message }] : []
-      })
+      const refused = await this.sendScans(batch)
       this.set({ pending: leave(), rejected: [...this.state.rejected, ...refused] })
     } catch (e) {
       // None was added: they stay in sight too, or goods could leave without being sold.
       const message = messageOf(e)
-      const refused = batch.map((scan) => ({ ...scan, message }))
+      const approvable = wantsApproval(e)
+      const refused = batch.map((scan) => ({ ...scan, message, approvable }))
       this.set({ pending: leave(), rejected: [...this.state.rejected, ...refused] })
       throw e
     }
+  }
+
+  /** Adds the scans, once; answers the ones the server left out. */
+  private async sendScans(batch: PendingScan[], approval?: Approval): Promise<RejectedScan[]> {
+    const { rejected = [] } = await this.write((cart) =>
+      once(
+        {
+          method: 'POST',
+          path: `/pos/carts/${cart.id}/scans`,
+          body: {
+            scans: batch.map(({ code, quantity }) => ({ code, quantity })),
+            ...(approval && { approval })
+          }
+        },
+        batch[0].key
+      )
+    )
+    return rejected.flatMap((r) => {
+      const scan = batch[Number(/^scans\[(\d+)\]/.exec(r.field)?.[1])]
+      const { key, code, quantity, name } = scan ?? {}
+      return scan ? [{ key, code, quantity, name, message: r.message } as RejectedScan] : []
+    })
+  }
+
+  /** The scans refused for want of an approval, sent again with one. */
+  approveScans(approval: Approval): Promise<void> {
+    return this.queue(async () => {
+      const batch = this.state.rejected.filter((r) => r.approvable).slice(0, MAX_SCANS)
+      if (batch.length === 0) return
+      const refused = await this.sendScans(batch, approval)
+      const others = this.state.rejected.filter((r) => !batch.includes(r))
+      this.set({ rejected: [...others, ...refused] })
+    })
   }
 
   /** Puts a refused scan away. */

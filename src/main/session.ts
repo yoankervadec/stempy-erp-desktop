@@ -28,6 +28,7 @@ import {
   type PosSignInResult,
   type PrintResult,
   isPrintRequest,
+  isStoreTill,
   type SessionInfo,
   type SessionResult,
   MAX_PATH_LENGTH
@@ -97,8 +98,8 @@ let pos: PosState | null = null
 /** The idle check of the POS session (see armPosIdle). */
 let posIdle: ReturnType<typeof setTimeout> | null = null
 
-/** A POS session restored at launch: the main window opens on the POS, once. */
-let openPosAtLaunch = false
+/** Signed in or restored: the main window asks once whether it opens on the POS. */
+let askOpenPos = false
 
 /** Sets the POS session; its idle check starts again from now. */
 function setPos(next: PosState | null): void {
@@ -203,7 +204,8 @@ function errorCodeOf(body: unknown): unknown {
 /**
  * What GET .../current says about the key: the row it is paired to, or (404
  * DEVICE_NOT_PAIRED) that the server no longer knows it, so it is dropped. A 403
- * DEVICE_NOT_PAIRED comes from the POS routes only and changes nothing here.
+ * DEVICE_NOT_PAIRED (a POS route, or a till's account session sent without its
+ * key) changes nothing here.
  */
 async function noteCurrent(companyId: number | null, response: ApiResponse): Promise<void> {
   if (companyId === null) return
@@ -309,6 +311,8 @@ interface SessionBody {
   user: Omit<SessionInfo['user'], 'timeZone'> & { timeZone?: string | null }
   companies: SessionInfo['companies']
   defaultCompanyId: number | null
+  /** Null: a store account's session, bound to its till (API_GUIDE 13i). */
+  idleTimeoutSeconds?: number | null
 }
 
 interface LoginBody extends SessionBody {
@@ -342,11 +346,16 @@ function infoFrom(body: SessionBody, companyId: number | null): SessionInfo {
 }
 
 /**
- * The company a fresh session acts in: the default, else the only working one
+ * The company a fresh session acts in: the till's for a session bound to one (it
+ * works in no other); the default, else the only working one
  * (the SYSTEM company is for administration, chosen on purpose), else the only
  * one, else none yet.
  */
 function initialCompany(body: SessionBody): number | null {
+  if (body.idleTimeoutSeconds === null) {
+    const till = body.companies.find((c) => c.storeAccount && deviceKeyFor(c.id) !== undefined)
+    if (till) return till.id
+  }
   if (body.defaultCompanyId != null) return body.defaultCompanyId
   const working = body.companies.filter((c) => !c.isSystem)
   if (working.length === 1) return working[0].id
@@ -462,6 +471,7 @@ async function printThrough(request: ApiRequest): Promise<PrintResult> {
   const body = { ...(response.body as Record<string, unknown>) }
   delete body.escpos
   const shown = { ...response, body }
+  if (!job) return { response: shown, print: { status: 'nothing' } }
   if (!job.printer) return { response: shown, print: { status: 'noPrinter' } }
   const print = await sendToPrinter(job.printer, job.bytes)
   const where = job.printer.queue ?? job.printer.address
@@ -512,6 +522,8 @@ async function posSignIn(employeeNo: string, pin: string): Promise<PosSignInResu
   // A sign-in replaces the POS session before it (the server's too).
   const opened = { token: body.token, info: posInfoFrom(body) }
   setPos(opened)
+  // The first one makes the account's session the till's, for 90 days (API_GUIDE 13i).
+  current.info = { ...current.info, expiresAt: opened.info.expiresAt }
   const server = serverUrl()
   if (server) await keepPosToken(server, body.token, opened.info.companyId)
   log(
@@ -580,6 +592,7 @@ async function login(
     `${body.user.userNo}: signed in, company ${session.info.companyId ?? 'not chosen'}`
   )
   readWorkstation()
+  askOpenPos = true
   // The token stays in this process.
   return { response: { ...response, body: null }, session: session.info }
 }
@@ -639,6 +652,7 @@ export function restoreSession(): Promise<void> {
     )
     await restorePos(server)
     readWorkstation()
+    askOpenPos = true
     sessionChanged()
   })().catch((e: unknown) => log('error', 'session', `restore failed: ${String(e)}`))
   return restoring
@@ -679,7 +693,6 @@ async function restorePos(server: string | null): Promise<void> {
     info: posInfoFrom(response.body as Record<string, unknown>)
   }
   setPos(restored)
-  openPosAtLaunch = true
   current.info = { ...current.info, companyId: restored.info.companyId }
   log('info', 'pos', `${restored.info.employee.employeeNo}: POS session restored`)
 }
@@ -864,12 +877,13 @@ export function registerSessionIpc(isTrusted: (url: string) => boolean): void {
     return posSignIn(employeeNo, pin as string)
   })
   handle(IPC.posSignOut, () => posSignOut())
-  // Once: the first window to ask after a launch that restored a POS session.
+  // Once: the first window to ask after a sign-in or a launch.
   handle(IPC.posOpenAtLaunch, async () => {
     await restoreSession()
-    const open = openPosAtLaunch && posInfo() !== null
-    openPosAtLaunch = false
-    return open
+    if (!askOpenPos) return false
+    askOpenPos = false
+    await workstationRead
+    return posInfo() !== null || (!!session && isStoreTill(session.info, currentWorkstation()))
   })
   // A computer that slept past the idle timeout: the timer has not run yet.
   powerMonitor.on('resume', () => {

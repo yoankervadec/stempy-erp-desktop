@@ -47,11 +47,13 @@ export function parseAddress(v: unknown): { host: string; port: number } | null 
 
 /**
  * The job in a print answer (`escpos` and `printer`): its bytes and where they
- * go. Null printer: the workstation has none (show `plain`). Throws when the
- * answer is not one the server would send.
+ * go. Null printer: the workstation has none (show `plain`). Null: nothing to
+ * send (`escpos` null: a drawer opened by hand). Throws when the answer is not one
+ * the server would send.
  */
-export function printJobOf(body: unknown): { bytes: Buffer; printer: PrinterTarget | null } {
+export function printJobOf(body: unknown): { bytes: Buffer; printer: PrinterTarget | null } | null {
   const b = body as { escpos?: unknown; printer?: unknown } | null
+  if (b?.escpos === null) return null
   if (typeof b?.escpos !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(b.escpos)) {
     throw new Error('The print answer has no escpos job')
   }

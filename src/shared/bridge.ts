@@ -112,7 +112,14 @@ export interface SessionInfo {
     timeZone: TimeZoneChoice
   }
   /** isSystem: the SYSTEM company, for administration only, not a working company (absent on an older server). */
-  companies: { id: number; code: string; description: string | null; isSystem?: boolean }[]
+  companies: {
+    id: number
+    code: string
+    description: string | null
+    isSystem?: boolean
+    /** The user is an enabled store account there, of that store (absent otherwise). */
+    storeAccount?: { siteId: number }
+  }[]
   defaultCompanyId: number | null
   /** Sent as X-Company-Id. Null until one is chosen (several companies, no default). */
   companyId: number | null
@@ -185,14 +192,39 @@ export interface CurrentWorkstation {
 }
 
 /**
+ * Whether the session's user runs a till on this computer: a store account, on an
+ * enabled workstation of its store. A hint, to offer the POS: the server checks it
+ * all again at the PIN (API_GUIDE 13i).
+ */
+export function isStoreTill(
+  info: Pick<SessionInfo, 'companies' | 'companyId'>,
+  workstation: CurrentWorkstation | null
+): boolean {
+  const store = info.companies.find((c) => c.id === info.companyId)?.storeAccount
+  return !!store && !!workstation?.isEnabled && workstation.siteId === store.siteId
+}
+
+/** The drawer's kick, slips and reports (API_GUIDE 13k), by method. */
+const DRAWER_PRINTS = {
+  POST: /^\/pos\/drawer\/(open|drops|paid-ins|paid-outs|no-sales|close|close\/kick)$/,
+  GET: /^\/pos\/drawer\/(x-report|last-report)$/
+}
+
+/**
  * The routes that answer a receipt printer's job (`escpos` and `printer`,
- * API_GUIDE 13n, 13h): only these may print, and only to the printer the server
- * names. The test page goes with the account's token, a receipt with the POS's.
+ * API_GUIDE 13n, 13k, 13h): only these may print, and only to the printer the server
+ * names. The test page goes with the account's token, the others with the POS's.
  */
 export function isPrintRequest(request: ApiRequest): boolean {
-  if (request?.method !== 'POST' || typeof request.path !== 'string') return false
-  if (request.path === '/devices/workstations/current/test-print') return request.pos !== true
-  return /^\/pos\/carts\/\d{1,18}\/receipts$/.test(request.path) && request.pos === true
+  if (typeof request?.path !== 'string') return false
+  const { method, path, pos } = request
+  if (method === 'GET') return pos === true && DRAWER_PRINTS.GET.test(path)
+  if (method !== 'POST') return false
+  if (path === '/devices/workstations/current/test-print') return pos !== true
+  return (
+    pos === true &&
+    (/^\/pos\/carts\/\d{1,18}\/receipts$/.test(path) || DRAWER_PRINTS.POST.test(path))
+  )
 }
 
 /** What became of a print job the server answered. */
@@ -201,6 +233,8 @@ export type PrintOutcome =
   | { status: 'printed'; via: 'queue' | 'address'; target: string }
   /** The workstation has no receipt printer: show `plain`. */
   | { status: 'noPrinter' }
+  /** There was nothing to send: a cash drawer opened by hand. */
+  | { status: 'nothing' }
   /** The queue or the printer refused it; `error` is lp's stderr or the connection's. */
   | { status: 'failed'; target: string; error: string }
 
@@ -446,8 +480,8 @@ export interface StempyBridge {
     /** Called when the server ends the POS session (a 401 on a POS request). Returns an unsubscribe. */
     onEnded(listener: () => void): () => void
     /**
-     * Whether the window should open on the POS: true once per launch, when the
-     * launch restored a POS session (a till restart keeps its cashier).
+     * Whether the window should open on the POS: true once per sign-in or launch,
+     * for a store account on its till, or when the launch restored a POS session.
      */
     openAtLaunch(): Promise<boolean>
   }

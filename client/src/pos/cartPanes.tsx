@@ -6,7 +6,7 @@ import { useReason, useReasons } from './setup'
 import { useTill } from './tillContext'
 import type { Approval, CartLine } from './types'
 import classes from './Till.module.css'
-import { hasCode, messageOf } from './wire'
+import { messageOf } from './wire'
 
 /** The actions on the cart as a whole: what the right side shows when nothing else is open. */
 export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element {
@@ -208,13 +208,11 @@ export function Reasons({
   )
 }
 
-/** The store account's role does not read what the till needs: says so, and what to do. */
+/** A list that could not be read: the server's words, where it would be. */
 export function Unreadable({ error }: { error: unknown }): React.JSX.Element {
-  const { t } = useFrame()
   return (
     <p className={classes.refused} role="alert">
       {messageOf(error)}
-      {hasCode(error, 'PERMISSION_DENIED') && `. ${t('roleNoReads')}`}
     </p>
   )
 }
