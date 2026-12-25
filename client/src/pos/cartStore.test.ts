@@ -242,3 +242,43 @@ describe('payments among the lines', () => {
     expect(store.getState().cart?.version).toBe(4)
   })
 })
+
+describe('a post-void', () => {
+  const undoing = (receiptId: number): CartAnswer => {
+    const a = answer(0)
+    return { ...a, cart: { ...a.cart, postVoidOfId: receiptId } }
+  }
+
+  it('opens the cart of what comes back, an empty one giving way', async () => {
+    const s = server()
+    const store = new CartStore(s.send)
+    const loaded = store.reload()
+    const empty = answer(1)
+    await s.next({ ...empty, cart: { ...empty.cart, lines: [] } })
+    await loaded
+    const undone = store.postVoid(12, 'ERR', { employeeNo: '9', pin: '1' })
+    await s.next(answer(2, {}, 'VOIDED'))
+    await s.next(undoing(12))
+    await undone
+    expect(s.asked[1].path).toBe('/pos/carts/7/void')
+    expect(s.asked[2]).toMatchObject({
+      path: '/pos/receipts/12/post-void',
+      body: { reasonCode: 'ERR', approval: { employeeNo: '9', pin: '1' } }
+    })
+    expect(store.getState().cart?.postVoidOfId).toBe(12)
+  })
+
+  it('takes the cart an earlier try opened, never another one', async () => {
+    const s = server()
+    const store = new CartStore(s.send)
+    const undone = store.postVoid(12, 'ERR')
+    await s.next(refusal(409, 'CART_ALREADY_OPEN'))
+    await s.next(undoing(12))
+    await undone
+    const other = new CartStore(s.send)
+    const refused = expect(other.postVoid(13, 'ERR')).rejects.toMatchObject({ status: 409 })
+    await s.next(refusal(409, 'CART_ALREADY_OPEN'))
+    await s.next(undoing(12))
+    await refused
+  })
+})

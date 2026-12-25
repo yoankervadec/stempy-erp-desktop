@@ -7,7 +7,14 @@ import { useCatalog } from './catalog'
 import { Frame } from './Frame'
 import { useFrame } from './frameContext'
 import { isAmount } from './cents'
-import { CustomerList, CustomerProfile, FindList, ProductList, ReceiptList } from './lists'
+import {
+  CustomerList,
+  CustomerProfile,
+  FindList,
+  PostVoidList,
+  ProductList,
+  ReceiptList
+} from './lists'
 import {
   DiscountPane,
   HomePane,
@@ -24,6 +31,7 @@ import { StaffPin } from './StaffPin'
 import { usePosText } from './texts'
 import {
   heldByPayment,
+  heldCart,
   isForClosed,
   isList,
   isQuantityFixed,
@@ -132,7 +140,7 @@ export function Till({
 
   const pane = panes[panes.length - 1] as Pane | ListPane | undefined
   const { cart, checkout } = state
-  const paying = heldByPayment(checkout)
+  const held = heldCart(state)
   const waiting = !!onTerminal(checkout)
   const back = useCallback(() => {
     if (approving) return setApproving(null)
@@ -144,8 +152,10 @@ export function Till({
     const home = (): void => setPanes([])
     const open: TillValue['open'] = (next) => {
       if (!drawer.session && !isForClosed(next)) return say(t('openTillFirst'))
-      // As the server: a cart with payments does not change until they are voided.
-      if (paying && !['pay', 'done'].includes(next.name)) return say(t(paying))
+      // As the server: a cart with payments does not change until they are voided, nor
+      // does a post-void, which may still be given up.
+      const allowed = heldByPayment(checkout) ? ['pay', 'done'] : ['pay', 'done', 'void']
+      if (held && !allowed.includes(next.name)) return say(t(held))
       setNotice(null)
       // What the last slip said is not about this one.
       if (next.name === 'drawer') slips.clear()
@@ -166,8 +176,8 @@ export function Till({
       report,
       attempt,
       resolve: (code, quantity) => {
-        if (paying) {
-          say(t(paying))
+        if (held) {
+          say(t(held))
           return true
         }
         const known = catalog.find(code)
@@ -192,7 +202,7 @@ export function Till({
       askQuantity: (id) => {
         const line = productLines(state.cart).find((x) => x.id === id)
         if (!line) return
-        if (paying) return say(t(paying))
+        if (held) return say(t(held))
         if (isQuantityFixed(line)) return say(t('quantityFixed'))
         setAsking(id)
       },
@@ -230,7 +240,8 @@ export function Till({
     state,
     catalog,
     permissions,
-    paying,
+    checkout,
+    held,
     back,
     say,
     report,
@@ -249,7 +260,7 @@ export function Till({
 
   function hold(): void {
     if (lines.length === 0) return
-    if (paying) return say(t(paying))
+    if (held) return say(t(held))
     store
       .post('suspend', {}, { versioned: true })
       .then(() => {
@@ -261,7 +272,7 @@ export function Till({
 
   function openLine(id: number): void {
     setCursor(id)
-    if (paying) return say(t(paying))
+    if (held) return say(t(held))
     setPanes([{ name: 'line', id }])
   }
 
@@ -347,7 +358,7 @@ export function Till({
             disabled={!drawer.session}
             onQuantity={(quantity) => {
               const line = till.lineOf(cursor ?? -1)
-              if (paying) say(t(paying))
+              if (held) say(t(held))
               else if (line && isQuantityFixed(line)) say(t('quantityFixed'))
               else if (line) store.patchLine(line.id, { quantity }).catch(report)
             }}
@@ -491,6 +502,8 @@ function ListBody({ pane }: { pane: ListPane }): React.JSX.Element {
       return <FindList pane={pane} />
     case 'receipt':
       return <ReceiptList id={pane.id} />
+    case 'postVoid':
+      return <PostVoidList id={pane.id} />
     case 'drawer':
       return <DrawerList move={pane.move} />
     case 'count':

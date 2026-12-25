@@ -13,7 +13,8 @@ import { e2eUser, needsServer, ownProfile, ROOT } from './app'
 /**
  * A day at the till (API_GUIDE 13k to 13p), typed as a cashier and a scanner would:
  * open, sell (scan, refused code, discount approved by a supervisor, card and cash),
- * hold and resume, an answer lost on the network, a return, close.
+ * hold and resume, an answer lost on the network, a return, a post-void, a return
+ * without a receipt, close.
  *
  * Writes to the server: runs only with STEMPY_E2E_WRITE=1, and posts for real (two
  * sales' worth of stock, sales and cash entries in the company). As STEMPY_E2E_USER
@@ -564,6 +565,88 @@ test('a return: one unit a scan, never more than was bought, cash given back', a
   await page.keyboard.press('Enter')
   await expect(done()).toContainText('Refund complete')
   await page.keyboard.press('Enter')
+})
+
+test('a sale made by mistake is undone: a supervisor agrees, refunded as it was paid', async () => {
+  await switchTo(CLERK)
+  await scan('PR0002')
+  await expect(line('PR0002')).toContainText('$')
+  await page.keyboard.press('F9')
+  await button(/^Cash$/).click()
+  await page.keyboard.press('Enter')
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Sale complete')
+  const heading = done().getByRole('heading', { name: /^Receipt/ })
+  const mistake = ((await heading.textContent()) ?? '').replace('Receipt', '').trim()
+  await page.keyboard.press('Enter')
+
+  const undo = async (no: string): Promise<void> => {
+    await scan(no)
+    await expect(button(new RegExp(no)).first()).toBeVisible()
+    await page.keyboard.press('Enter')
+    await button('Void the sale').click()
+    await expect(button(/^Void the sale F9/)).toBeEnabled()
+    // A scan by mistake undoes nothing.
+    await enter('PR0002')
+    await expect(page.getByText('Choose the reason, then F9.').first()).toBeVisible()
+    await page.keyboard.press('F9')
+  }
+  // Some of the first one came back already: the server says no, and nothing is opened.
+  await undo(receiptNo)
+  await expect(page.getByRole('status')).toContainText('already brought back')
+  await expect(bar("Approver's staff ID")).toHaveCount(0)
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Escape')
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+
+  await undo(mistake)
+  await staff(SUPERVISOR, "Approver's staff ID")
+  await expect(line('PR0002')).toContainText('-1')
+  // Nothing on it changes.
+  await expect(button(/^Hold/)).toBeDisabled()
+  await scan('PR0001')
+  await expect(page.getByRole('status')).toContainText('Nothing else changes')
+  await line('PR0002').click()
+  await expect(button(/^Remove/)).toHaveCount(0)
+  await page.keyboard.press('F9')
+  await expect(page.getByText('Refund it the way the sale was paid.')).toBeVisible()
+  await button(/^Cash$/).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Refund' }).click()
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Refund complete')
+  await expect(done().locator('pre')).toContainText(mistake)
+  await page.keyboard.press('Enter')
+})
+
+test('a return without a receipt: scanned, counted in the pad, approved once', async () => {
+  await button(/^Return$/).click()
+  await button('Return without a receipt').click()
+  await expect(bar('Scan what comes back (2* for two)')).toBeFocused()
+  await enter('NOTTHERE1')
+  await expect(page.getByRole('status')).toContainText('Nothing matches.')
+  await enter('PR0002')
+  await enter('2*PR0002')
+  await enter('PR0001')
+  await button('Return (2)').click()
+  const pad = page.getByRole('dialog')
+  await expect(pad).toContainText('1 / 2 - PR0002')
+  await expect(pad.getByRole('textbox')).toHaveValue('3')
+  await page.keyboard.press('Enter')
+  await expect(pad).toContainText('2 / 2 - PR0001')
+  await page.keyboard.press('Enter')
+  await staff(SUPERVISOR, "Approver's staff ID")
+  await expect(line('PR0002')).toContainText('-3')
+  await expect(line('PR0002')).toContainText('No receipt')
+  await expect(line('PR0001')).toContainText('-1')
+  await page.keyboard.press('F9')
+  await button(/^Cash$/).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Refund' }).click()
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Refund complete')
+  await page.keyboard.press('Enter')
+  await switchTo(SUPERVISOR)
 })
 
 test('closing: a blind count, then the report', async () => {

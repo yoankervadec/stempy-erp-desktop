@@ -16,6 +16,8 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   const { cart, checkout } = state
   const empty = productLines(cart).length === 0
   const paying = heldByPayment(checkout) !== null
+  /** Nothing on it changes: it is refunded, or given up. */
+  const locked = cart?.postVoidOfId != null
   const due = checkout?.balance ?? '0'
   const refund = toCents(due) < 0
   const discount =
@@ -33,33 +35,53 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   return (
     <section className={classes.pane} aria-label={t('actions')}>
       <div className={classes.paneBody}>
+        {locked && <p className={classes.notice}>{t('postVoidLocked')}</p>}
         <div className={classes.tiles3}>
           <Tile
             label={t('discount')}
             value={discount}
             active={!!discount}
             hotkey="F6"
-            disabled={empty}
+            disabled={empty || locked}
             onClick={() => open({ name: 'discount' })}
           />
           <Tile
             label={t('note')}
             value={cart?.note ?? undefined}
             active={!!cart?.note}
+            disabled={locked}
             onClick={() => open({ name: 'note' })}
           />
-          <Tile label={t('hold')} hotkey="F8" disabled={empty} onClick={onHold} />
+          <Tile label={t('hold')} hotkey="F8" disabled={empty || locked} onClick={onHold} />
           <Tile danger label={t('void')} disabled={!cart} onClick={giveUp} />
         </div>
         <h3 className={classes.heading}>{t('find')}</h3>
         <div className={classes.tiles3}>
-          <Tile label={t('products')} hotkey="F1" onClick={() => open({ name: 'products' })} />
-          <Tile label={t('held')} hotkey="F3" onClick={() => open({ name: 'find' })} />
-          <Tile label={t('returnTile')} onClick={() => open({ name: 'find', kind: 'receipt' })} />
+          <Tile
+            label={t('products')}
+            hotkey="F1"
+            disabled={locked}
+            onClick={() => open({ name: 'products' })}
+          />
+          <Tile
+            label={t('held')}
+            hotkey="F3"
+            disabled={locked}
+            onClick={() => open({ name: 'find' })}
+          />
+          <Tile
+            label={t('returnTile')}
+            disabled={locked}
+            onClick={() => open({ name: 'find', kind: 'receipt' })}
+          />
         </div>
         <h3 className={classes.heading}>{t('till')}</h3>
         <div className={classes.tiles2}>
-          <Tile label={t('drawerAndReports')} onClick={() => open({ name: 'drawer' })} />
+          <Tile
+            label={t('drawerAndReports')}
+            disabled={locked}
+            onClick={() => open({ name: 'drawer' })}
+          />
         </div>
       </div>
       <footer className={classes.paneFooter}>
