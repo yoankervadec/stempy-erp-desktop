@@ -69,7 +69,8 @@ export interface Report {
     paidOutTotal: string
     noSales: number
   }
-  sales: Tally & { returns: Tally }
+  /** `onAccount`: charged to accounts; `accountPayments`: paid on them, not sales (13s). */
+  sales: Tally & { returns: Tally; onAccount?: Tally; accountPayments?: Tally }
   tenders: {
     tenderTypeId: number
     name: string
@@ -129,6 +130,10 @@ export interface Cart {
   receiptNo?: string | null
   /** A post-void: the receipt it undoes. Nothing on it changes, it is refunded or voided (13q). */
   postVoidOfId?: number | null
+  /** What a customer pays on their account: a cart of its own, without lines (13s). */
+  accountPayment?: string | null
+  /** Once completed: what the customer owes after it, below zero for a credit. */
+  accountBalance?: string | null
   customerId: number | null
   note: string | null
   discountPercent: string | null

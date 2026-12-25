@@ -5,7 +5,7 @@ import { fromCents, nextNotes, toCents, unsigned } from './cents'
 import { Unreadable } from './cartPanes'
 import { useFrame } from './frameContext'
 import { NumberPad } from './NumberPad'
-import { BarInput, Big, Choice, PaneFrame, Tile } from './parts'
+import { BarInput, Big, Choice, Figure, PaneFrame, Tile } from './parts'
 import { useCardTerminal, useTenderTypes } from './setup'
 import type { PosText } from './texts'
 import { onTerminal, useTill, type PrintState } from './tillContext'
@@ -101,6 +101,8 @@ export function PayPane(): React.JSX.Element {
     .filter(
       (x) =>
         !LATER.includes(x.kind) &&
+        // An account is not paid by charging it.
+        (x.kind !== 'ON_ACCOUNT' || state.cart?.accountPayment == null) &&
         (x.kind !== 'CASH' || drawer.hasCashDrawer) &&
         (!refund || x.mayRefund)
     )
@@ -409,16 +411,14 @@ export function DonePane({
   const no = cart.receiptNo ?? ''
   const printing = print.state.status === 'printing'
   const givenBack = toCents(checkout.paid) < 0
+  const onAccount = cart.accountPayment != null
+  const title = t(givenBack ? 'refundComplete' : onAccount ? 'paymentComplete' : 'saleComplete')
   const next = (): void => {
     print.clear()
     home()
   }
   return (
-    <section
-      className={classes.pane}
-      aria-label={t(givenBack ? 'refundComplete' : 'saleComplete')}
-      data-pos-done
-    >
+    <section className={classes.pane} aria-label={title} data-pos-done>
       <div className={classes.paneBody}>
         <BarInput
           label={t('nextCustomer')}
@@ -427,11 +427,14 @@ export function DonePane({
           onChange={() => undefined}
           onEnter={next}
         />
-        <h2 className={classes.doneTitle}>{t(givenBack ? 'refundComplete' : 'saleComplete')}</h2>
+        <h2 className={classes.doneTitle}>{title}</h2>
         <div className={classes.due}>
           <span>{t(givenBack ? 'givenBack' : 'change')}</span>
           <b>{money(givenBack ? unsigned(checkout.paid) : checkout.change)}</b>
         </div>
+        {cart.accountBalance != null && (
+          <Figure name={t('accountBalance')} value={money(cart.accountBalance)} />
+        )}
         <h3 className={classes.heading}>
           {t('receipt')} {no}
         </h3>
@@ -442,11 +445,13 @@ export function DonePane({
             disabled={printing}
             onClick={() => print.copy(cart.id, no)}
           />
-          <Tile
-            label={t('giftReceipt')}
-            disabled={printing}
-            onClick={() => print.copy(cart.id, no, true)}
-          />
+          {!onAccount && (
+            <Tile
+              label={t('giftReceipt')}
+              disabled={printing}
+              onClick={() => print.copy(cart.id, no, true)}
+            />
+          )}
         </div>
       </div>
       <footer className={classes.paneFooter}>

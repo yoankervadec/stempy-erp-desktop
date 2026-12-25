@@ -659,6 +659,12 @@ export function ReportList({ report: r }: { report: Report }): React.JSX.Element
         <Figure name={t('transactions')} value={String(r.sales.transactions)} />
         <Figure name={t('fromSales')} value={money(r.sales.total)} />
         <Figure name={t('returnsTotal')} value={money(r.sales.returns.total)} />
+        {r.sales.onAccount && (
+          <Figure name={t('onAccount')} value={money(r.sales.onAccount.total)} />
+        )}
+        {r.sales.accountPayments && (
+          <Figure name={t('accountPayments')} value={money(r.sales.accountPayments.total)} />
+        )}
         <h3 className={classes.heading}>{t('cash')}</h3>
         <Figure name={t('openingFloat')} value={money(r.openingFloat)} />
         <Figure name={t('paidIn')} value={money(r.totals.paidInTotal)} />

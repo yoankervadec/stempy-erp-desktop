@@ -23,9 +23,10 @@ export type ListPane =
    * `returning`: for what comes back without a receipt.
    */
   | { name: 'products'; text?: string; typed?: boolean; returning?: boolean }
-  | { name: 'customer' }
+  /** `paying`: they are here to pay on their account, the amount is asked next. */
+  | { name: 'customer'; paying?: boolean }
   /** Who the cart is for. */
-  | { name: 'profile' }
+  | { name: 'profile'; paying?: boolean }
   | { name: 'find'; kind?: 'held' | 'receipt'; text?: string }
   | { name: 'receipt'; id: number }
   /** The same receipt, about to be undone. */
@@ -61,9 +62,17 @@ export const heldByPayment = (checkout: Checkout | null): PosText | null =>
       ? 'voidPaymentsFirst'
       : null
 
-/** The same for the whole cart: a post-void does not change either, it is refunded or voided. */
+/**
+ * The same for the whole cart: a post-void does not change either, it is refunded or
+ * voided; nor does a payment on account take products.
+ */
 export const heldCart = ({ cart, checkout }: CartState): PosText | null =>
-  heldByPayment(checkout) ?? (cart?.postVoidOfId != null ? 'postVoidLocked' : null)
+  heldByPayment(checkout) ??
+  (cart?.postVoidOfId != null
+    ? 'postVoidLocked'
+    : cart?.accountPayment != null
+      ? 'accountPaymentAlone'
+      : null)
 
 /** POS permissions the till looks at to show a button; the server checks them all again. */
 export type PosPermission =

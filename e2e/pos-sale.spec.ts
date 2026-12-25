@@ -14,7 +14,7 @@ import { e2eUser, needsServer, ownProfile, ROOT } from './app'
  * A day at the till (API_GUIDE 13k to 13p), typed as a cashier and a scanner would:
  * open, sell (scan, refused code, discount approved by a supervisor, card and cash),
  * hold and resume, an answer lost on the network, a return, a post-void, a return
- * without a receipt, close.
+ * without a receipt, a payment on account, close.
  *
  * Writes to the server: runs only with STEMPY_E2E_WRITE=1, and posts for real (two
  * sales' worth of stock, sales and cash entries in the company). As STEMPY_E2E_USER
@@ -481,6 +481,45 @@ test('credit gone since the payment on account: it is taken again, with an appro
   await button(/^Remove/).click()
   await expect(line('PR0001')).toHaveCount(0)
   await button(/^Void/).click()
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+})
+
+test('a customer pays on their account, in cash: no products, the new balance', async () => {
+  const no = String(
+    (await findOne(admin, '/masterdata/customers', 'name', 'E2E Account'))?.customerNo
+  )
+  const pad = page.getByRole('dialog')
+  const start = async (amount: string): Promise<void> => {
+    await button('Payment on account').click()
+    await page.keyboard.type(no)
+    await expect(button('Choose this customer')).toBeEnabled()
+    await page.keyboard.press('Enter')
+    await expect(pad).toContainText('E2E Account')
+    await enter(amount)
+    await expect(page.locator('[data-pos-due]')).toContainText(`$${amount}`)
+  }
+  // Given up: nothing is asked, there is nothing on it.
+  await start('7.00')
+  await page.keyboard.press('Escape')
+  await expect(cart()).toContainText('Payment on account')
+  await scan('PR0001')
+  await expect(page.getByRole('status')).toContainText('Products go in another cart')
+  await button(/^Void/).click()
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+
+  await start('5.00')
+  // An account is not paid by charging it.
+  await expect(button(/^Cash$/)).toBeVisible()
+  await expect(button('On account')).toHaveCount(0)
+  await button(/^Cash$/).click()
+  await page.keyboard.press('Enter')
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Payment complete')
+  await expect(done()).toContainText('Account balance')
+  await expect(done().locator('pre')).toContainText('Payment on account')
+  await expect(button('Gift receipt')).toHaveCount(0)
+  await page.keyboard.press('Enter')
   await expect(page.getByText('Scan a product to start.')).toBeVisible()
 })
 

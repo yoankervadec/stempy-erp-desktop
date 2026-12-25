@@ -153,7 +153,7 @@ export function Till({
     const open: TillValue['open'] = (next) => {
       if (!drawer.session && !isForClosed(next)) return say(t('openTillFirst'))
       // As the server: a cart with payments does not change until they are voided, nor
-      // does a post-void, which may still be given up.
+      // does a post-void or a payment on account, which may still be given up.
       const allowed = heldByPayment(checkout) ? ['pay', 'done'] : ['pay', 'done', 'void']
       if (held && !allowed.includes(next.name)) return say(t(held))
       setNotice(null)
@@ -495,9 +495,9 @@ function ListBody({ pane }: { pane: ListPane }): React.JSX.Element {
     case 'products':
       return <ProductList pane={pane} />
     case 'customer':
-      return <CustomerList />
+      return <CustomerList paying={pane.paying} />
     case 'profile':
-      return <CustomerProfile />
+      return <CustomerProfile paying={pane.paying} />
     case 'find':
       return <FindList pane={pane} />
     case 'receipt':

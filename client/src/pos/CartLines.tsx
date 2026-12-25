@@ -16,11 +16,15 @@ export function CartLines({
   onOpen: (id: number) => void
 }): React.JSX.Element {
   const { state, store, open } = useTill()
-  const { t, count } = useFrame()
+  const { t, count, money } = useFrame()
   const lines = productLines(state.cart)
   const payments = paymentLines(state.cart)
   const { pending, rejected } = state
-  if (lines.length + payments.length + pending.length + rejected.length === 0) {
+  const onAccount = state.cart?.accountPayment ?? null
+  if (
+    onAccount === null &&
+    lines.length + payments.length + pending.length + rejected.length === 0
+  ) {
     return (
       <div className={classes.empty}>
         <p>{t('emptyCart')}</p>
@@ -44,6 +48,18 @@ export function CartLines({
   )
   return (
     <div className={classes.lines} data-pos-cart>
+      {onAccount !== null && (
+        <div className={classes.line} data-paid>
+          <span />
+          <span className={classes.what}>
+            <span className={classes.name}>{t('accountPayment')}</span>
+          </span>
+          <span />
+          <span className={classes.lineTotal}>
+            <b>{money(onAccount)}</b>
+          </span>
+        </div>
+      )}
       {sold.map(row)}
       {back.length > 0 && <h3 className={classes.group}>{t('broughtBack')}</h3>}
       {back.map(row)}

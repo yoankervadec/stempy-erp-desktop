@@ -426,7 +426,7 @@ function Stock({
 /** The server's own limit. */
 const MIN_CUSTOMER_SEARCH = 2
 
-export function CustomerList(): React.JSX.Element {
+export function CustomerList({ paying }: { paying?: boolean }): React.JSX.Element {
   const { state, store, home, open, report } = useTill()
   const queryClient = useQueryClient()
   const { t } = useFrame()
@@ -452,7 +452,7 @@ export function CustomerList(): React.JSX.Element {
     store.patch({ customerId: c.id }).then(() => {
       queryClient.setQueryData(customerKey(c.id), c)
       home()
-      open({ name: 'profile' })
+      open({ name: 'profile', paying })
     }, report)
   }
   // Enter right after typing: what it would choose is not what was typed yet.
@@ -497,11 +497,13 @@ const customerKey = (id: number | null | undefined): unknown[] => ['pos', 'custo
 /**
  * Who the cart is for, in the cart's place. The input bar still scans: a scan goes on
  * with the sale. To read only: the server lets a till find customers, not change them
- * (docs/ROADMAP.md, POS server asks).
+ * (docs/ROADMAP.md, POS server asks). `paying`: how much they pay on their account is
+ * asked at once.
  */
-export function CustomerProfile(): React.JSX.Element {
-  const { state, store, home, open, report } = useTill()
+export function CustomerProfile({ paying }: { paying?: boolean }): React.JSX.Element {
+  const { state, store, home, open, report, say } = useTill()
   const { t } = useFrame()
+  const [asking, setAsking] = useState(!!paying)
   const id = state.cart?.customerId
   const ref = state.cart?._refs?.customerId
   const { data, error } = useQuery({
@@ -518,8 +520,17 @@ export function CustomerProfile(): React.JSX.Element {
     enabled: !!ref,
     staleTime: 0
   })
+  const name = data?.name ?? ref?.subtitle
+  /** The cart becomes that payment: its total is the amount, taken as a sale's is. */
+  function pay(accountPayment: string): void {
+    setAsking(false)
+    store.patch({ accountPayment }).then(() => {
+      home()
+      open({ name: 'pay' })
+    }, report)
+  }
   const rows: [string, string | null | undefined][] = [
-    [t('name'), data?.name ?? ref?.subtitle],
+    [t('name'), name],
     [t('customerNo'), data?.customerNo ?? ref?.title],
     [t('phone'), data?.phone],
     [t('city'), data?.city]
@@ -543,7 +554,26 @@ export function CustomerProfile(): React.JSX.Element {
           label={t('walkIn')}
           onClick={() => store.patch({ customerId: null }).then(home, report)}
         />
+        <Tile
+          label={t('accountPayment')}
+          onClick={() =>
+            // It takes a cart of its own.
+            productLines(state.cart).length > 0 ? say(t('finishCartFirst')) : setAsking(true)
+          }
+        />
       </div>
+      {asking && (
+        <NumberPad
+          title={t('accountPayment')}
+          detail={name ?? undefined}
+          kind="amount"
+          positive
+          value=""
+          action={t('pay')}
+          onDone={pay}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </Sheet>
   )
 }
@@ -869,7 +899,8 @@ export function ReceiptList({ id }: { id: number }): React.JSX.Element {
           <Tile
             danger
             label={t('postVoid')}
-            disabled={!data}
+            // Without a line, it took a payment on account: there is no sale to undo.
+            disabled={lines.length === 0}
             onClick={() =>
               // It takes a cart of its own.
               productLines(state.cart).length > 0
