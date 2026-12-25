@@ -17,7 +17,7 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   const empty = productLines(cart).length === 0
   const paying = heldByPayment(checkout) !== null
   /** Nothing on it changes: it is refunded, or given up. */
-  const locked = cart?.postVoidOfId != null
+  const locked = cart?.postVoidOfId != null || cart?.accountPayment != null
   const due = checkout?.balance ?? '0'
   const refund = toCents(due) < 0
   const discount =
@@ -35,7 +35,11 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   return (
     <section className={classes.pane} aria-label={t('actions')}>
       <div className={classes.paneBody}>
-        {locked && <p className={classes.notice}>{t('postVoidLocked')}</p>}
+        {locked && (
+          <p className={classes.notice}>
+            {t(cart?.accountPayment != null ? 'accountPaymentAlone' : 'postVoidLocked')}
+          </p>
+        )}
         <div className={classes.tiles3}>
           <Tile
             label={t('discount')}
@@ -82,6 +86,15 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
             disabled={locked}
             onClick={() => open({ name: 'drawer' })}
           />
+          <Tile
+            label={t('accountPayment')}
+            disabled={locked}
+            onClick={() =>
+              empty
+                ? open({ name: cart?.customerId ? 'profile' : 'customer', paying: true })
+                : say(t('finishCartFirst'))
+            }
+          />
         </div>
       </div>
       <footer className={classes.paneFooter}>
@@ -90,7 +103,7 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
           className={classes.pay}
           data-primary
           // What is still on its way is not in the total yet.
-          disabled={empty || state.busy}
+          disabled={(empty && cart?.accountPayment == null) || state.busy}
           onClick={() => open({ name: 'pay' })}
         >
           <span>

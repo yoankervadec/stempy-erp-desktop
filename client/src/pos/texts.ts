@@ -9,6 +9,13 @@ import { useLanguage } from '../platform/meta'
  */
 const TEXTS = {
   actions: { fr: 'Actions', en: 'Actions' },
+  accountBalance: { fr: 'Solde du compte', en: 'Account balance' },
+  accountPayment: { fr: 'Paiement au compte', en: 'Payment on account' },
+  accountPaymentAlone: {
+    fr: 'Paiement au compte : encaissez-le, ou annulez-le. Les produits vont dans un autre panier.',
+    en: 'Payment on account: take it, or void it. Products go in another cart.'
+  },
+  accountPayments: { fr: 'Paiements au compte', en: 'Payments on account' },
   add: { fr: 'Ajouter', en: 'Add' },
   addToCart: { fr: 'Ajouter au panier', en: 'Add to the cart' },
   added: { fr: '{quantity} x {name}', en: '{quantity} x {name}' },
@@ -192,6 +199,7 @@ const TEXTS = {
     en: 'Your role does not open the till. Someone who may has to sign in.'
   },
   openingFloat: { fr: "Fonds d'ouverture", en: 'Opening float' },
+  onAccount: { fr: 'Porté au compte', en: 'Charged to accounts' },
   onTerminal: { fr: 'Sur le terminal', en: 'On the terminal' },
   otherTender: { fr: 'Autre mode', en: 'Other method' },
   overShort: { fr: 'Écart', en: 'Over / short' },
@@ -201,6 +209,7 @@ const TEXTS = {
   paidOut: { fr: "Sortie d'argent", en: 'Paid out' },
   pay: { fr: 'Payer', en: 'Pay' },
   payment: { fr: 'Paiement', en: 'Payment' },
+  paymentComplete: { fr: 'Paiement terminé', en: 'Payment complete' },
   payments: { fr: 'Paiements', en: 'Payments' },
   percent: { fr: 'Pourcentage', en: 'Percent' },
   phone: { fr: 'Téléphone', en: 'Phone' },
