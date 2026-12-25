@@ -49,7 +49,7 @@ Paths are under `client/src/` unless they start with `src/main/`.
 | `src/main/machineFile.test.ts` | `machine.json`: a version 1 file read as version 2 without loss, a newer version's keys kept, device keys found only for their server and company, unreadable ones dropped |
 | `src/main/sessionFile.test.ts` | `session.json`: a token kept per server, the POS token only beside the account's and dropped with it, a later version's keys kept, unreadable ones left out |
 | `src/main/posSession.test.ts` | the token a request goes with (`pos: true`: the POS session's, with its company and `X-Device-Key`, never the account's), what a 401 ends (a POS request: the POS session only), the sign-in's `INVALID_CREDENTIALS`, the POS session the renderer sees (no token), when the idle check runs, which writes read this computer's workstation again |
-| `client/src/pos/cartStore.test.ts` | the till's cart: writes one at a time, each on the last version, scans sent together, refused ones kept in sight and sent again with an approval, a cart that moved read again |
+| `client/src/pos/cartStore.test.ts` | the till's cart: writes one at a time, each on the last version, scans sent together, refused ones kept in sight and sent again with an approval, a cart that moved read again; its payments among its lines, no product and never sent back |
 | `client/src/pos/catalog.test.ts` | the catalog kept at the till: pages then changes, search by words, by category, by code or barcode, a disabled product no longer sold |
 | `client/src/pos/NumberPad.test.tsx` | the till's number pad: the first key replaces, zero and nothing refused, a barcode scanned by mistake changes nothing |
 | `client/src/pos/cents.test.ts` | amounts and quantities as typed, the next round notes, `3*code` |
@@ -106,6 +106,9 @@ STEMPY_E2E_WRITE=1 npm run test:e2e   # also the tests that write (and undo)
   line to journal entry and to its source invoice, an invoice's Navigate (counted) to
   its journal entries, a journal entry's source no. to its document, a figure to the
   list it counts. Needs posted invoices on the receivables account 1200 in 2026.
+- `e2e/transactions.spec.ts` is read-only: the till's transactions in the back office, a
+  voided one with its products and linked entries empty, a completed one with its
+  payments and the products sold. Needs one of each (`pos-sale.spec.ts` leaves both).
 - `e2e/rolecenter.spec.ts` is read-only: a cue's count and the filtered list it
   opens (its footer counting the same total), a KPI in its currency, a cue unticked in Customize home and ticked again, a
   customer's FactBoxes (sales figures, latest invoices, "See all"). Needs open GL

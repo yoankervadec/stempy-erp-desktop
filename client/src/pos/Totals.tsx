@@ -1,6 +1,7 @@
 import { useFrame } from './frameContext'
 import { toCents } from './cents'
 import { useTill } from './tillContext'
+import { productLines } from './types'
 import classes from './Till.module.css'
 
 /** What the server's last answer adds up to; dimmed while a change is on its way. */
@@ -36,7 +37,7 @@ export function Totals(): React.JSX.Element {
           ))}
       </dl>
       <dl className={classes.breakdown}>
-        <Row name={t('items')} value={String(cart?.lines.length ?? 0)} />
+        <Row name={t('items')} value={String(productLines(cart).length)} />
         {paid && (
           <>
             <Row name={t('total')} value={money(checkout.total)} />

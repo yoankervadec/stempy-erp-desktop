@@ -5,7 +5,7 @@ import { NumberButton, NumberField, NumberPad } from './NumberPad'
 import { BarInput, Big, PaneFrame, Tile } from './parts'
 import { useReason, useReasons } from './setup'
 import { heldByPayment, isQuantityFixed, useTill } from './tillContext'
-import type { Approval, CartLine } from './types'
+import { productLines, type Approval, type CartLine } from './types'
 import classes from './Till.module.css'
 import { messageOf } from './wire'
 
@@ -14,7 +14,7 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   const { state, store, open, report, say } = useTill()
   const { t, money, count } = useFrame()
   const { cart, checkout } = state
-  const empty = !cart || cart.lines.length === 0
+  const empty = productLines(cart).length === 0
   const paying = heldByPayment(checkout) !== null
   const due = checkout?.balance ?? '0'
   const refund = toCents(due) < 0
@@ -403,7 +403,7 @@ export function VoidPane(): React.JSX.Element {
   const { store, state, attempt, home, say } = useTill()
   const { t, money } = useFrame()
   const [reason, setReason] = useReason('VOID')
-  const lines = t('linesCount', { count: state.cart?.lines.length ?? 0 })
+  const lines = t('linesCount', { count: productLines(state.cart).length })
   return (
     <PaneFrame
       title={t('voidCart')}

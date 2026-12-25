@@ -4,10 +4,10 @@ import { toCents } from './cents'
 import { useFrame } from './frameContext'
 import { Big, Tag } from './parts'
 import { useTill } from './tillContext'
-import type { CartLine } from './types'
+import { paymentLines, productLines, type CartLine, type PaymentLine } from './types'
 import classes from './Till.module.css'
 
-/** The cart's lines, what was brought back apart, then the scans not in it (yet). */
+/** The cart's products, what was brought back apart, the scans not in it (yet), then what was paid. */
 export function CartLines({
   cursor,
   onOpen
@@ -17,9 +17,10 @@ export function CartLines({
 }): React.JSX.Element {
   const { state, store, open } = useTill()
   const { t, count } = useFrame()
-  const lines = state.cart?.lines ?? []
+  const lines = productLines(state.cart)
+  const payments = paymentLines(state.cart)
   const { pending, rejected } = state
-  if (lines.length + pending.length + rejected.length === 0) {
+  if (lines.length + payments.length + pending.length + rejected.length === 0) {
     return (
       <div className={classes.empty}>
         <p>{t('emptyCart')}</p>
@@ -74,6 +75,36 @@ export function CartLines({
           </span>
         </button>
       ))}
+      {payments.length > 0 && <h3 className={classes.group}>{t('payments')}</h3>}
+      {payments.map((x) => (
+        <PaidRow key={x.id} line={x} />
+      ))}
+    </div>
+  )
+}
+
+/** Shown only: a payment is voided or called off from the payment pane. */
+function PaidRow({ line }: { line: PaymentLine }): React.JSX.Element {
+  const { state } = useTill()
+  const { t, money } = useFrame()
+  const tender = state.checkout?.payments.find((p) => p.id === line.id)?.tenderType
+  return (
+    <div className={classes.line} data-paid>
+      <span />
+      <span className={classes.what}>
+        <span className={classes.name}>
+          {tender?.kind === 'CARD' ? t('card') : line.description}
+        </span>
+        <span className={classes.tags}>
+          {line.paymentStatus === 'PENDING' && <Tag>{t('onTerminal')}</Tag>}
+          {line.paymentReference && <span>{line.paymentReference}</span>}
+          {line.cardLast4 && <span>**** {line.cardLast4}</span>}
+        </span>
+      </span>
+      <span />
+      <span className={classes.lineTotal}>
+        <b>{money(line.paymentAmount)}</b>
+      </span>
     </div>
   )
 }

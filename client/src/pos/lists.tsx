@@ -10,14 +10,15 @@ import { PrintOutcome } from './payPanes'
 import { matches } from './search'
 import { Sheet, type SheetRow } from './Sheet'
 import { useTill, type ListPane } from './tillContext'
-import type {
-  Availability,
-  AvailabilityAnswer,
-  CustomerRow,
-  ReceiptDetail,
-  ReceiptLine,
-  ReceiptRow,
-  SuspendedCart
+import {
+  productLines,
+  type Availability,
+  type AvailabilityAnswer,
+  type CustomerRow,
+  type ReceiptDetail,
+  type ReceiptLine,
+  type ReceiptRow,
+  type SuspendedCart
 } from './types'
 import classes from './Till.module.css'
 import { posCall } from './wire'
@@ -186,7 +187,7 @@ export function ProductList({
   }, [catalog, report])
 
   const inCart = (p: CatalogProduct): number =>
-    (state.cart?.lines ?? []).filter((x) => x.productId === p.id && x.lineKind === 'SALE').length
+    productLines(state.cart).filter((x) => x.productId === p.id && x.lineKind === 'SALE').length
   const salesUnit = (p: CatalogProduct): string =>
     p.units.find((u) => u.unitOfMeasureId === p.salesUnitId)?.code ?? p.unitCode
 
@@ -537,7 +538,7 @@ function HeldList({ kinds }: { kinds: ReactNode }): React.JSX.Element {
   )
   const resume = (c: SuspendedCart | undefined): void => {
     if (!c) return
-    if (state.cart?.lines.length) return say(t('finishCartFirst'))
+    if (productLines(state.cart).length > 0) return say(t('finishCartFirst'))
     attempt(
       `${t('resume')} : ${c.customer?.name ?? t('walkIn')}, ${money(c.total)}`,
       (approval) => store.resume(c.id, approval),

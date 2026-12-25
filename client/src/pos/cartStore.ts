@@ -1,6 +1,6 @@
 import type { ApiRequest } from '../../../src/shared/bridge'
 import type { FieldError } from '../api/types'
-import type { Approval, Cart, CartAnswer, CartLine, Checkout } from './types'
+import { productLines, type Approval, type Cart, type CartAnswer, type Checkout } from './types'
 import { hasCode, once, messageOf, wantsApproval } from './wire'
 
 /** A scan not yet answered: shown at once, without a price. */
@@ -201,14 +201,14 @@ export class CartStore {
     change: Record<string, unknown> | null,
     approval?: Approval
   ): Promise<CartAnswer> {
-    return this.patch((cart) => ({ lines: linesWith(cart.lines, id, change) }), approval)
+    return this.patch((cart) => ({ lines: linesWith(cart, id, change) }), approval)
   }
 
   /** Another cart takes this register's place: a suspended one. An empty one gives way. */
   resume(id: number, approval?: Approval): Promise<void> {
     return this.queue(async () => {
       const open = this.state.cart
-      if (open && open.lines.length === 0) {
+      if (open && productLines(open).length === 0) {
         await this.write((cart) => ({ method: 'POST', path: `/pos/carts/${cart.id}/void` }))
       }
       this.accept(
@@ -287,12 +287,14 @@ export class CartStore {
 
 /**
  * The lines of a PATCH, which is the whole list: `{id}` keeps one as it is, one
- * left out is removed (API_GUIDE 13l).
+ * left out is removed (API_GUIDE 13l). The payments stay without being named.
  */
 export function linesWith(
-  lines: CartLine[],
+  cart: Cart,
   id: number,
   change: Record<string, unknown> | null
 ): Record<string, unknown>[] {
-  return lines.flatMap((x) => (x.id !== id ? [{ id: x.id }] : change ? [{ id, ...change }] : []))
+  return productLines(cart).flatMap((x) =>
+    x.id !== id ? [{ id: x.id }] : change ? [{ id, ...change }] : []
+  )
 }

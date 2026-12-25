@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { queryList } from '../api/query'
 import type { Id, LayoutCollection, Row } from '../api/types'
+import { copyCellOf } from '../grid/clipboard'
 import { DataGrid } from '../grid/DataGrid'
 import { openFallbackOf } from '../grid/openFallback'
 import { useRecordStack } from './recordStackContext'
@@ -62,7 +63,10 @@ export function ChildList({
         accessorFn: (row) => row[f.name],
         header: f.label,
         enableSorting: false,
-        meta: { align: alignOf(f.type) },
+        meta: {
+          align: alignOf(f.type),
+          copy: (row: Row) => copyCellOf(f, row[f.name], row, language, parent)
+        },
         cell: ({ row }) => formatValue(f, row.original[f.name], row.original, language, parent)
       })),
     [c.columns, language, parent]
