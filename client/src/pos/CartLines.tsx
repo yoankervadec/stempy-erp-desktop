@@ -153,6 +153,7 @@ function LineRow({
           ))}
           {line.discountPercent !== null && <Tag>-{count(line.discountPercent)} %</Tag>}
           {line.discountAmount !== null && <Tag>{money(`-${line.discountAmount}`)}</Tag>}
+          {line.lineKind === 'RETURN' && line.returnOfLineId == null && <Tag>{t('noReceipt')}</Tag>}
           {line.approvedByEmployeeId !== null && <Tag strong>{t('approvedTag')}</Tag>}
         </span>
       </span>

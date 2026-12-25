@@ -259,7 +259,8 @@ Without the variable these skip, or run only their read-only part.
   quantities asked in the pad, a line's quantity, a customer search and profile, a sale on
   account whose customer (`E2E Account`, made by the test) loses their credit before it is completed, a paid out approved
   and a paid in (their slips), hold and resume, an answer lost on the network (the scan counted once), a
-  return of one unit, the X report, the blind count and the closing report. A run that fails leaves the
+  return of one unit, a sale undone by a post-void (and one refused, already returned in part), a return
+  without a receipt, the X report, the blind count and the closing report. A run that fails leaves the
   till open; the next one picks it up and voids its cart.
 - Both POS specs run in a profile of their own (`ownProfile` in `e2e/app.ts`): a computer
   is paired to one workstation per company, so pairing it to `E2E-POS` would unpair the

@@ -99,6 +99,8 @@ export interface CartLine {
   discountAmount: string | null
   discountReasonCode: string | null
   approvedByEmployeeId: number | null
+  /** The receipt's line a return brings back; null: brought back without a receipt (13q). */
+  returnOfLineId?: number | null
   /** A line of a customer order being changed: its quantity and unit stay (13y). */
   replacesOrderLineId?: number | null
   lineAmount: string
@@ -125,6 +127,8 @@ export interface Cart {
   status: 'OPEN' | 'SUSPENDED' | 'COMPLETED' | 'VOIDED' | 'QUOTE'
   /** Once completed; absent before. */
   receiptNo?: string | null
+  /** A post-void: the receipt it undoes. Nothing on it changes, it is refunded or voided (13q). */
+  postVoidOfId?: number | null
   customerId: number | null
   note: string | null
   discountPercent: string | null

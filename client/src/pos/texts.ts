@@ -155,6 +155,12 @@ const TEXTS = {
   nextOne: { fr: 'Suivant', en: 'Next' },
   nextCustomer: { fr: 'Client suivant', en: 'Next customer' },
   nextFloat: { fr: 'Suivant : le fonds', en: 'Next: the float' },
+  noReceipt: { fr: 'Sans reçu', en: 'No receipt' },
+  noReceiptReturn: { fr: 'Retour sans reçu', en: 'Return without a receipt' },
+  noReceiptHint: {
+    fr: 'Balayez ou touchez ce qui revient. Le prix est fixé pour vous : le plus bas de la période récente.',
+    en: 'Scan or tap what comes back. The price is set for you: the lowest recent one.'
+  },
   noReturnLeft: { fr: 'Déjà tout retourné', en: 'All returned already' },
   noSale: { fr: 'Ouvrir le tiroir', en: 'Open the drawer' },
   none: { fr: 'Aucun', en: 'None' },
@@ -201,6 +207,19 @@ const TEXTS = {
   pin: { fr: 'NIP', en: 'PIN' },
   pos: { fr: 'Point de vente', en: 'Point of sale' },
   poNumber: { fr: 'Bon de commande du client', en: "Customer's purchase order" },
+  postVoid: { fr: 'Annuler la vente', en: 'Void the sale' },
+  postVoidHint: {
+    fr: 'Une vente faite par erreur, à cette caisse, avant sa fermeture : tout revient et se rembourse. Sinon, faites un retour.',
+    en: 'For a sale made by mistake at this till, before it closes: all of it comes back and is refunded. Otherwise, do a return.'
+  },
+  postVoidLocked: {
+    fr: "Annulation d'une vente : remboursez-la, ou annulez le panier. Rien d'autre ne change.",
+    en: 'Voiding a sale: refund it, or void the cart. Nothing else changes.'
+  },
+  postVoidRefund: {
+    fr: 'Remboursez comme la vente a été payée.',
+    en: 'Refund it the way the sale was paid.'
+  },
   price: { fr: 'Prix', en: 'Price' },
   print: { fr: 'Imprimer', en: 'Print' },
   printAgain: { fr: 'Imprimer une copie', en: 'Print a copy' },
@@ -227,6 +246,7 @@ const TEXTS = {
     fr: "La quantité d'une commande existante ne change pas : retirez la ligne et ajoutez-en une autre.",
     en: 'The quantity on an existing order does not change: remove the line and add another.'
   },
+  reasonThenVoid: { fr: 'Choisissez le motif, puis F9.', en: 'Choose the reason, then F9.' },
   reason: { fr: 'Motif', en: 'Reason' },
   reasonNone: { fr: 'Aucun motif actif de ce type.', en: 'No enabled reason of this kind.' },
   receipt: { fr: 'Reçu', en: 'Receipt' },

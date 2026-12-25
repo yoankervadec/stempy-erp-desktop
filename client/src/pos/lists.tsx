@@ -1,6 +1,11 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult
+} from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Unreadable } from './cartPanes'
+import { Reasons, Unreadable } from './cartPanes'
 import type { CatalogProduct } from './catalog'
 import { daysBetween, parseEntry, plain, scaled, unscaled } from './cents'
 import { useFrame } from './frameContext'
@@ -8,6 +13,7 @@ import { NumberPad } from './NumberPad'
 import { BarInput, Big, Choice, Figure, Tag, Tile } from './parts'
 import { PrintOutcome } from './payPanes'
 import { matches } from './search'
+import { useReason } from './setup'
 import { Sheet, type SheetRow } from './Sheet'
 import { useTill, type ListPane } from './tillContext'
 import {
@@ -163,19 +169,23 @@ function useAvailability(products: CatalogProduct[]): {
 /**
  * Browsing the catalog kept here: a tap chooses a product, another lets it go, and the
  * green button asks how many of each, one after the other, then shows the cart. Nothing
- * is added before the last answer.
+ * is added before the last answer. `returning`: the same for what comes back without a
+ * receipt, all of it in one request, so a supervisor is asked once.
  */
 export function ProductList({
   pane
 }: {
   pane: Extract<ListPane, { name: 'products' }>
 }): React.JSX.Element {
-  const { catalog, state, home, report, resolve, say } = useTill()
+  const { catalog, state, store, attempt, home, report, resolve, say } = useTill()
+  const returning = !!pane.returning
   const { t, count, money } = useFrame()
   const [text, setText] = useState(pane.text ?? '')
   const [category, setCategory] = useState<number>()
   /** In the order chosen; kept from one search or category to the next. */
   const [chosen, setChosen] = useState<number[]>([])
+  /** What was scanned to come back, by product: what the pad offers. */
+  const [scanned, setScanned] = useState<Record<number, string>>({})
   const [asking, setAsking] = useState<{ products: CatalogProduct[]; answers: string[] }>()
   const picked = chosen.flatMap((id) => catalog.get(id) ?? [])
   const { quantity, code } = parseEntry(text)
@@ -191,8 +201,10 @@ export function ProductList({
   const salesUnit = (p: CatalogProduct): string =>
     p.units.find((u) => u.unitOfMeasureId === p.salesUnitId)?.code ?? p.unitCode
 
-  const toggle = (p: CatalogProduct): void =>
+  const toggle = (p: CatalogProduct): void => {
     setChosen((ids) => (ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]))
+    if (returning) setScanned((all) => ({ ...all, [p.id]: '1' }))
+  }
   const add = (products: CatalogProduct[]): void => setAsking({ products, answers: [] })
   function answer(given: string): void {
     if (!asking) return
@@ -200,12 +212,41 @@ export function ProductList({
     const answers = [...asking.answers, given]
     if (answers.length < products.length) return setAsking({ products, answers })
     setAsking(undefined)
+    if (returning) return bringBack(products, answers)
     // Its number is a code the server reads as a scan, in the product's sales unit.
     products.forEach((p, i) => resolve(p.productNo, answers[i]))
     home()
   }
+  /** Its number is a code there too, in the product's sales unit. */
+  function bringBack(products: CatalogProduct[], quantities: string[]): void {
+    const lines = products.map((p, i) => ({ code: p.productNo, quantity: quantities[i] }))
+    const what = products.map((p, i) => `${count(quantities[i])} x ${p.name}`).join(', ')
+    attempt(
+      `${t('noReceiptReturn')}: ${what}`,
+      (approval) => store.post('returns', { lines }, { approval, versioned: true }),
+      home
+    )
+  }
+  /** One scan is one more to bring back ("3*" for three). */
+  function scanBack(p: CatalogProduct): void {
+    const before = chosen.includes(p.id) ? (scanned[p.id] ?? '1') : '0'
+    const now = plain(unscaled(scaled(before, 4) + scaled(quantity, 4), 4))
+    setScanned({ ...scanned, [p.id]: now })
+    if (!chosen.includes(p.id)) setChosen([...chosen, p.id])
+    say(t('added', { quantity: count(now), name: p.name }))
+    setText('')
+  }
   function enter(p: CatalogProduct | undefined, shift: boolean): void {
     if (shift) return p && toggle(p)
+    if (returning && code) {
+      const known = catalog.find(code)
+      if (known) return scanBack(known)
+      // Never left in the bar: the next scan would be typed after it.
+      if (!p) {
+        say(t('nothingMatches'))
+        return setText('')
+      }
+    }
     // A code scanned here is taken as it would be over the cart, or marked if unknown.
     const known = code ? catalog.find(code) : undefined
     if (code && (known || !p)) {
@@ -234,12 +275,12 @@ export function ProductList({
   return (
     <>
       <ListView
-        title={t('products')}
+        title={t(returning ? 'noReceiptReturn' : 'products')}
         heading={
           total > rows.length ? t('productsShown', { shown: rows.length, total }) : undefined
         }
         columns={[t('inStock'), t('price')]}
-        ask={t('productSearch')}
+        ask={t(returning ? 'scanReturn' : 'productSearch')}
         text={text}
         onText={(v) => (pane.typed && !v && chosen.length === 0 ? home() : setText(v))}
         rows={rows}
@@ -264,13 +305,14 @@ export function ProductList({
         onEnter={enter}
         footer={() => (
           <Big primary disabled={picked.length === 0} onClick={() => add(picked)}>
-            {t('addToCart')}
+            {t(returning ? 'returnTile' : 'addToCart')}
             {picked.length > 1 && ` (${picked.length})`}
           </Big>
         )}
       >
         {(p) => (
           <>
+            {returning && <p className={classes.notice}>{t('noReceiptHint')}</p>}
             {picked.length === 0 && <p className={classes.notice}>{t('productsHint')}</p>}
             {(picked.length > 1 || picked.some((c) => !rows.includes(c))) && (
               <>
@@ -327,8 +369,14 @@ export function ProductList({
           kind="quantity"
           positive
           // "3*" typed before the search is for one product.
-          value={asking.products.length === 1 ? quantity : '1'}
-          action={t(asking.answers.length < asking.products.length - 1 ? 'nextOne' : 'addToCart')}
+          value={scanned[asked.id] ?? (asking.products.length === 1 ? quantity : '1')}
+          action={t(
+            asking.answers.length < asking.products.length - 1
+              ? 'nextOne'
+              : returning
+                ? 'returnTile'
+                : 'addToCart'
+          )}
           onDone={answer}
           onClose={() => setAsking(undefined)}
         />
@@ -648,6 +696,10 @@ function ReceiptsList({ kinds, first }: { kinds: ReactNode; first: string }): Re
             disabled={!r || print.state.status === 'printing'}
             onClick={() => r && print.copy(r.id, r.receiptNo)}
           />
+          <Tile
+            label={t('noReceiptReturn')}
+            onClick={() => open({ name: 'products', returning: true })}
+          />
           <PrintOutcome state={print.state} />
         </>
       )}
@@ -655,19 +707,81 @@ function ReceiptsList({ kinds, first }: { kinds: ReactNode; first: string }): Re
   )
 }
 
-/** A receipt's lines: Enter or a tap marks what comes back, the green button returns it. */
-export function ReceiptList({ id }: { id: number }): React.JSX.Element {
-  const { store, catalog, attempt, home, say } = useTill()
-  const { t, money, count, date } = useFrame()
-  const [text, setText] = useState('')
-  /** What comes back, by line, in ten-thousandths as the quantities are. */
-  const [picked, setPicked] = useState<Record<number, number>>({})
-  const { data, error, isFetching } = useQuery({
+const useReceipt = (id: number): UseQueryResult<ReceiptDetail> =>
+  useQuery({
     queryKey: ['pos', 'receipt', id],
     queryFn: () => posCall<ReceiptDetail>({ method: 'GET', path: `/pos/receipts/${id}` }),
     staleTime: 0,
     gcTime: 0
   })
+
+/**
+ * A receipt about to be undone, for a reason. Which ones may be is the server's to say
+ * (this register, its session still open, nothing returned yet).
+ */
+export function PostVoidList({ id }: { id: number }): React.JSX.Element {
+  const { store, attempt, home, say } = useTill()
+  const { t, money, count, date } = useFrame()
+  const [reason, setReason] = useReason('VOID')
+  const { data, error } = useReceipt(id)
+  const receipt = data?.receipt
+  const undo = (): void => {
+    if (!receipt || reason === null) return
+    attempt(
+      `${t('postVoid')} - ${receipt.receiptNo}, ${money(receipt.total)}`,
+      (approval) => store.postVoid(id, reason, approval),
+      home
+    )
+  }
+  return (
+    <>
+      {/* Not on Enter: a scan ends with one. */}
+      <BarInput
+        label={t('reasonThenVoid')}
+        value=""
+        onChange={() => undefined}
+        onEnter={() => say(t('reasonThenVoid'))}
+      />
+      <Sheet
+        title={t('postVoid')}
+        heading={`${t('receipt')} ${receipt?.receiptNo ?? ''}`}
+        columns={[t('quantity'), t('refundable')]}
+        empty={data ? undefined : '...'}
+        rows={(data?.lines ?? []).map((x) => ({
+          key: String(x.id),
+          title: x.description,
+          detail: x.productNo,
+          mid: count(x.remaining),
+          end: money(x.refundable)
+        }))}
+        footer={
+          <Big primary disabled={!receipt || reason === null} onClick={undo}>
+            {t('postVoid')} <small>F9</small>
+          </Big>
+        }
+      >
+        {error && <Unreadable error={error} />}
+        <p className={classes.notice}>{t('postVoidHint')}</p>
+        {receipt && (
+          <>
+            <Figure name={t('date')} value={date(receipt.businessDate)} />
+            <Figure name={t('total')} value={money(receipt.total)} />
+          </>
+        )}
+        <Reasons kind="VOID" value={reason} onChange={setReason} />
+      </Sheet>
+    </>
+  )
+}
+
+/** A receipt's lines: Enter or a tap marks what comes back, the green button returns it. */
+export function ReceiptList({ id }: { id: number }): React.JSX.Element {
+  const { state, store, catalog, attempt, open, home, say } = useTill()
+  const { t, money, count, date } = useFrame()
+  const [text, setText] = useState('')
+  /** What comes back, by line, in ten-thousandths as the quantities are. */
+  const [picked, setPicked] = useState<Record<number, number>>({})
+  const { data, error, isFetching } = useReceipt(id)
   const lines = data?.lines ?? []
   const { quantity, code } = parseEntry(text)
   const scanned = code ? catalog.find(code)?.productNo : undefined
@@ -751,6 +865,17 @@ export function ReceiptList({ id }: { id: number }): React.JSX.Element {
             active={all}
             disabled={lines.every((x) => max(x) === 0)}
             onClick={() => setPicked(Object.fromEntries(lines.map((x) => [x.id, max(x)])))}
+          />
+          <Tile
+            danger
+            label={t('postVoid')}
+            disabled={!data}
+            onClick={() =>
+              // It takes a cart of its own.
+              productLines(state.cart).length > 0
+                ? say(t('finishCartFirst'))
+                : open({ name: 'postVoid', id })
+            }
           />
         </>
       )}

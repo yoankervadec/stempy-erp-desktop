@@ -18,13 +18,18 @@ export type Pane =
 
 /** A table on the left in the cart's place, its actions on the right. */
 export type ListPane =
-  /** `typed`: opened by typing over the cart, and closed again by erasing it. */
-  | { name: 'products'; text?: string; typed?: boolean }
+  /**
+   * `typed`: opened by typing over the cart, and closed again by erasing it.
+   * `returning`: for what comes back without a receipt.
+   */
+  | { name: 'products'; text?: string; typed?: boolean; returning?: boolean }
   | { name: 'customer' }
   /** Who the cart is for. */
   | { name: 'profile' }
   | { name: 'find'; kind?: 'held' | 'receipt'; text?: string }
   | { name: 'receipt'; id: number }
+  /** The same receipt, about to be undone. */
+  | { name: 'postVoid'; id: number }
   /** The drawer's day; with `move`, one more is being recorded. */
   | { name: 'drawer'; move?: MoveKind }
   | { name: 'count'; to: 'open' | 'close' }
@@ -33,7 +38,7 @@ export type ListPane =
   | { name: 'report'; report: Report }
 
 const TILL_LISTS = ['drawer', 'count', 'float', 'report']
-const LISTS = ['products', 'customer', 'profile', 'find', 'receipt', ...TILL_LISTS]
+const LISTS = ['products', 'customer', 'profile', 'find', 'receipt', 'postVoid', ...TILL_LISTS]
 export const isList = (pane: Pane | ListPane): pane is ListPane => LISTS.includes(pane.name)
 /** The tables of the till itself: no customer nor cart while they show. */
 export const isTillList = (pane: Pane | ListPane): boolean => TILL_LISTS.includes(pane.name)
@@ -55,6 +60,10 @@ export const heldByPayment = (checkout: Checkout | null): PosText | null =>
     : checkout?.payments.some((p) => p.status === 'APPROVED')
       ? 'voidPaymentsFirst'
       : null
+
+/** The same for the whole cart: a post-void does not change either, it is refunded or voided. */
+export const heldCart = ({ cart, checkout }: CartState): PosText | null =>
+  heldByPayment(checkout) ?? (cart?.postVoidOfId != null ? 'postVoidLocked' : null)
 
 /** POS permissions the till looks at to show a button; the server checks them all again. */
 export type PosPermission =

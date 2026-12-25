@@ -151,6 +151,9 @@ export function PayPane(): React.JSX.Element {
           )}
         </b>
       </div>
+      {!settled && state.cart?.postVoidOfId != null && (
+        <p className={classes.notice}>{t('postVoidRefund')}</p>
+      )}
       {taken.length > 0 && (
         <div>
           {taken.map((p) => (

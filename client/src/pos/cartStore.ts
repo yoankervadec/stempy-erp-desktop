@@ -207,10 +207,7 @@ export class CartStore {
   /** Another cart takes this register's place: a suspended one. An empty one gives way. */
   resume(id: number, approval?: Approval): Promise<void> {
     return this.queue(async () => {
-      const open = this.state.cart
-      if (open && productLines(open).length === 0) {
-        await this.write((cart) => ({ method: 'POST', path: `/pos/carts/${cart.id}/void` }))
-      }
+      await this.giveWay()
       this.accept(
         await this.send<CartAnswer>({
           method: 'POST',
@@ -218,6 +215,35 @@ export class CartStore {
           ...(approval && { body: { approval } })
         })
       )
+    })
+  }
+
+  /** An open cart with nothing on it leaves the register to another one. */
+  private async giveWay(): Promise<void> {
+    const open = this.state.cart
+    if (open && productLines(open).length === 0) {
+      await this.write((cart) => ({ method: 'POST', path: `/pos/carts/${cart.id}/void` }))
+    }
+  }
+
+  /** Undoes a receipt (API_GUIDE 13q): the register's cart brings all of it back, to refund. */
+  postVoid(receiptId: number, reasonCode: string, approval?: Approval): Promise<void> {
+    return this.queue(async () => {
+      await this.giveWay()
+      try {
+        this.accept(
+          await this.send<CartAnswer>({
+            method: 'POST',
+            path: `/pos/receipts/${receiptId}/post-void`,
+            body: { reasonCode, ...(approval && { approval }) }
+          })
+        )
+      } catch (e) {
+        if (!hasCode(e, 'CART_ALREADY_OPEN')) throw e
+        await this.read()
+        // Opened by an earlier try whose answer was lost: it is the one asked for.
+        if (this.state.cart?.postVoidOfId !== receiptId) throw e
+      }
     })
   }
 
