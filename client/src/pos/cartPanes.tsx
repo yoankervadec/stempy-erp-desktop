@@ -1,11 +1,18 @@
 import { useState } from 'react'
+import { useAsked, type AskedField } from './askFields'
 import { isAmount, plain, step, toCents, toWire } from './cents'
 import { useFrame } from './frameContext'
 import { NumberButton, NumberField, NumberPad } from './NumberPad'
-import { BarInput, Big, PaneFrame, Tile } from './parts'
-import { useReason, useReasons } from './setup'
+import { AskFields, BarInput, Big, PaneFrame, Tile } from './parts'
+import { useReason, useReasons, useSalesStaff, useTaxExemptions } from './setup'
 import { heldByPayment, isQuantityFixed, useTill } from './tillContext'
-import { productLines, type Approval, type CartLine } from './types'
+import {
+  NO_EXEMPTION,
+  productLines,
+  type Approval,
+  type CartLine,
+  type TaxExemptionType
+} from './types'
 import classes from './Till.module.css'
 import { messageOf } from './wire'
 
@@ -14,6 +21,9 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
   const { state, store, open, report, say } = useTill()
   const { t, money, count } = useFrame()
   const { cart, checkout } = state
+  const staff = useSalesStaff().data
+  const exemptions = useTaxExemptions().data
+  const exempt = cart?.taxExemptionCode ?? null
   const empty = productLines(cart).length === 0
   const paying = heldByPayment(checkout) !== null
   /** Nothing on it changes: it is refunded, or given up. */
@@ -55,6 +65,33 @@ export function HomePane({ onHold }: { onHold: () => void }): React.JSX.Element 
             active={!!cart?.note}
             disabled={locked}
             onClick={() => open({ name: 'note' })}
+          />
+          {(exempt !== null || !!exemptions?.length) && (
+            <Tile
+              label={t('taxExempt')}
+              value={
+                exempt === null
+                  ? undefined
+                  : (exemptions?.find((x) => x.code === exempt)?.name ?? exempt)
+              }
+              active={exempt !== null}
+              disabled={locked}
+              onClick={() => open({ name: 'tax' })}
+            />
+          )}
+          <Tile
+            label={t('salesperson')}
+            value={
+              // Someone who left the store since is not in the list.
+              cart
+                ? (staff?.find((x) => x.id === cart.salesStaffId)?.name ??
+                  cart._refs?.salesStaffId?.subtitle ??
+                  undefined)
+                : undefined
+            }
+            active={cart !== null && cart.salesStaffId !== cart.openedByEmployeeId}
+            disabled={locked}
+            onClick={() => open({ name: 'staff' })}
           />
           <Tile label={t('hold')} hotkey="F8" disabled={empty || locked} onClick={onHold} />
           <Tile danger label={t('void')} disabled={!cart} onClick={giveUp} />
@@ -429,6 +466,108 @@ export function NotePane({ value }: { value: string }): React.JSX.Element {
     >
       <BarInput label={t('cartNote')} value={note} onChange={setNote} onEnter={apply} />
       <p className={classes.notice}>{note || t('noteHint')}</p>
+    </PaneFrame>
+  )
+}
+
+/** The taxes not charged: which kind, then the card's number and whose it is. */
+export function TaxPane(): React.JSX.Element {
+  const { store, state, back, report, say } = useTill()
+  const { t } = useFrame()
+  const { data, error } = useTaxExemptions()
+  const stored = state.cart?.taxExemptionCode ?? null
+  const [code, setCode] = useState(stored)
+  const [cursor, setCursor] = useState(0)
+  const types = data ?? []
+  const type = types.find((x) => x.code === code)
+  const active = Math.min(cursor, types.length - 1)
+  const kinds = (
+    <>
+      {error && <Unreadable error={error} />}
+      <div className={classes.tiles2}>
+        {types.map((x, i) => (
+          <Tile
+            key={x.code}
+            label={x.name}
+            active={type ? x === type : i === active}
+            onClick={() => setCode(x.code)}
+          />
+        ))}
+        {stored !== null && (
+          <Tile
+            label={t('taxCharged')}
+            onClick={() => store.patch(NO_EXEMPTION).then(back, report)}
+          />
+        )}
+      </div>
+    </>
+  )
+  if (type) return <ExemptionPane key={type.code} type={type} kinds={kinds} />
+  return (
+    <PaneFrame title={t('taxExempt')}>
+      <BarInput
+        label={t('chooseExemption')}
+        value=""
+        placeholder={t('arrowsEnter')}
+        onChange={() => say(t('chooseExemption'))}
+        onEnter={() => types[active] && setCode(types[active].code)}
+        onMove={(by) => setCursor(Math.max(0, Math.min(active + by, types.length - 1)))}
+      />
+      {kinds}
+    </PaneFrame>
+  )
+}
+
+const EXEMPTION: AskedField[] = [
+  { key: 'taxExemptionNumber', label: 'taxNumber' },
+  { key: 'taxExemptionHolder', label: 'taxHolder' }
+]
+
+function ExemptionPane({
+  type,
+  kinds
+}: {
+  type: TaxExemptionType
+  kinds: React.ReactNode
+}): React.JSX.Element {
+  const { store, state, back, report } = useTill()
+  const { t } = useFrame()
+  const { cart } = state
+  const on = cart?.taxExemptionCode === type.code ? cart : null
+  const asked = useAsked(
+    EXEMPTION,
+    {
+      taxExemptionNumber: on?.taxExemptionNumber ?? '',
+      taxExemptionHolder: on?.taxExemptionHolder ?? ''
+    },
+    // Not every kind has a number: it may still be tapped.
+    type.numberRequired ? 0 : 1
+  )
+  function apply(): void {
+    if (state.busy) return
+    const { taxExemptionNumber, taxExemptionHolder } = asked.typed
+    store
+      .patch({
+        taxExemptionCode: type.code,
+        taxExemptionNumber: taxExemptionNumber.trim() || null,
+        taxExemptionHolder: taxExemptionHolder.trim() || null
+      })
+      .then(back, (error: unknown) => {
+        if (!asked.refuse(error)) report(error)
+      })
+  }
+  return (
+    <PaneFrame
+      title={t('taxExempt')}
+      footer={
+        <Big primary disabled={state.busy} onClick={apply}>
+          {t('apply')}
+        </Big>
+      }
+    >
+      {kinds}
+      <AskFields asked={asked} onDone={apply} />
+      <p className={classes.notice}>{t('taxExemptHint')}</p>
     </PaneFrame>
   )
 }

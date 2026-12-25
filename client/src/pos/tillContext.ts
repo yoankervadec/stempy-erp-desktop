@@ -12,6 +12,7 @@ export type Pane =
   | { name: 'lineDiscount'; id: number }
   | { name: 'discount' }
   | { name: 'note' }
+  | { name: 'tax' }
   | { name: 'pay' }
   | { name: 'void' }
   | { name: 'done'; cart: Cart; checkout: Checkout }
@@ -27,6 +28,8 @@ export type ListPane =
   | { name: 'customer'; paying?: boolean }
   /** Who the cart is for. */
   | { name: 'profile'; paying?: boolean }
+  /** Who the sale counts for. */
+  | { name: 'staff' }
   | { name: 'find'; kind?: 'held' | 'receipt'; text?: string }
   | { name: 'receipt'; id: number }
   /** The same receipt, about to be undone. */
@@ -39,7 +42,16 @@ export type ListPane =
   | { name: 'report'; report: Report }
 
 const TILL_LISTS = ['drawer', 'count', 'float', 'report']
-const LISTS = ['products', 'customer', 'profile', 'find', 'receipt', 'postVoid', ...TILL_LISTS]
+const LISTS = [
+  'products',
+  'customer',
+  'profile',
+  'staff',
+  'find',
+  'receipt',
+  'postVoid',
+  ...TILL_LISTS
+]
 export const isList = (pane: Pane | ListPane): pane is ListPane => LISTS.includes(pane.name)
 /** The tables of the till itself: no customer nor cart while they show. */
 export const isTillList = (pane: Pane | ListPane): boolean => TILL_LISTS.includes(pane.name)

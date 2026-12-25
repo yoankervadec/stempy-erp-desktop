@@ -1,24 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from '../api/client'
-import type { FieldError } from '../api/types'
+import { useAsked, type AskedField } from './askFields'
 import { fromCents, nextNotes, toCents, unsigned } from './cents'
 import { Unreadable } from './cartPanes'
 import { useFrame } from './frameContext'
 import { NumberPad } from './NumberPad'
-import { BarInput, Big, Choice, Figure, PaneFrame, Tile } from './parts'
+import { AskFields, BarInput, Big, Figure, PaneFrame, Tile } from './parts'
 import { useCardTerminal, useTenderTypes } from './setup'
-import type { PosText } from './texts'
 import { onTerminal, useTill, type PrintState } from './tillContext'
 import type { Cart, Checkout, Payment, TenderKind, TenderType } from './types'
 import classes from './Till.module.css'
 
-interface TenderField {
-  key: 'reference' | 'bank' | 'cardLast4'
-  label: PosText
-}
-
 /** What the cashier types with a tender (API_GUIDE 13m); the server checks it. */
-const FIELDS: Partial<Record<TenderKind, TenderField[]>> = {
+const FIELDS: Partial<Record<TenderKind, AskedField[]>> = {
   // On a standalone terminal only: `fieldsOf`.
   CARD: [
     { key: 'reference', label: 'approvalCode' },
@@ -61,7 +54,7 @@ export function PayPane(): React.JSX.Element {
   const nameOf = (x: TenderType): string => (x.kind === 'CARD' ? t('card') : x.name)
 
   /** What is typed after the amount; with a terminal, the server gets a card's from it. */
-  const fieldsOf = (kind: TenderKind): TenderField[] | undefined =>
+  const fieldsOf = (kind: TenderKind): AskedField[] | undefined =>
     kind === 'CARD' && terminal !== 'NONE' ? undefined : FIELDS[kind]
 
   function take(
@@ -332,26 +325,14 @@ function TenderPane({
 }): React.JSX.Element {
   const { state } = useTill()
   const { t, money } = useFrame()
-  const fields = FIELDS[tender.kind] ?? []
-  const [typed, setTyped] = useState<Record<string, string>>({})
-  const [asking, setAsking] = useState(0)
-  const [errors, setErrors] = useState<FieldError[]>([])
-  const asked = fields[asking]
+  const asked = useAsked(FIELDS[tender.kind] ?? [])
   const add = (): void => {
     if (state.busy) return
     onTake(
       Object.fromEntries(
-        Object.entries(typed).flatMap(([k, v]) => (v.trim() ? [[k, v.trim()]] : []))
+        Object.entries(asked.typed).flatMap(([k, v]) => (v.trim() ? [[k, v.trim()]] : []))
       ),
-      (error) => {
-        // Said beside the field it is about, and that field is asked again.
-        const said = error instanceof ApiError ? (error.problem.errors ?? []) : []
-        const at = fields.findIndex((f) => said.some((e) => e.field === f.key))
-        if (at < 0) return false
-        setErrors(said)
-        setAsking(at)
-        return true
-      }
+      asked.refuse
     )
   }
   return (
@@ -366,34 +347,7 @@ function TenderPane({
         </div>
       }
     >
-      <BarInput
-        key={asked.key}
-        label={t(asked.label)}
-        value={typed[asked.key] ?? ''}
-        onChange={(v) => {
-          setTyped({ ...typed, [asked.key]: v })
-          setErrors(errors.filter((e) => e.field !== asked.key))
-        }}
-        onEnter={() => (asking < fields.length - 1 ? setAsking(asking + 1) : add())}
-      />
-      {fields.map((f, i) => (
-        <Choice
-          key={f.key}
-          title={t(f.label)}
-          end={typed[f.key]}
-          active={i === asking}
-          onClick={() => setAsking(i)}
-        />
-      ))}
-      {fields.flatMap((f) =>
-        errors
-          .filter((e) => e.field === f.key)
-          .map((e) => (
-            <p key={f.key + e.code} className={classes.refused} role="alert">
-              {t(f.label)}: {e.message}
-            </p>
-          ))
-      )}
+      <AskFields asked={asked} onDone={add} />
     </PaneFrame>
   )
 }

@@ -13,14 +13,16 @@ import { NumberPad } from './NumberPad'
 import { BarInput, Big, Choice, Figure, Tag, Tile } from './parts'
 import { PrintOutcome } from './payPanes'
 import { matches } from './search'
-import { useReason } from './setup'
+import { useReason, useSalesStaff } from './setup'
 import { Sheet, type SheetRow } from './Sheet'
 import { useTill, type ListPane } from './tillContext'
 import {
+  NO_EXEMPTION,
   productLines,
   type Availability,
   type AvailabilityAnswer,
   type CustomerRow,
+  type Employee,
   type ReceiptDetail,
   type ReceiptLine,
   type ReceiptRow,
@@ -524,7 +526,9 @@ export function CustomerProfile({ paying }: { paying?: boolean }): React.JSX.Ele
   /** The cart becomes that payment: its total is the amount, taken as a sale's is. */
   function pay(accountPayment: string): void {
     setAsking(false)
-    store.patch({ accountPayment }).then(() => {
+    // Their exemption on file came with them: a payment has no taxes to take off.
+    const exempt = state.cart?.taxExemptionCode != null
+    store.patch({ accountPayment, ...(exempt && NO_EXEMPTION) }).then(() => {
       home()
       open({ name: 'pay' })
     }, report)
@@ -575,6 +579,60 @@ export function CustomerProfile({ paying }: { paying?: boolean }): React.JSX.Ele
         />
       )}
     </Sheet>
+  )
+}
+
+/** Who the sale counts for, by name or number; a badge is a number and Enter. */
+export function SalesStaffList(): React.JSX.Element {
+  const { state, store, home, report, say } = useTill()
+  const { t } = useFrame()
+  const [text, setText] = useState('')
+  const { data, error } = useSalesStaff()
+  const typed = text.trim().toLowerCase()
+  const isTyped = (e: Employee): boolean => e.employeeNo.toLowerCase() === typed
+  // The number typed in full comes before those that only contain it.
+  const rows = (data ?? [])
+    .filter((e) => matches(text, e.name, e.employeeNo))
+    .sort((a, b) => Number(isTyped(b)) - Number(isTyped(a)))
+  function choose(e: Employee | undefined): void {
+    if (e) return void store.patch({ salesStaffId: e.id }).then(home, report)
+    // Never left in the bar: the next badge would be typed after it.
+    say(t('nothingMatches'))
+    setText('')
+  }
+  return (
+    <ListView
+      title={t('salesperson')}
+      columns={['', '']}
+      ask={t('salespersonSearch')}
+      text={text}
+      onText={setText}
+      rows={rows}
+      loading={!data && !error}
+      keyOf={(e) => String(e.id)}
+      draw={(e) => ({
+        title: e.name,
+        detail: (
+          <>
+            <span>{e.employeeNo}</span>
+            {e.id === state.cart?.salesStaffId && <Tag strong>{t('cart')}</Tag>}
+          </>
+        )
+      })}
+      onEnter={choose}
+      footer={(e) => (
+        <Big primary disabled={!e || state.busy} onClick={() => choose(e)}>
+          {t('salespersonChoose')}
+        </Big>
+      )}
+    >
+      {() => (
+        <>
+          {error && <Unreadable error={error} />}
+          <p className={classes.notice}>{t('salespersonHint')}</p>
+        </>
+      )}
+    </ListView>
   )
 }
 
