@@ -40,7 +40,7 @@ import {
 } from './tillContext'
 import { ClosedPane, CountList, DrawerList, FloatList, ReportList } from './tillPanes'
 import { Totals } from './Totals'
-import type { Approval, Drawer } from './types'
+import { productLines, type Approval, type Drawer } from './types'
 import classes from './Till.module.css'
 import { usePrinting, useSlips } from './usePrinting'
 import { hasCode, isApproverRefused, messageOf, posCall, wantsApproval } from './wire'
@@ -188,9 +188,9 @@ export function Till({
         )
         return true
       },
-      lineOf: (id) => state.cart?.lines.find((x) => x.id === id),
+      lineOf: (id) => productLines(state.cart).find((x) => x.id === id),
       askQuantity: (id) => {
-        const line = state.cart?.lines.find((x) => x.id === id)
+        const line = productLines(state.cart).find((x) => x.id === id)
         if (!line) return
         if (paying) return say(t(paying))
         if (isQuantityFixed(line)) return say(t('quantityFixed'))
@@ -245,7 +245,7 @@ export function Till({
 
   /** The till itself is shown, or closed: no cart, no customer, no selling keys. */
   const atTill = !drawer.session || (!!pane && isTillList(pane))
-  const lines = cart?.lines ?? []
+  const lines = productLines(cart)
 
   function hold(): void {
     if (lines.length === 0) return

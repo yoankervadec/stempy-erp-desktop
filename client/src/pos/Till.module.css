@@ -302,7 +302,7 @@ button.who:hover,
   padding-block: 4px;
 }
 
-.line:hover {
+.line:not([data-paid]):hover {
   background-color: var(--soft);
 }
 

@@ -95,7 +95,7 @@ test("a journal entry's source no. opens its document", async () => {
 test("an invoice's lines select and copy as a list's rows do", async () => {
   await openLink(page, '/r/postedSalesInvoice/1')
   await expect(modals(page)).toHaveCount(1)
-  const line = modals(page).locator('table[data-collection] tbody tr').first()
+  const line = modals(page).locator('[data-collection] tbody tr').first()
   await line
     .locator('td')
     .first()
@@ -103,8 +103,9 @@ test("an invoice's lines select and copy as a list's rows do", async () => {
   await expect(line).toHaveAttribute('data-selected', 'true')
   await app.evaluate(({ clipboard }) => clipboard.writeText(''))
   await page.keyboard.press(`${MOD}+c`)
-  // A header row and the selected line, tab-separated.
+  // A header row and the selected line, tab-separated, its amounts as numbers.
   await expect.poll(async () => (await clipboardText(app)).trim().split('\n').length).toBe(2)
+  expect(await clipboardText(app)).not.toContain('$')
   // Esc drops the selection; the record stays open.
   await page.keyboard.press('Escape')
   await expect(line).not.toHaveAttribute('data-selected', 'true')

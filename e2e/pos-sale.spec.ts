@@ -277,7 +277,13 @@ test('a sale: scans, a code nobody knows, an approved discount, card and cash', 
   await expect(terminal).toBeVisible()
   await page.reload()
   await expect(terminal).toContainText('$20.00')
-  await expect(page.getByText('**** 0000')).toBeVisible()
+  // In the pane, and in the cart after its products; what was refused or called off is not.
+  await expect(page.getByText('**** 0000')).toHaveCount(2)
+  const paid = cart().locator('[data-paid]')
+  await expect(paid).toHaveCount(1)
+  await expect(paid).toContainText('$20.00')
+  // The products alone are counted.
+  await expect(page.locator('[data-pos-totals]')).toContainText(/Lines\s*2/)
   // A cheque wants its number and bank after the amount.
   await button('Cheque').click()
   await enter('10')
@@ -287,6 +293,7 @@ test('a sale: scans, a code nobody knows, an approved discount, card and cash', 
   await expect(page.getByRole('alert')).toContainText('Bank')
   await enter('E2E Bank')
   await expect(page.getByText('123 - E2E Bank')).toBeVisible()
+  await expect(paid).toHaveCount(2)
   // By the keyboard: the arrows, Enter, and the rest in cash.
   await expect(bar('How it is paid')).toBeFocused()
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp')

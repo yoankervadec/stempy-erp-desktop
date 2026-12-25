@@ -83,6 +83,7 @@ export interface Report {
   cashToSafe: string | null
 }
 
+/** A product of the cart, sold or brought back. */
 export interface CartLine {
   id: number
   lineNo: number
@@ -103,11 +104,27 @@ export interface CartLine {
   lineAmount: string
 }
 
+/** A payment, among the cart's lines after its products; `checkout` says what they come to. */
+export interface PaymentLine {
+  /** The payment's id in `checkout.payments` and in the payment routes. */
+  id: number
+  lineNo: number
+  lineKind: 'PAYMENT'
+  /** The tender's name. */
+  description: string
+  tenderTypeId: number
+  paymentAmount: string
+  paymentStatus: Payment['status']
+  paymentReference: string | null
+  cardLast4: string | null
+}
+
 export interface Cart {
   id: number
   version: number
   status: 'OPEN' | 'SUSPENDED' | 'COMPLETED' | 'VOIDED' | 'QUOTE'
-  receiptNo: string | null
+  /** Once completed; absent before. */
+  receiptNo?: string | null
   customerId: number | null
   note: string | null
   discountPercent: string | null
@@ -121,9 +138,20 @@ export interface Cart {
   qstAmount: string
   pstAmount: string
   total: string
-  lines: CartLine[]
+  /** Absent once completed or voided. Read through `productLines` and `paymentLines`. */
+  lines?: (CartLine | PaymentLine)[]
   _refs?: Record<string, { id: number; title: string; subtitle?: string | null } | undefined>
 }
+
+/** What is sold or brought back: what is counted and changed. */
+export const productLines = (cart: Cart | null): CartLine[] =>
+  (cart?.lines ?? []).filter((x) => x.lineKind !== 'PAYMENT')
+
+/** What was paid, or is on the terminal; a voided or refused payment counts for nothing. */
+export const paymentLines = (cart: Cart | null): PaymentLine[] =>
+  (cart?.lines ?? [])
+    .filter((x) => x.lineKind === 'PAYMENT')
+    .filter((x) => x.paymentStatus === 'APPROVED' || x.paymentStatus === 'PENDING')
 
 export type TenderKind = 'CASH' | 'CHEQUE' | 'CARD' | 'GIFT_CARD' | 'STORE_CREDIT' | 'ON_ACCOUNT'
 

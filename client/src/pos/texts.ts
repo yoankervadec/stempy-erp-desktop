@@ -195,6 +195,7 @@ const TEXTS = {
   paidOut: { fr: "Sortie d'argent", en: 'Paid out' },
   pay: { fr: 'Payer', en: 'Pay' },
   payment: { fr: 'Paiement', en: 'Payment' },
+  payments: { fr: 'Paiements', en: 'Payments' },
   percent: { fr: 'Pourcentage', en: 'Percent' },
   phone: { fr: 'Téléphone', en: 'Phone' },
   pin: { fr: 'NIP', en: 'PIN' },

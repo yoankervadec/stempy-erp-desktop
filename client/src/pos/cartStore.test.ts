@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { ApiRequest, ApiResponse } from '../../../src/shared/bridge'
 import { ApiError } from '../api/client'
 import { CartStore, linesWith, type Send } from './cartStore'
-import type { Cart, CartAnswer, CartLine } from './types'
+import {
+  paymentLines,
+  productLines,
+  type Cart,
+  type CartAnswer,
+  type CartLine,
+  type PaymentLine
+} from './types'
 
-const line = (id: number): CartLine => ({ id, quantity: '1.0000' }) as CartLine
+const line = (id: number): CartLine => ({ id, lineKind: 'SALE', quantity: '1.0000' }) as CartLine
 function answer(version: number, extra: Partial<CartAnswer> = {}, status = 'OPEN'): CartAnswer {
   const cart = { id: 7, version, status, lines: [line(1), line(2)] } as unknown as Cart
   return { cart, checkout: {} as CartAnswer['checkout'], warnings: [], ...extra }
@@ -188,8 +195,50 @@ describe('CartStore', () => {
 })
 
 it('a PATCH names every line kept', () => {
-  expect(linesWith([line(1), line(2)], 2, { unitPrice: '3' })).toEqual([
+  expect(linesWith(answer(0).cart, 2, { unitPrice: '3' })).toEqual([
     { id: 1 },
     { id: 2, unitPrice: '3' }
   ])
+})
+
+describe('payments among the lines', () => {
+  const paid = (id: number, paymentStatus: string): PaymentLine =>
+    ({ id, lineKind: 'PAYMENT', paymentStatus }) as PaymentLine
+  const { cart } = answer(0)
+  cart.lines?.push(paid(5, 'VOIDED'), paid(6, 'APPROVED'), paid(7, 'DECLINED'), paid(8, 'PENDING'))
+
+  it('are no product, and only those that count show', () => {
+    expect(productLines(cart).map((x) => x.id)).toEqual([1, 2])
+    expect(paymentLines(cart).map((x) => x.id)).toEqual([6, 8])
+  })
+
+  it('are left out of a PATCH: the server keeps them', () => {
+    expect(linesWith(cart, 1, null)).toEqual([{ id: 2 }])
+  })
+
+  it('and products are absent from a finished cart', () => {
+    const finished = { ...cart, status: 'COMPLETED', lines: undefined } as Cart
+    expect([productLines(finished), paymentLines(finished)]).toEqual([[], []])
+  })
+
+  it('an empty cart gives way to a held one, whatever payment was voided on it', async () => {
+    const s = server()
+    const store = new CartStore(s.send)
+    const loaded = store.reload()
+    const empty = answer(0)
+    empty.cart.lines = [paid(5, 'VOIDED')]
+    await s.next(empty)
+    await loaded
+    const resumed = store.resume(9)
+    const voided = answer(1, {}, 'VOIDED')
+    delete voided.cart.lines
+    await s.next(voided)
+    await s.next(answer(4))
+    await resumed
+    expect(s.asked.slice(1).map((r) => r.path)).toEqual([
+      '/pos/carts/7/void',
+      '/pos/carts/9/resume'
+    ])
+    expect(store.getState().cart?.version).toBe(4)
+  })
 })

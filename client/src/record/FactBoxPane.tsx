@@ -173,6 +173,7 @@ export function FactBoxPane({
   record: Row
 }): React.JSX.Element | null {
   const t = useText()
+  const meta = useMeta()
   const drill = useDrillDown()
   // Collapsed or not: the user's, the same for every record.
   const [collapsed, setCollapsed] = usePreference('record.factBoxesCollapsed', false, isBoolean)
@@ -180,7 +181,12 @@ export function FactBoxPane({
   const panels = usePresence(!collapsed)
   const boxes = (resource.layout.factboxes ?? [])
     .map((box) => ({ box, target: drill.resolve(box.link, { row: record }) }))
-    .filter((x) => x.target !== null && x.target.kind !== 'record')
+    // A list whose record has no value for it (a voided sale's invoice) shows empty, not asked.
+    .filter(({ box: { link }, target }) =>
+      target
+        ? target.kind !== 'record'
+        : 'list' in link && meta.resources.some((r) => r.key === link.list)
+    )
   if (boxes.length === 0) return null
   const version = record.version
   const label = t(collapsed ? 'showFactBoxes' : 'hideFactBoxes')
@@ -208,7 +214,11 @@ export function FactBoxPane({
           {boxes.map(({ box, target }) => (
             <section key={box.name} className={classes.box}>
               <Text className={classes.title}>{box.label}</Text>
-              {target!.kind === 'report' ? (
+              {!target ? (
+                <Text size="xs" c="dimmed">
+                  {t('noRows')}
+                </Text>
+              ) : target.kind === 'report' ? (
                 <ReportBox target={target as ReportTarget} version={version} />
               ) : (
                 <ListBox box={box} target={target as ListTarget} version={version} />

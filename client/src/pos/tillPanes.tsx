@@ -12,7 +12,15 @@ import { Sheet, type SheetRow } from './Sheet'
 import type { PosText } from './texts'
 import { NO_COUNT, useTill, type CountEntry, type PosPermission } from './tillContext'
 import type { ApiRequest } from '../../../src/shared/bridge'
-import type { Approval, Count, Drawer, MoveKind, Movement, Report } from './types'
+import {
+  productLines,
+  type Approval,
+  type Count,
+  type Drawer,
+  type MoveKind,
+  type Movement,
+  type Report
+} from './types'
 import classes from './Till.module.css'
 import { useTestPrinter } from './useTestPrinter'
 import { once, posCall } from './wire'
@@ -154,7 +162,7 @@ export function DrawerList({ move }: { move?: MoveKind }): React.JSX.Element | n
   }
   if (move) return <Sheet title={t(MOVES[move].name)} {...table} side={<MovePane kind={move} />} />
   const close = (): void => {
-    if (state.cart?.lines.length) return say(t('finishCartFirst'))
+    if (productLines(state.cart).length > 0) return say(t('finishCartFirst'))
     open({ name: 'count', to: 'close' })
     if (!drawer.hasCashDrawer) return
     // Once, here: each kick is in the session's history.
