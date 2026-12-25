@@ -36,7 +36,8 @@ export function CartLines({
     )
   }
   const sold = lines.filter((x) => x.lineKind === 'SALE')
-  const back = lines.filter((x) => x.lineKind !== 'SALE')
+  const back = lines.filter((x) => x.lineKind === 'RETURN')
+  const adjusted = lines.filter((x) => x.lineKind === 'PRICE_ADJUSTMENT')
   const row = (x: CartLine): React.JSX.Element => (
     <LineRow
       key={x.id}
@@ -63,6 +64,8 @@ export function CartLines({
       {sold.map(row)}
       {back.length > 0 && <h3 className={classes.group}>{t('broughtBack')}</h3>}
       {back.map(row)}
+      {adjusted.length > 0 && <h3 className={classes.group}>{t('priceAdjustments')}</h3>}
+      {adjusted.map(row)}
       {pending.map((p) => (
         <div key={p.key} className={classes.line} data-pending>
           <span className={classes.qty}>{count(p.quantity)}</span>
@@ -137,7 +140,7 @@ function LineRow({
   onOpen: () => void
 }): React.JSX.Element {
   const { catalog } = useTill()
-  const { t, money, count } = useFrame()
+  const { t, money, count, date } = useFrame()
   const row = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     // In braces: scrollIntoView answers a promise, which an effect may not return.
@@ -146,7 +149,10 @@ function LineRow({
   const product = catalog.get(line.productId)
   const unit = product?.units.find((u) => u.unitOfMeasureId === line.unitOfMeasureId)
   const taken = line.lineKind !== 'SALE'
-  const overridden = line.listPrice !== null && toCents(line.listPrice) !== toCents(line.unitPrice)
+  const adjusted = line.lineKind === 'PRICE_ADJUSTMENT'
+  // An adjustment's price is the drop of one unit, not a price of its own.
+  const overridden =
+    !adjusted && line.listPrice !== null && toCents(line.listPrice) !== toCents(line.unitPrice)
   return (
     <button
       ref={row}
@@ -156,7 +162,9 @@ function LineRow({
       data-return={taken || undefined}
       onClick={onOpen}
     >
-      <span className={classes.qty}>{count(taken ? `-${line.quantity}` : line.quantity)}</span>
+      <span className={classes.qty}>
+        {count(taken && !adjusted ? `-${line.quantity}` : line.quantity)}
+      </span>
       <span className={classes.what}>
         <span className={classes.name}>{line.description}</span>
         <span className={classes.tags}>
@@ -170,12 +178,13 @@ function LineRow({
           {line.discountPercent !== null && <Tag>-{count(line.discountPercent)} %</Tag>}
           {line.discountAmount !== null && <Tag>{money(`-${line.discountAmount}`)}</Tag>}
           {line.lineKind === 'RETURN' && line.returnOfLineId == null && <Tag>{t('noReceipt')}</Tag>}
+          {line.priceDate != null && <Tag>{t('priceOf', { date: date(line.priceDate) })}</Tag>}
           {line.approvedByEmployeeId !== null && <Tag strong>{t('approvedTag')}</Tag>}
         </span>
       </span>
       <span className={classes.unit}>
         {overridden && <s>{money(line.listPrice ?? '0')} </s>}
-        {money(line.unitPrice)}
+        {money(adjusted ? `-${line.unitPrice}` : line.unitPrice)}
       </span>
       <span className={classes.lineTotal}>
         <b>{money(line.lineAmount)}</b>

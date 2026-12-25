@@ -75,6 +75,7 @@ export interface Report {
    */
   sales: Tally & {
     returns: Tally
+    priceAdjustments?: Tally
     onAccount?: Tally
     accountPayments?: Tally
     taxExempt?: Tally
@@ -108,8 +109,11 @@ export interface CartLine {
   discountAmount: string | null
   discountReasonCode: string | null
   approvedByEmployeeId: number | null
-  /** The receipt's line a return brings back; null: brought back without a receipt (13q). */
+  /** The receipt's line a return brings back, or whose price dropped; null: brought back without a receipt (13q). */
   returnOfLineId?: number | null
+  /** Sold at the price of that day, and why (13r); null: today's. */
+  priceDate?: string | null
+  priceDateReasonCode?: string | null
   /** A line of a customer order being changed: its quantity and unit stay (13y). */
   replacesOrderLineId?: number | null
   lineAmount: string
@@ -251,6 +255,7 @@ export interface ReceiptRow {
 
 export interface ReceiptLine {
   id: number
+  productId: number
   productNo: string
   description: string
   quantity: string

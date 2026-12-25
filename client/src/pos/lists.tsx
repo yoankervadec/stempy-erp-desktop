@@ -29,7 +29,7 @@ import {
   type SuspendedCart
 } from './types'
 import classes from './Till.module.css'
-import { posCall } from './wire'
+import { posCall, refusedLines } from './wire'
 
 /** The rows drawn at once; past them, the search is to be made narrower. */
 const SHOWN = 100
@@ -862,6 +862,110 @@ export function PostVoidList({ id }: { id: number }): React.JSX.Element {
   )
 }
 
+/**
+ * What was bought and costs less now: the difference is given back. Which lines may be,
+ * and how much, is the server's to say; today's price beside each only helps to choose.
+ */
+export function AdjustList({ id }: { id: number }): React.JSX.Element {
+  const { state, store, catalog, attempt, home, report, say } = useTill()
+  const { t, money, count, date } = useFrame()
+  const [text, setText] = useState('')
+  const [chosen, setChosen] = useState<number[]>([])
+  const [refused, setRefused] = useState<Record<number, string>>({})
+  const { data, error, isFetching } = useReceipt(id)
+  // The price that dropped may have since this till last asked.
+  useEffect(() => {
+    catalog.sync().catch(report)
+  }, [catalog, report])
+  const lines = data?.lines ?? []
+  const no = data?.receipt.receiptNo ?? ''
+  const code = text.trim()
+  const scanned = code ? catalog.find(code)?.productNo : undefined
+  const rows = lines.filter(
+    (x) => x.productNo === scanned || matches(code, x.productNo, x.description)
+  )
+  const inCart = (x: ReceiptLine): boolean =>
+    productLines(state.cart).some(
+      (y) => y.lineKind === 'PRICE_ADJUSTMENT' && y.returnOfLineId === x.id
+    )
+  const today = (x: ReceiptLine): string | null => catalog.get(x.productId)?.unitPrice ?? null
+
+  function toggle(x: ReceiptLine): void {
+    setRefused({})
+    setChosen((ids) => (ids.includes(x.id) ? ids.filter((y) => y !== x.id) : [...ids, x.id]))
+  }
+  function enter(x: ReceiptLine | undefined): void {
+    setText('')
+    // The same code scanned twice still chooses it: only a tap lets go.
+    const line = (scanned && rows.find((y) => !chosen.includes(y.id))) || x
+    if (!line) return code ? say(t(data ? 'notOnReceipt' : 'scanAgain', { code })) : undefined
+    if (!scanned || !chosen.includes(line.id)) toggle(line)
+  }
+  function adjust(): void {
+    const sent = lines.filter((x) => chosen.includes(x.id)).map((x) => x.id)
+    // The server adds them after the cart's lines, without those already there.
+    const added = lines.filter((x) => chosen.includes(x.id) && !inCart(x))
+    const before = productLines(state.cart).length
+    attempt(
+      `${t('priceAdjustment')} - ${no}, ${date(data?.receipt.businessDate ?? '')}`,
+      (approval) =>
+        store.post(
+          'price-adjustments',
+          { lines: sent.map((lineId) => ({ lineId })) },
+          { approval, versioned: true }
+        ),
+      home,
+      (e) => {
+        const said = refusedLines(e, before)
+        const named = added.flatMap((x, i) => (said[i] ? [[x.id, said[i]] as const] : []))
+        setRefused(Object.fromEntries(named))
+        return named.length > 0
+      }
+    )
+  }
+  return (
+    <ListView
+      title={t('priceAdjustment')}
+      heading={`${t('receipt')} ${no}`}
+      columns={[t('remaining'), t('priceToday')]}
+      ask={t('scanAdjust')}
+      text={text}
+      onText={setText}
+      rows={rows}
+      loading={isFetching}
+      keyOf={(x) => String(x.id)}
+      draw={(x) => ({
+        title: x.description,
+        detail: (
+          <>
+            <span>{x.productNo}</span>
+            {inCart(x) && <Tag strong>{t('cart')}</Tag>}
+            {refused[x.id] && <Tag warn>{refused[x.id]}</Tag>}
+          </>
+        ),
+        mid: `${count(x.remaining)} / ${count(x.quantity)}`,
+        end: today(x) !== null && money(today(x) ?? '0')
+      })}
+      chosen={(x) => chosen.includes(x.id)}
+      onTap={toggle}
+      onEnter={enter}
+      footer={() => (
+        <Big primary disabled={chosen.length === 0 || state.busy} onClick={adjust}>
+          {t('adjustLines', { count: chosen.length })} <small>F9</small>
+        </Big>
+      )}
+    >
+      {() => (
+        <>
+          {error && <Unreadable error={error} />}
+          <p className={classes.notice}>{t('adjustHint')}</p>
+          {data && <Figure name={t('date')} value={date(data.receipt.businessDate)} />}
+        </>
+      )}
+    </ListView>
+  )
+}
+
 /** A receipt's lines: Enter or a tap marks what comes back, the green button returns it. */
 export function ReceiptList({ id }: { id: number }): React.JSX.Element {
   const { state, store, catalog, attempt, open, home, say } = useTill()
@@ -953,6 +1057,11 @@ export function ReceiptList({ id }: { id: number }): React.JSX.Element {
             active={all}
             disabled={lines.every((x) => max(x) === 0)}
             onClick={() => setPicked(Object.fromEntries(lines.map((x) => [x.id, max(x)])))}
+          />
+          <Tile
+            label={t('priceAdjustment')}
+            disabled={lines.length === 0}
+            onClick={() => open({ name: 'adjust', id })}
           />
           <Tile
             danger

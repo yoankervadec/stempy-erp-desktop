@@ -8,6 +8,7 @@ import { Frame } from './Frame'
 import { useFrame } from './frameContext'
 import { isAmount } from './cents'
 import {
+  AdjustList,
   CustomerList,
   CustomerProfile,
   FindList,
@@ -21,6 +22,7 @@ import {
   HomePane,
   LinePane,
   NotePane,
+  PastPricePane,
   PricePane,
   QuantityPad,
   TaxPane,
@@ -32,11 +34,11 @@ import { usePosPermissions, useSetupReady } from './setup'
 import { StaffPin } from './StaffPin'
 import { usePosText } from './texts'
 import {
+  fixedQuantity,
   heldByPayment,
   heldCart,
   isForClosed,
   isList,
-  isQuantityFixed,
   isTillList,
   NO_COUNT,
   onTerminal,
@@ -205,7 +207,8 @@ export function Till({
         const line = productLines(state.cart).find((x) => x.id === id)
         if (!line) return
         if (held) return say(t(held))
-        if (isQuantityFixed(line)) return say(t('quantityFixed'))
+        const fixed = fixedQuantity(line)
+        if (fixed) return say(t(fixed))
         setAsking(id)
       },
       complete: () => {
@@ -360,8 +363,9 @@ export function Till({
             disabled={!drawer.session}
             onQuantity={(quantity) => {
               const line = till.lineOf(cursor ?? -1)
+              const fixed = line && fixedQuantity(line)
               if (held) say(t(held))
-              else if (line && isQuantityFixed(line)) say(t('quantityFixed'))
+              else if (fixed) say(t(fixed))
               else if (line) store.patchLine(line.id, { quantity }).catch(report)
             }}
             onMove={moveCursor}
@@ -474,6 +478,8 @@ function PaneBody({ pane }: { pane: Pane }): React.JSX.Element | null {
         return <LinePane line={line} />
       case 'price':
         return <PricePane line={line} />
+      case 'pastPrice':
+        return <PastPricePane line={line} />
       case 'lineDiscount':
         return <DiscountPane line={line} />
     }
@@ -510,6 +516,8 @@ function ListBody({ pane }: { pane: ListPane }): React.JSX.Element {
       return <ReceiptList id={pane.id} />
     case 'postVoid':
       return <PostVoidList id={pane.id} />
+    case 'adjust':
+      return <AdjustList id={pane.id} />
     case 'drawer':
       return <DrawerList move={pane.move} />
     case 'count':

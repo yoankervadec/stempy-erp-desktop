@@ -1141,3 +1141,15 @@ button.who:hover,
   font-size: 12px;
   overflow-x: auto;
 }
+
+.calendar {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+}
+
+/* The till's buttons take the text's colour, a day chosen too: unreadable on green. */
+.till .calendar button[data-selected] {
+  color: var(--mantine-color-white);
+}

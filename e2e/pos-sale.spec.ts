@@ -15,7 +15,7 @@ import { e2eUser, needsServer, ownProfile, ROOT } from './app'
  * open, sell (scan, refused code, discount approved by a supervisor, card and cash),
  * hold and resume, an answer lost on the network, a return, a post-void, a return
  * without a receipt, a payment on account, a sale without taxes for another
- * salesperson, close.
+ * salesperson, a price adjustment, a past price, close.
  *
  * Writes to the server: runs only with STEMPY_E2E_WRITE=1, and posts for real (two
  * sales' worth of stock, sales and cash entries in the company). As STEMPY_E2E_USER
@@ -24,7 +24,8 @@ import { e2eUser, needsServer, ownProfile, ROOT } from './app'
  * E2E_STORE of pos-signin.spec.ts (a store account without any back-office role), the
  * reason codes E2E_IN and E2E_OUT (to a card tender's account), the POS roles E2E_CASHIER and E2E_SUPERVISOR, and the employees 9001
  * and 9002. It needs another register to take the till's cash account from the first
- * time, and the products PR0001 and PR0002 with a price.
+ * time, and the products PR0001 and PR0002 with a price; it makes the service
+ * E2EDROP1 and changes its price twice a run.
  */
 needsServer()
 test.skip(process.env.STEMPY_E2E_WRITE !== '1', 'set STEMPY_E2E_WRITE=1 to run tests that write')
@@ -486,16 +487,22 @@ test('credit gone since the payment on account: it is taken again, with an appro
 })
 
 test('a customer pays on their account, in cash: no products, the new balance', async () => {
-  const no = String(
-    (await findOne(admin, '/masterdata/customers', 'name', 'E2E Account'))?.customerNo
-  )
+  // Not E2E Account: what is paid here, run after run, would be credit it may buy with.
+  const other = await findOne(admin, '/masterdata/customers', 'name', 'E2E Account')
+  const payer = await upsert(admin, '/masterdata/customers', 'name', {
+    name: 'E2E Payer',
+    currencyId: other?.currencyId,
+    countryCode: 'CA',
+    isEnabled: true
+  })
+  const no = String(payer.customerNo)
   const pad = page.getByRole('dialog')
   const start = async (amount: string): Promise<void> => {
     await button('Payment on account').click()
     await page.keyboard.type(no)
     await expect(button('Choose this customer')).toBeEnabled()
     await page.keyboard.press('Enter')
-    await expect(pad).toContainText('E2E Account')
+    await expect(pad).toContainText('E2E Payer')
     await enter(amount)
     await expect(page.locator('[data-pos-due]')).toContainText(`$${amount}`)
   }
@@ -605,6 +612,110 @@ test('an exempt customer still pays on their account', async () => {
   await enter('3.00')
   await expect(page.locator('[data-pos-due]')).toContainText('$3.00')
   await page.keyboard.press('Escape')
+  await button(/^Void/).click()
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+})
+
+/** Sets a product's price from today, as a price change approved at once. */
+async function priceOf(productId: unknown, newPrice: string): Promise<void> {
+  const { today } = (await call(admin, 'GET', '/auth/me')) as { today: string }
+  const change = await call(admin, 'POST', '/pricing/price-changes', {
+    effectiveDate: today,
+    description: 'E2E',
+    lines: [{ productId, newPrice }]
+  })
+  await call(admin, 'POST', `/pricing/price-changes/${String(change.id)}/approve`)
+}
+
+test('a price dropped since the sale: the difference is given back, no goods', async () => {
+  const like = await findOne(admin, '/masterdata/products', 'productNo', 'PR0001')
+  const product =
+    (await findOne(admin, '/masterdata/products', 'productNo', 'E2EDROP1')) ??
+    (await call(admin, 'POST', '/masterdata/products', {
+      productNo: 'E2EDROP1',
+      name: 'E2E price drop',
+      type: 'SERVICE',
+      unitAmount: '20.00',
+      currencyId: like?.currencyId,
+      unitOfMeasureId: like?.unitOfMeasureId,
+      productCategoryId: like?.productCategoryId,
+      isEnabled: true
+    }))
+  await priceOf(product.id, '20.00')
+  await scan('2*E2EDROP1')
+  await scan('PR0001')
+  await expect(line('E2E price drop')).toContainText('$40.00')
+  await expect(line('PR0001')).toContainText('$')
+  await page.keyboard.press('F9')
+  await button(/^Cash$/).click()
+  await page.keyboard.press('Enter')
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Sale complete')
+  const heading = done().getByRole('heading', { name: /^Receipt/ })
+  const sold = ((await heading.textContent()) ?? '').replace('Receipt', '').trim()
+  await page.keyboard.press('Enter')
+
+  await priceOf(product.id, '15.00')
+  await scan(sold)
+  await expect(button(new RegExp(sold)).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await button('Price adjustment').click()
+  await expect(bar('Scan or search the receipt')).toBeFocused()
+  await expect(button(/^Adjust 0/)).toBeDisabled()
+  await enter('PR0001')
+  await enter('E2EDROP1')
+  // One of them costs the same: said on its row, and nothing is adjusted.
+  await button(/^Adjust 2/).click()
+  const row = (no: string): ReturnType<Page['locator']> =>
+    page.locator('main').getByRole('button', { name: new RegExp(no) })
+  await expect(row('PR0001')).toContainText("isn't below")
+  await expect(row('E2EDROP1')).toContainText('$15.00')
+  await expect(row('E2EDROP1')).not.toContainText("isn't below")
+  await row('PR0001').click()
+  await button(/^Adjust 1/).click()
+  await staff(SUPERVISOR, "Approver's staff ID")
+  await expect(line('E2E price drop')).toContainText('-$10.00')
+  await expect(cart()).toContainText('Price adjustments')
+  // Its quantity is what the customer still has.
+  await line('E2E price drop').click()
+  await expect(button(/^Change the quantity/)).toBeDisabled()
+  await page.keyboard.press('F9')
+  await page.keyboard.press('F9')
+  await button(/^Cash$/).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Refund' }).click()
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Refund complete')
+  await expect(done().locator('pre')).toContainText('Price adjustment')
+  await page.keyboard.press('Enter')
+})
+
+test('the price of an earlier day, for a reason, with an approval', async () => {
+  await scan('PR0001')
+  await line('PR0001').click()
+  await button(/^Past price/).click()
+  await expect(bar('Date of the price')).toBeFocused()
+  await expect(button('Apply')).toBeDisabled()
+  // Two days ago, by the arrows.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await button('Quoted price').click()
+  await page.keyboard.press('Enter')
+  await staff(SUPERVISOR, "Approver's staff ID")
+  await expect(line('PR0001')).toContainText('Price of')
+  // A scan is at today's price: a line of its own.
+  await scan('PR0001')
+  await expect(cart().locator('> *', { hasText: 'PR0001' })).toHaveCount(2)
+  await cart().locator('> *', { hasText: 'Price of' }).click()
+  await button(/^Past price/).click()
+  await button("Today's price").click()
+  await expect(cart()).not.toContainText('Price of')
+  for (const left of [1, 0]) {
+    await line('PR0001').click()
+    await button(/^Remove/).click()
+    await expect(cart().locator('> *', { hasText: 'PR0001' })).toHaveCount(left)
+  }
   await button(/^Void/).click()
   await expect(page.getByText('Scan a product to start.')).toBeVisible()
 })
@@ -783,6 +894,7 @@ test('closing: a blind count, then the report', async () => {
   await expect(button(/^\+\s*Paid in/).first()).toContainText('$5.00')
   await button(/^X report/).click()
   await expect(page.getByText('Tax exempt, before tax')).toBeVisible()
+  await expect(page.getByText('Price adjustments')).toBeVisible()
   await expect(page.getByText('Payments on account')).toBeVisible()
   await expect(page.locator('pre')).toHaveCount(0)
   await button('Print').click()

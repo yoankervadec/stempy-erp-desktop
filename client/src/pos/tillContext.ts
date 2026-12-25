@@ -9,6 +9,7 @@ import type { Approval, Cart, CartLine, Checkout, Drawer, MoveKind, Payment, Rep
 export type Pane =
   | { name: 'line'; id: number }
   | { name: 'price'; id: number }
+  | { name: 'pastPrice'; id: number }
   | { name: 'lineDiscount'; id: number }
   | { name: 'discount' }
   | { name: 'note' }
@@ -34,6 +35,8 @@ export type ListPane =
   | { name: 'receipt'; id: number }
   /** The same receipt, about to be undone. */
   | { name: 'postVoid'; id: number }
+  /** The same, for what has a lower price since. */
+  | { name: 'adjust'; id: number }
   /** The drawer's day; with `move`, one more is being recorded. */
   | { name: 'drawer'; move?: MoveKind }
   | { name: 'count'; to: 'open' | 'close' }
@@ -50,6 +53,7 @@ const LISTS = [
   'find',
   'receipt',
   'postVoid',
+  'adjust',
   ...TILL_LISTS
 ]
 export const isList = (pane: Pane | ListPane): pane is ListPane => LISTS.includes(pane.name)
@@ -59,8 +63,16 @@ export const isTillList = (pane: Pane | ListPane): boolean => TILL_LISTS.include
 export const isForClosed = (pane: Pane | ListPane): boolean =>
   ['count', 'report'].includes(pane.name)
 
-/** The quantity of an order's line is the order's: the server refuses another one. */
-export const isQuantityFixed = (line: CartLine): boolean => line.replacesOrderLineId != null
+/**
+ * Why the server would refuse another quantity, or null: an order's line has the
+ * order's, a price adjustment the units the customer still has.
+ */
+export const fixedQuantity = (line: CartLine): PosText | null =>
+  line.lineKind === 'PRICE_ADJUSTMENT'
+    ? 'adjustedFixed'
+    : line.replacesOrderLineId != null
+      ? 'quantityFixed'
+      : null
 
 /** The payment the card terminal has not answered yet. */
 export const onTerminal = (checkout: Checkout | null): Payment | undefined =>
