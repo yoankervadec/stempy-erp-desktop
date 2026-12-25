@@ -1,11 +1,16 @@
+import { DatePicker } from '@mantine/dates'
+import 'dayjs/locale/fr'
 import { useState } from 'react'
+import { addDays, firstDayOfWeek, numericDate, parseDate } from '../platform/dateFormat'
+import { useLanguage } from '../platform/meta'
+import { todayInZone } from '../platform/timeZone'
 import { useAsked, type AskedField } from './askFields'
 import { isAmount, plain, step, toCents, toWire } from './cents'
 import { useFrame } from './frameContext'
 import { NumberButton, NumberField, NumberPad } from './NumberPad'
 import { AskFields, BarInput, Big, PaneFrame, Tile } from './parts'
 import { useReason, useReasons, useSalesStaff, useTaxExemptions } from './setup'
-import { heldByPayment, isQuantityFixed, useTill } from './tillContext'
+import { fixedQuantity, heldByPayment, useTill } from './tillContext'
 import {
   NO_EXEMPTION,
   productLines,
@@ -192,10 +197,11 @@ export function QuantityPad({
 /** The selected line: its quantity, and a tile for everything else about it. */
 export function LinePane({ line }: { line: CartLine }): React.JSX.Element {
   const { store, catalog, open, home, askQuantity, report } = useTill()
-  const { t, money, count } = useFrame()
+  const { t, money, count, date } = useFrame()
   const set = useSetQuantity(line)
   const sale = line.lineKind === 'SALE'
-  const fixed = isQuantityFixed(line)
+  const why = fixedQuantity(line)
+  const fixed = why !== null
   const units = catalog.get(line.productId)?.units.filter((u) => u.isEnabled) ?? []
   const less = step(line.quantity, -1)
   const more = step(line.quantity, 1)
@@ -222,7 +228,7 @@ export function LinePane({ line }: { line: CartLine }): React.JSX.Element {
           +
         </Big>
       </div>
-      {fixed && <p className={classes.notice}>{t('quantityFixed')}</p>}
+      {why && <p className={classes.notice}>{t(why)}</p>}
       {sale && !fixed && units.length > 1 && (
         <>
           <h3 className={classes.heading}>{t('unit')}</h3>
@@ -258,6 +264,13 @@ export function LinePane({ line }: { line: CartLine }): React.JSX.Element {
           }
           disabled={!sale}
           onClick={() => open({ name: 'lineDiscount', id: line.id })}
+        />
+        <Tile
+          label={t('pastPrice')}
+          value={line.priceDate != null ? date(line.priceDate) : undefined}
+          active={line.priceDate != null}
+          disabled={!sale}
+          onClick={() => open({ name: 'pastPrice', id: line.id })}
         />
         <Tile
           danger
@@ -362,6 +375,79 @@ export function PricePane({ line }: { line: CartLine }): React.JSX.Element {
         </Big>
       )}
       <Reasons kind="PRICE_OVERRIDE" value={reason} onChange={setReason} />
+    </PaneFrame>
+  )
+}
+
+/** The price of an earlier day, promised in an ad or a quote: the day, and why. */
+export function PastPricePane({ line }: { line: CartLine }): React.JSX.Element {
+  const { store, back, attempt } = useTill()
+  const { t, date } = useFrame()
+  const language = useLanguage()
+  const today = todayInZone()
+  const yesterday = addDays(today, -1)
+  const [typed, setTyped] = useState(line.priceDate != null ? numericDate(line.priceDate) : '')
+  const [reason, setReason] = useReason('PAST_PRICE', line.priceDateReasonCode)
+  const day = parseDate(typed, today)
+  const pick = (d: string): void => setTyped(numericDate(d))
+  const apply = (): void => {
+    if (day === null) return
+    attempt(
+      `${line.description}: ${t('priceOf', { date: date(day) })}`,
+      (approval) =>
+        store.patchLine(line.id, { priceDate: day, priceDateReasonCode: reason }, approval),
+      back
+    )
+  }
+  return (
+    <PaneFrame
+      title={t('pastPrice')}
+      footer={
+        <Big primary onClick={apply} disabled={day === null || reason === null}>
+          {t('apply')}
+        </Big>
+      }
+    >
+      <BarInput
+        select
+        label={t('pastPriceDate')}
+        value={typed}
+        placeholder={numericDate(yesterday)}
+        onChange={setTyped}
+        onEnter={apply}
+        // Down is the day after, up the day before.
+        onMove={(step) => pick(day === null ? yesterday : addDays(day, step))}
+      />
+      <p className={classes.notice}>
+        {day === null ? t('pastPriceHint') : t('priceOf', { date: date(day) })}
+      </p>
+      {line.priceDate != null && (
+        <Big
+          onClick={() =>
+            attempt(
+              t('priceToday'),
+              (approval) =>
+                store.patchLine(line.id, { priceDate: null, priceDateReasonCode: null }, approval),
+              back
+            )
+          }
+        >
+          {t('priceToday')}
+        </Big>
+      )}
+      <div className={classes.calendar}>
+        <DatePicker
+          key={day ?? ''}
+          size="lg"
+          locale={language}
+          firstDayOfWeek={firstDayOfWeek(language)}
+          maxDate={yesterday}
+          defaultDate={day ?? yesterday}
+          value={day}
+          onChange={(d) => d && pick(d)}
+        />
+      </div>
+      <Reasons kind="PAST_PRICE" value={reason} onChange={setReason} />
     </PaneFrame>
   )
 }

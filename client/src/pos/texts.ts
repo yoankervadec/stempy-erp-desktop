@@ -20,6 +20,15 @@ const TEXTS = {
   addToCart: { fr: 'Ajouter au panier', en: 'Add to the cart' },
   added: { fr: '{quantity} x {name}', en: '{quantity} x {name}' },
   againstLast: { fr: 'Contre la dernière fermeture', en: 'Against the last closing' },
+  adjustLines: { fr: 'Ajuster {count} ligne(s)', en: 'Adjust {count} line(s)' },
+  adjustHint: {
+    fr: 'Choisissez ce dont le prix a baissé : la différence est rendue sur ce que le client a encore. Rien ne revient en magasin.',
+    en: 'Choose what has a lower price now: the difference is given back on what the customer still has. No goods come back.'
+  },
+  adjustedFixed: {
+    fr: 'Un ajustement de prix porte sur tout ce que le client a encore : la quantité ne change pas.',
+    en: 'A price adjustment is for all the customer still has: its quantity does not change.'
+  },
   allCategories: { fr: 'Toutes', en: 'All' },
   amount: { fr: 'Montant', en: 'Amount' },
   apply: { fr: 'Appliquer', en: 'Apply' },
@@ -211,6 +220,12 @@ const TEXTS = {
   pay: { fr: 'Payer', en: 'Pay' },
   payment: { fr: 'Paiement', en: 'Payment' },
   paymentComplete: { fr: 'Paiement terminé', en: 'Payment complete' },
+  pastPrice: { fr: "Prix d'une autre date", en: 'Past price' },
+  pastPriceDate: { fr: 'Date du prix', en: 'Date of the price' },
+  pastPriceHint: {
+    fr: 'Tapez la date, choisissez-la au calendrier, ou utilisez les flèches.',
+    en: 'Type the date, pick it in the calendar, or use the arrows.'
+  },
   payments: { fr: 'Paiements', en: 'Payments' },
   percent: { fr: 'Pourcentage', en: 'Percent' },
   phone: { fr: 'Téléphone', en: 'Phone' },
@@ -230,6 +245,10 @@ const TEXTS = {
     fr: 'Remboursez comme la vente a été payée.',
     en: 'Refund it the way the sale was paid.'
   },
+  priceAdjustment: { fr: 'Ajustement de prix', en: 'Price adjustment' },
+  priceAdjustments: { fr: 'Ajustements de prix', en: 'Price adjustments' },
+  priceOf: { fr: 'Prix du {date}', en: 'Price of {date}' },
+  priceToday: { fr: "Prix d'aujourd'hui", en: "Today's price" },
   price: { fr: 'Prix', en: 'Price' },
   print: { fr: 'Imprimer', en: 'Print' },
   printAgain: { fr: 'Imprimer une copie', en: 'Print a copy' },
@@ -298,6 +317,7 @@ const TEXTS = {
     fr: 'Balayer ou chercher un produit, un reçu (3* pour trois)',
     en: 'Scan or search: product, receipt (3* for three)'
   },
+  scanAdjust: { fr: 'Balayer ou chercher sur le reçu', en: 'Scan or search the receipt' },
   scanReturn: {
     fr: 'Balayer ce qui revient (2* pour deux)',
     en: 'Scan what comes back (2* for two)'

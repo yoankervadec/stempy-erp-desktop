@@ -110,6 +110,20 @@ export function codesOf(error: unknown): string[] {
 export const hasCode = (error: unknown, ...codes: string[]): boolean =>
   codesOf(error).some((c) => codes.includes(c))
 
+/**
+ * What the server said of each line it refused to add, by its place among those sent:
+ * they come after the `before` lines of the cart.
+ */
+export function refusedLines(error: unknown, before: number): Record<number, string> {
+  if (!(error instanceof ApiError)) return {}
+  return Object.fromEntries(
+    (error.problem.errors ?? []).flatMap((e) => {
+      const at = Number(/^lines\[(\d+)\]/.exec(e.field)?.[1] ?? -1) - before
+      return at >= 0 ? [[at, e.message]] : []
+    })
+  )
+}
+
 /** Whether sending it again with an approval may do. */
 export const wantsApproval = (error: unknown): boolean =>
   hasCode(error, 'PERMISSION_DENIED', ...APPROVABLE)
