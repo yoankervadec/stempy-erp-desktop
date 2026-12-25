@@ -659,6 +659,9 @@ export function ReportList({ report: r }: { report: Report }): React.JSX.Element
         <Figure name={t('transactions')} value={String(r.sales.transactions)} />
         <Figure name={t('fromSales')} value={money(r.sales.total)} />
         <Figure name={t('returnsTotal')} value={money(r.sales.returns.total)} />
+        {r.sales.taxExempt && (
+          <Figure name={t('taxExemptSales')} value={money(r.sales.taxExempt.total)} />
+        )}
         {r.sales.onAccount && (
           <Figure name={t('onAccount')} value={money(r.sales.onAccount.total)} />
         )}

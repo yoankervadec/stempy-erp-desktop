@@ -75,6 +75,7 @@ const TEXTS = {
   chequeNumber: { fr: 'Numéro du chèque', en: 'Cheque number' },
   chosen: { fr: 'Choisis ({count})', en: 'Selected ({count})' },
   chooseCustomer: { fr: 'Choisir ce client', en: 'Choose this customer' },
+  chooseExemption: { fr: "Genre d'exemption", en: 'Kind of exemption' },
   chooseTender: { fr: 'Mode de paiement', en: 'How it is paid' },
   closeTill: { fr: 'Fermer la caisse', en: 'Close the till' },
   closeCount: { fr: 'Fermeture : compter', en: 'Close: count' },
@@ -281,6 +282,13 @@ const TEXTS = {
   returnsTotal: { fr: 'Retours', en: 'Returns' },
   saleComplete: { fr: 'Vente terminée', en: 'Sale complete' },
   sales: { fr: 'Ventes', en: 'Sales' },
+  salesperson: { fr: 'Vendeur', en: 'Salesperson' },
+  salespersonChoose: { fr: 'Choisir ce vendeur', en: 'Choose this salesperson' },
+  salespersonHint: {
+    fr: 'La vente compte pour cette personne. Le caissier ne change pas.',
+    en: 'The sale counts for this person. The cashier does not change.'
+  },
+  salespersonSearch: { fr: "Nom ou numéro d'employé, ou badge", en: 'Name, staff ID or badge' },
   scan: { fr: 'Balayer ou chercher', en: 'Scan or search' },
   scanAgain: {
     fr: 'Le reçu arrivait encore : balayez {code} de nouveau.',
@@ -312,6 +320,15 @@ const TEXTS = {
   },
   subtotal: { fr: 'Sous-total', en: 'Subtotal' },
   switchCashier: { fr: 'Changer de caissier', en: 'Switch cashier' },
+  taxCharged: { fr: 'Taxes normales', en: 'Charge the taxes' },
+  taxExempt: { fr: 'Exempté de taxes', en: 'Tax exempt' },
+  taxExemptHint: {
+    fr: "Le nom est requis pour un client de passage, ou si la carte n'est pas celle du client.",
+    en: "The name is needed for a walk-in, or when the card is not the customer's own."
+  },
+  taxExemptSales: { fr: 'Exemptées de taxes, avant taxes', en: 'Tax exempt, before tax' },
+  taxHolder: { fr: 'Nom sur la carte', en: 'Name on the card' },
+  taxNumber: { fr: 'Numéro de la carte', en: 'Card number' },
   taxGst: { fr: 'TPS', en: 'GST' },
   taxHst: { fr: 'TVH', en: 'HST' },
   taxPst: { fr: 'TVP', en: 'PST' },

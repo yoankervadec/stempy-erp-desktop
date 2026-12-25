@@ -1,5 +1,6 @@
 import { useFrame } from './frameContext'
 import { toCents } from './cents'
+import { useTaxExemptions } from './setup'
 import { useTill } from './tillContext'
 import { productLines } from './types'
 import classes from './Till.module.css'
@@ -9,6 +10,8 @@ export function Totals(): React.JSX.Element {
   const { state } = useTill()
   const { t, money } = useFrame()
   const { cart, checkout } = state
+  const exemptions = useTaxExemptions().data
+  const exempt = cart?.taxExemptionCode
   const taxes = [
     { name: t('taxGst'), value: cart?.gstAmount },
     { name: t('taxHst'), value: cart?.hstAmount },
@@ -35,6 +38,12 @@ export function Totals(): React.JSX.Element {
           .map((x) => (
             <Row key={x.name} name={x.name} value={money(x.value ?? '0')} />
           ))}
+        {exempt != null && (
+          <Row
+            name={t('taxExempt')}
+            value={exemptions?.find((x) => x.code === exempt)?.name ?? exempt}
+          />
+        )}
       </dl>
       <dl className={classes.breakdown}>
         <Row name={t('items')} value={String(productLines(cart).length)} />

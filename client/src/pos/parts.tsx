@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import type { Asked } from './askFields'
 import { useFrame } from './frameContext'
 import classes from './Till.module.css'
 
@@ -200,6 +201,48 @@ export function BarInput({
       />
     </label>,
     barSlot
+  )
+}
+
+/** Texts asked in the bar one after the other: Enter goes to the next, then on. */
+export function AskFields({
+  asked,
+  onDone
+}: {
+  asked: Asked
+  onDone: () => void
+}): React.JSX.Element {
+  const { t } = useFrame()
+  const { fields, typed, errors, at } = asked
+  const { key, label } = fields[at]
+  return (
+    <>
+      <BarInput
+        key={key}
+        label={t(label)}
+        value={typed[key] ?? ''}
+        onChange={asked.type}
+        onEnter={() => (at < fields.length - 1 ? asked.ask(at + 1) : onDone())}
+      />
+      {fields.map((f, i) => (
+        <Choice
+          key={f.key}
+          title={t(f.label)}
+          end={typed[f.key]}
+          active={i === at}
+          onClick={() => asked.ask(i)}
+        />
+      ))}
+      {fields.flatMap((f) =>
+        errors
+          .filter((e) => e.field === f.key)
+          .map((e) => (
+            <p key={f.key + e.code} className={classes.refused} role="alert">
+              {t(f.label)}: {e.message}
+            </p>
+          ))
+      )}
+    </>
   )
 }
 

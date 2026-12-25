@@ -196,14 +196,13 @@ Always online, several stores, macOS and Windows. The till is at `/pos`
 (`client/src/pos/Till.tsx`): open and close with a count, X / Z on paper, cash drop, paid in and out by reason, no sale
 (slips, the drawer's kick);
 scan or search (price, stock here and elsewhere, categories), quantity, price, discounts, note, customer; hold and resume, void;
-split payments, change, receipt, copy, gift receipt; returns with and without a receipt; post-void of a sale; payments on account; a
+split payments, change, receipt, copy, gift receipt; returns with and without a receipt; post-void of a sale; payments on account; tax exemption; the salesperson of a sale; a
 supervisor's approval; connection lost. `client/src/pos/draft/` (route `/pos/draft`, sample data)
 is the agreed layout for what is not built yet; each piece leaves it as it lands, the
 folder goes with the last one.
 
 **Client, next slices** (the server has them, API_GUIDE 13q to 13y)
 - [ ] Price adjustments and past prices.
-- [ ] Tax exemption on a cart; the salesperson of a sale.
 - [ ] Customer orders: pickup, delivery, deposits, changes. The quantity of an order's line never changes
       (`isQuantityFixed`, `replacesOrderLineId`); its customer's details, on the order only (POS server asks).
 - [ ] Quotes.

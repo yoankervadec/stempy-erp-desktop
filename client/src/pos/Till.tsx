@@ -13,7 +13,8 @@ import {
   FindList,
   PostVoidList,
   ProductList,
-  ReceiptList
+  ReceiptList,
+  SalesStaffList
 } from './lists'
 import {
   DiscountPane,
@@ -22,6 +23,7 @@ import {
   NotePane,
   PricePane,
   QuantityPad,
+  TaxPane,
   VoidPane
 } from './cartPanes'
 import { DonePane, PayPane } from './payPanes'
@@ -481,6 +483,8 @@ function PaneBody({ pane }: { pane: Pane }): React.JSX.Element | null {
       return <DiscountPane />
     case 'note':
       return <NotePane value={state.cart?.note ?? ''} />
+    case 'tax':
+      return <TaxPane />
     case 'pay':
       return <PayPane />
     case 'void':
@@ -498,6 +502,8 @@ function ListBody({ pane }: { pane: ListPane }): React.JSX.Element {
       return <CustomerList paying={pane.paying} />
     case 'profile':
       return <CustomerProfile paying={pane.paying} />
+    case 'staff':
+      return <SalesStaffList />
     case 'find':
       return <FindList pane={pane} />
     case 'receipt':

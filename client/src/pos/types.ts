@@ -69,8 +69,16 @@ export interface Report {
     paidOutTotal: string
     noSales: number
   }
-  /** `onAccount`: charged to accounts; `accountPayments`: paid on them, not sales (13s). */
-  sales: Tally & { returns: Tally; onAccount?: Tally; accountPayments?: Tally }
+  /**
+   * `onAccount`: charged to accounts; `accountPayments`: paid on them, not sales (13s).
+   * `taxExempt`: before tax (13t).
+   */
+  sales: Tally & {
+    returns: Tally
+    onAccount?: Tally
+    accountPayments?: Tally
+    taxExempt?: Tally
+  }
   tenders: {
     tenderTypeId: number
     name: string
@@ -135,6 +143,14 @@ export interface Cart {
   /** Once completed: what the customer owes after it, below zero for a credit. */
   accountBalance?: string | null
   customerId: number | null
+  openedByEmployeeId: number
+  /** Who the sale counts for: whoever opened the cart, until changed. */
+  salesStaffId: number | null
+  /** The taxes not charged, by its type's code; the customer's card on file fills it (13t). */
+  taxExemptionCode: string | null
+  taxExemptionNumber: string | null
+  /** Whose certificate, when it is not the customer's. */
+  taxExemptionHolder: string | null
   note: string | null
   discountPercent: string | null
   discountAmount: string | null
@@ -150,6 +166,13 @@ export interface Cart {
   /** Absent once completed or voided. Read through `productLines` and `paymentLines`. */
   lines?: (CartLine | PaymentLine)[]
   _refs?: Record<string, { id: number; title: string; subtitle?: string | null } | undefined>
+}
+
+/** A PATCH that charges the taxes again. */
+export const NO_EXEMPTION = {
+  taxExemptionCode: null,
+  taxExemptionNumber: null,
+  taxExemptionHolder: null
 }
 
 /** What is sold or brought back: what is counted and changed. */
@@ -255,11 +278,20 @@ export interface CustomerRow {
   city: string | null
 }
 
+export interface TaxExemptionType {
+  code: string
+  name: string
+  numberRequired: boolean
+}
+
 /** GET /pos/till-setup (13z). */
 export interface TillSetup {
   currency: { id: number; code: string }
   tenderTypes: TenderType[]
   reasonCodes: ReasonCode[]
+  /** Who may work at this store, by name. */
+  salesStaff: Employee[]
+  taxExemptions: TaxExemptionType[]
   settings: {
     /**
      * NONE: the cashier types what a standalone terminal answered. Anything else: the

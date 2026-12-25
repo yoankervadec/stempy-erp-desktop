@@ -1,6 +1,6 @@
 import { skipToken, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { ReasonCode, TenderType, TillSetup } from './types'
+import type { Employee, ReasonCode, TaxExemptionType, TenderType, TillSetup } from './types'
 import { posCall, posFresh } from './wire'
 
 /** GET /pos/till-setup (API_GUIDE 13z): all a till needs to draw itself, with pos.sale.make alone. */
@@ -44,6 +44,16 @@ export function useCurrency(): string {
 /** The enabled tender types, in the order of the payment buttons. */
 export function useTenderTypes(): UseQueryResult<TenderType[]> {
   return useSetup((k) => k.setup.tenderTypes)
+}
+
+/** Who a sale may count for. */
+export function useSalesStaff(): UseQueryResult<Employee[]> {
+  return useSetup((k) => k.setup.salesStaff)
+}
+
+/** The enabled kinds of tax exemption. */
+export function useTaxExemptions(): UseQueryResult<TaxExemptionType[]> {
+  return useSetup((k) => k.setup.taxExemptions)
 }
 
 /** How cards are taken; NONE for a server that does not say. */

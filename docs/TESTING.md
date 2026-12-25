@@ -257,7 +257,7 @@ Without the variable these skip, or run only their read-only part.
   approved after a restart), cheque and cash,
   the receipt, the product list's price and stock, several products chosen and their
   quantities asked in the pad, a line's quantity, a customer search and profile, a sale on
-  account whose customer (`E2E Account`, made by the test) loses their credit before it is completed, a payment on their account (given up, then taken), a paid out approved
+  account whose customer (`E2E Account`, made by the test) loses their credit before it is completed, a payment on their account (given up, then taken; also with a tax exemption on the cart), a sale without taxes counted for another salesperson, a paid out approved
   and a paid in (their slips), hold and resume, an answer lost on the network (the scan counted once), a
   return of one unit, a sale undone by a post-void (and one refused, already returned in part), a return
   without a receipt, the X report, the blind count and the closing report. A run that fails leaves the

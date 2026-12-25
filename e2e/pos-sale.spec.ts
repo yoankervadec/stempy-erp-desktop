@@ -14,7 +14,8 @@ import { e2eUser, needsServer, ownProfile, ROOT } from './app'
  * A day at the till (API_GUIDE 13k to 13p), typed as a cashier and a scanner would:
  * open, sell (scan, refused code, discount approved by a supervisor, card and cash),
  * hold and resume, an answer lost on the network, a return, a post-void, a return
- * without a receipt, a payment on account, close.
+ * without a receipt, a payment on account, a sale without taxes for another
+ * salesperson, close.
  *
  * Writes to the server: runs only with STEMPY_E2E_WRITE=1, and posts for real (two
  * sales' worth of stock, sales and cash entries in the company). As STEMPY_E2E_USER
@@ -519,7 +520,92 @@ test('a customer pays on their account, in cash: no products, the new balance', 
   await expect(done()).toContainText('Account balance')
   await expect(done().locator('pre')).toContainText('Payment on account')
   await expect(button('Gift receipt')).toHaveCount(0)
+  const heading = done().getByRole('heading', { name: /^Receipt/ })
+  const paidNo = ((await heading.textContent()) ?? '').replace('Receipt', '').trim()
   await page.keyboard.press('Enter')
+  // It is not a sale: there is none to undo.
+  await scan(paidNo)
+  await expect(button(new RegExp(paidNo)).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(button('Void the sale')).toBeDisabled()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+})
+
+test('a sale without taxes, on a card, counted for someone else', async () => {
+  const totals = page.locator('[data-pos-totals]')
+  await scan('PR0001')
+  await expect(line('PR0001')).toContainText('$')
+  await expect(totals).toContainText('GST')
+  await button(/^Tax exempt/).click()
+  await expect(bar('Kind of exemption')).toBeFocused()
+  await button(/^First Nations/).click()
+  await expect(bar('Card number')).toBeFocused()
+  // A walk-in: the server wants the number and whose card it is.
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toHaveCount(2)
+  await expect(bar('Card number')).toBeFocused()
+  await enter('1234567890')
+  await expect(page.getByRole('alert')).toHaveCount(1)
+  await enter('J. Tremblay')
+  await expect(totals).toContainText('Tax exempt')
+  await expect(totals).not.toContainText('GST')
+
+  // Charged again, then taken off again.
+  await button(/^Tax exempt/).click()
+  await expect(bar('Card number')).toHaveValue('1234567890')
+  await button('Charge the taxes').click()
+  await expect(totals).toContainText('GST')
+  await button(/^Tax exempt/).click()
+  await button(/^Export/).click()
+  // It has no number: whose it is comes first.
+  await expect(bar('Name on the card')).toBeFocused()
+  await enter('Vermont Lumber')
+  await expect(totals).not.toContainText('GST')
+
+  // The clerk opened it: a badge gives it to someone else.
+  await expect(button(/^Salesperson/)).toContainText('E2E Clerk')
+  await button(/^Salesperson/).click()
+  await expect(bar('Name, staff ID or badge')).toBeFocused()
+  await enter('NOBODY')
+  await expect(page.getByRole('status')).toContainText('Nothing matches.')
+  await enter(SUPERVISOR.no)
+  await expect(button(/^Salesperson/)).toContainText('E2E Supervisor')
+
+  await page.keyboard.press('F9')
+  await button(/^Cash$/).click()
+  await page.keyboard.press('Enter')
+  await expect(bar('Paid: Enter to complete')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(done()).toContainText('Sale complete')
+  const paper = done().locator('pre')
+  await expect(paper).toContainText('Vermont Lumber')
+  await expect(paper).toContainText('E2E Supervisor')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Scan a product to start.')).toBeVisible()
+})
+
+test('an exempt customer still pays on their account', async () => {
+  const no = String(
+    (await findOne(admin, '/masterdata/customers', 'name', 'E2E Account'))?.customerNo
+  )
+  await page.keyboard.press('F2')
+  await page.keyboard.type(no)
+  await expect(button('Choose this customer')).toBeEnabled()
+  await page.keyboard.press('Enter')
+  await expect(button('Change the customer')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await button(/^Tax exempt/).click()
+  await button(/^Export/).click()
+  // Their own: no name is needed.
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-pos-totals]')).toContainText('Tax exempt')
+  await button('Payment on account').click()
+  await enter('3.00')
+  await expect(page.locator('[data-pos-due]')).toContainText('$3.00')
+  await page.keyboard.press('Escape')
+  await button(/^Void/).click()
   await expect(page.getByText('Scan a product to start.')).toBeVisible()
 })
 
@@ -696,6 +782,8 @@ test('closing: a blind count, then the report', async () => {
   await page.keyboard.press('Enter')
   await expect(button(/^\+\s*Paid in/).first()).toContainText('$5.00')
   await button(/^X report/).click()
+  await expect(page.getByText('Tax exempt, before tax')).toBeVisible()
+  await expect(page.getByText('Payments on account')).toBeVisible()
   await expect(page.locator('pre')).toHaveCount(0)
   await button('Print').click()
   await expect(page.locator('pre')).toBeVisible()
